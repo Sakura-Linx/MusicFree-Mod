@@ -212,7 +212,7 @@
         "sourceErrorHint": "請稍後重試",
         "noSource": "沒有可用的音源插件",
         "noSourceHint": "啟用支援搜尋和播放的插件後再試",
-        "success": "已更換音源",
+        "success": "已成功配對新音源",
         "noPlayable": "這條結果暫時取不到播放位址",
         "conflict": "播放佇列裡已經有這首歌了",
         "sameSource": "這首歌已經在用這個音源",
@@ -425,7 +425,7 @@
             "failed": "修復歌曲來源失敗，請稍後再試",
             "noop": "檢查完成，沒有需要修復的歌曲",
             "done": {
-                "other": "已修復 {count} 首歌曲"
+                "other": "已為 {count} 首歌曲配對到新音源"
             },
             "partial": "已修復 {repaired} 首，{failed} 首找不到可用音源"
         }

@@ -213,7 +213,7 @@
         "sourceErrorHint": "Please try again later",
         "noSource": "No source plugin available",
         "noSourceHint": "Enable a plugin that supports search and playback, then try again",
-        "success": "Source changed",
+        "success": "New source matched successfully",
         "noPlayable": "No playable URL for this result right now",
         "conflict": "This song is already in the play queue",
         "sameSource": "This song is already using this source",
@@ -447,8 +447,8 @@
             "failed": "Failed to repair sources. Try again later",
             "noop": "Check complete; nothing needed repair",
             "done": {
-                "one": "Repaired {count} song",
-                "other": "Repaired {count} songs"
+                "one": "Matched a new source for {count} song",
+                "other": "Matched new sources for {count} songs"
             },
             "partial": "Repaired {repaired}; {failed} still have no playable source"
         }

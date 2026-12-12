@@ -9,8 +9,8 @@
 ### 新增
 
 - 支持导出精简备份，只保留歌单和歌曲名、歌手、时长。
-- 歌单菜单新增「修复歌曲源」，为取不到播放地址的歌曲重新匹配音源（需要插件支持）。
-- 支持在单曲菜单里手动更换音源，并同步到播放队列、歌单和播放历史（需要插件支持）。
+- 歌单菜单新增「修复歌曲源」，重新匹配音源并更新歌曲信息（需要插件支持）。
+- 单曲菜单可更换音源，匹配后更新歌曲信息并同步队列、歌单和历史（需要插件支持）。
 
 ### 变更
 
@@ -38,8 +38,8 @@
 ### Added
 
 - Compact backups that keep only playlists, song titles, artists, and durations.
-- Repair sources in playlist menus to rematch songs with no playable source (plugins required).
-- Change a song's source from its menu; updates queue, playlists, and history (plugins required).
+- Repair sources in playlist menus to rematch songs and refresh their details (plugins required).
+- Change a song's source, refreshing its details in queue, playlists, and history (plugins required).
 
 ### Changed
 

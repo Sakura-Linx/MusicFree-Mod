@@ -7,7 +7,7 @@ import type { IPlaylist } from '@/core/playlist';
 import type { IPluginManager } from '@/core/plugin';
 import type { MusicItem } from '@/types';
 
-/** 修复歌曲源时的替换单位：旧快照按 from 定位，换成 item（身份可随音源改变） */
+/** 修复歌曲源时的替换单位：旧快照按 from 定位，换成 item（身份与元数据可随音源改变） */
 export interface SourceReplacement {
     from: MusicItem;
     item: MusicItem;
@@ -46,7 +46,7 @@ export type ManualSourceOutcome =
 export interface ISourceRepair {
     /**
      * 修复某个本地歌单：先找本地音乐（含下载文件），再找其它已启用插件；
-     * 匹配成功后原位替换音源，保留原曲的歌名 / 歌手展示
+     * 匹配成功后原位替换音源，保留原曲的歌名 / 歌手，专辑 / 封面 / 时长等改用命中曲的元数据
      */
     repairLocalPlaylist(playlistId: string): Promise<SourceRepairResult>;
     /** 该歌单是否已有一轮修复在跑（防重复点击） */
@@ -54,8 +54,9 @@ export interface ISourceRepair {
     /**
      * 手动换源：为 target 采用候选 candidate 的音源
      *
-     * 候选经与播放同一套规则取源并做可达性探测，通过后保留 target 的歌名 / 歌手等展示字段，
-     * 只换音源身份，并一次写入队列、收藏与全部本地歌单、历史；新身份与队列冲突时整体不写
+     * 候选经与播放同一套规则取源并做可达性探测，通过后保留 target 的歌名 / 歌手，
+     * 音源身份与专辑 / 封面 / 时长等元数据改用 candidate，并一次写入队列、收藏与全部本地歌单、历史；
+     * 新身份与队列冲突时整体不写
      */
     replaceWithCandidate(
         target: MusicItem,

@@ -3,7 +3,8 @@
  *
  * 顺序严格按「本地优先」：先在本机扫描库与已下载文件里按歌名 / 歌手 / 时长找；
  * 本地没有，再在其它已启用插件上搜索。网络候选必须通过一次真实 HTTP 探测才算有效，
- * 避免把插件返回的死链写回歌单。替换时保留目标曲的歌名 / 歌手展示，只换音源身份。
+ * 避免把插件返回的死链写回歌单。替换时保留目标曲的歌名 / 歌手展示，音源身份与
+ * 专辑 / 封面 / 时长等元数据改用命中的曲目。
  */
 import { probeHttpSource } from '@/infra/httpProbe';
 import { withTimeout } from '@/infra/timer';
@@ -371,56 +372,58 @@ function findLocalMatch(
     return best;
 }
 
-/** 本地命中：换成命中文件的身份与本地 url，显示字段仍用目标曲的 */
+/** 命中曲字段有值就用它，空串 / 缺省回退目标曲 */
+function textOrFallback(value: unknown, fallback: string): string {
+    return typeof value === 'string' && value.trim() !== ''
+        ? value
+        : fallback;
+}
+
+/** 命中曲时长有效才采用，缺失 / 非正数回退目标曲 */
+function durationOrFallback(value: unknown, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0
+        ? value
+        : fallback;
+}
+
+/**
+ * 把命中曲的完整元数据并回原曲：platform / id、专辑、封面、时长等以命中曲为准；
+ * 歌名 / 歌手 / 别名保留原曲——批量匹配会剥离括号，命中可能只是同名的另一个版本。
+ * 命中曲缺字段时回退原值，避免插件返回空串把已有信息清掉。
+ */
+function withMatchedMetadata(target: MusicItem, matched: MusicItem): MusicItem {
+    return {
+        ...target,
+        ...matched,
+        title: target.title,
+        artist: target.artist,
+        alias: target.alias,
+        album: textOrFallback(matched.album, target.album),
+        artwork: textOrFallback(matched.artwork, target.artwork),
+        duration: durationOrFallback(matched.duration, target.duration),
+        lyric: matched.lyric ?? target.lyric,
+        lrc: matched.lrc ?? target.lrc,
+        rawLrc: matched.rawLrc ?? target.rawLrc,
+    };
+}
+
+/** 本地命中：换成命中文件的身份、本地 url 与元数据，歌名 / 歌手仍用目标曲的 */
 function withLocalSource(target: MusicItem, local: LocalCandidate): MusicItem {
     return {
-        ...local.item,
-        ...displayFieldsOf(target, local.item),
+        ...withMatchedMetadata(target, local.item),
         url: local.url,
         source: undefined,
         qualities: undefined,
     };
 }
 
-/** 网络命中：换成命中曲的身份，写入已验证的音源；显示字段仍用目标曲的 */
+/** 网络命中：换成命中曲的身份、已验证的音源与元数据，歌名 / 歌手仍用目标曲的 */
 function withNetworkSource(target: MusicItem, match: NetworkMatch): MusicItem {
     return {
-        ...match.item,
-        ...displayFieldsOf(target, match.item),
+        ...withMatchedMetadata(target, match.item),
         url: match.source.url,
         source: { [match.quality]: match.source },
         qualities: undefined,
-    };
-}
-
-/** 保留目标曲的歌名 / 歌手；专辑与封面目标为空时才用命中曲的 */
-function displayFieldsOf(
-    target: MusicItem,
-    matched: MusicItem,
-): Pick<MusicItem, 'title' | 'artist' | 'album' | 'artwork' | 'duration'> {
-    return {
-        title:
-            typeof target.title === 'string' && target.title
-                ? target.title
-                : matched.title,
-        artist:
-            typeof target.artist === 'string' && target.artist
-                ? target.artist
-                : matched.artist,
-        album:
-            typeof target.album === 'string' && target.album
-                ? target.album
-                : matched.album,
-        artwork:
-            typeof target.artwork === 'string' && target.artwork
-                ? target.artwork
-                : matched.artwork,
-        duration:
-            typeof target.duration === 'number' &&
-            Number.isFinite(target.duration) &&
-            target.duration > 0
-                ? target.duration
-                : matched.duration,
     };
 }
 

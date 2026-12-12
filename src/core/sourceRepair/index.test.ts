@@ -112,6 +112,9 @@ describe('SourceRepair', () => {
             platform: '本地',
             id: 'local-1',
             title: '夜曲',
+            album: '本地专辑',
+            artwork: 'file:///music/夜曲.jpg',
+            duration: 230,
             url: 'file:///music/夜曲.mp3',
         });
         const remote = pluginWith('remote', [], 'https://example.com/a.mp3');
@@ -129,10 +132,17 @@ describe('SourceRepair', () => {
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements).toHaveLength(1);
-        expect(replacements[0]?.item.platform).toBe('本地');
-        expect(replacements[0]?.item.url).toBe('file:///music/夜曲.mp3');
-        // 展示字段保留原曲
-        expect(replacements[0]?.item.title).toBe('夜曲 (Live版)');
+        expect(replacements[0]?.item).toMatchObject({
+            platform: '本地',
+            id: 'local-1',
+            url: 'file:///music/夜曲.mp3',
+            // 歌名 / 歌手保留原曲，专辑 / 封面 / 时长改用命中文件
+            title: '夜曲 (Live版)',
+            artist: '周杰伦',
+            album: '本地专辑',
+            artwork: 'file:///music/夜曲.jpg',
+            duration: 230,
+        });
     });
 
     it('本地没有时搜其它插件，探测可播后替换音源', async () => {
@@ -141,6 +151,8 @@ describe('SourceRepair', () => {
             platform: 'remote',
             id: '2',
             title: '夜曲',
+            album: '新专辑',
+            artwork: 'https://e.com/new.jpg',
             duration: 228,
         });
         const { repair, replaceLocalPlaylistMusic } = setup({
@@ -153,9 +165,17 @@ describe('SourceRepair', () => {
         expect(result).toEqual({ checked: 1, repaired: 1, failed: 0 });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
-        expect(replacements[0]?.item.platform).toBe('remote');
-        expect(replacements[0]?.item.title).toBe('夜曲 (Live版)');
-        expect(replacements[0]?.item.url).toBe('https://e.com/a.mp3');
+        expect(replacements[0]?.item).toMatchObject({
+            platform: 'remote',
+            id: '2',
+            url: 'https://e.com/a.mp3',
+            // 歌名 / 歌手保留原曲，专辑 / 封面 / 时长改用命中曲
+            title: '夜曲 (Live版)',
+            artist: '周杰伦',
+            album: '新专辑',
+            artwork: 'https://e.com/new.jpg',
+            duration: 228,
+        });
     });
 
     it('网络候选探测失败时不替换', async () => {

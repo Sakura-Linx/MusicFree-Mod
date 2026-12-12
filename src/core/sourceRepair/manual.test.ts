@@ -133,7 +133,7 @@ beforeEach(() => {
 });
 
 describe('SourceRepair.replaceWithCandidate', () => {
-    it('取源成功后保留原曲展示字段，并写回队列 / 歌单 / 历史', async () => {
+    it('取源成功后同步命中曲元数据，并写回队列 / 歌单 / 历史', async () => {
         const target = music();
         const candidate = music({
             platform: 'new',
@@ -161,11 +161,12 @@ describe('SourceRepair.replaceWithCandidate', () => {
         expect(queue[0]).toMatchObject({
             platform: 'new',
             id: 'n1',
+            // 歌名 / 歌手保留原曲，专辑 / 封面 / 时长改用命中曲
             title: '夜曲',
             artist: '周杰伦',
-            album: '十一月的萧邦',
-            artwork: 'https://example.com/old.jpg',
-            duration: 227,
+            album: '其他专辑',
+            artwork: 'https://example.com/new.jpg',
+            duration: 230,
             url: 'https://example.com/new.mp3',
         });
         expect(replaceMusicEverywhere).toHaveBeenCalledWith(
@@ -173,6 +174,32 @@ describe('SourceRepair.replaceWithCandidate', () => {
             expect.objectContaining({ platform: 'new', id: 'n1' }),
         );
         expect(replaceHistory).toHaveBeenCalled();
+    });
+
+    it('命中曲缺少专辑 / 封面 / 时长时回退原曲，不用空值覆盖', async () => {
+        const target = music();
+        const candidate = music({
+            platform: 'new',
+            id: 'n1',
+            album: '',
+            artwork: '',
+            duration: 0,
+        });
+        const { repair, queue } = setup({
+            queue: [target],
+            sourcePlugin: sourcePlugin(),
+        });
+
+        const outcome = await repair.replaceWithCandidate(target, candidate);
+
+        expect(outcome.status).toBe('ok');
+        expect(queue[0]).toMatchObject({
+            platform: 'new',
+            id: 'n1',
+            album: '十一月的萧邦',
+            artwork: 'https://example.com/old.jpg',
+            duration: 227,
+        });
     });
 
     it('探测不到可访问的 URL 时不改任何数据', async () => {
