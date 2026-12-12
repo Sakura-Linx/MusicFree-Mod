@@ -86,6 +86,7 @@
         "unknownTitle": "Untitled",
         "unknownArtist": "Unknown Artist",
         "unknownAlbum": "Unknown Album",
+        "pendingSource": "Pending",
         "favoritePlaylist": "Favorites",
         "songCount": {
             "one": "{count} song",
@@ -412,7 +413,23 @@
         "degraded": "Playlist storage error; editing unavailable",
         "edit": "Edit info",
         "delete": "Delete playlist",
-        "deleteConfirm": "Delete the playlist “{name}”?"
+        "deleteConfirm": "Delete the playlist “{name}”?",
+        "repairSource": {
+            "action": "Repair sources",
+            "confirm": {
+                "one": "Rematch songs in this playlist that have no playable source across other enabled plugins. {count} online song to check.",
+                "other": "Rematch songs in this playlist that have no playable source across other enabled plugins. {count} online songs to check."
+            },
+            "empty": "This playlist has no online songs",
+            "busy": "Source repair is already running. Try again later",
+            "failed": "Failed to repair sources. Try again later",
+            "noop": "Check complete; nothing needed repair",
+            "done": {
+                "one": "Repaired {count} song",
+                "other": "Repaired {count} songs"
+            },
+            "partial": "Repaired {repaired}; {failed} still have no playable source"
+        }
     },
     "musicSelection": {
         "selectedCount": {
@@ -1348,6 +1365,10 @@
         "export": {
             "title": "Export",
             "backup": "Export backup",
+            "compact": {
+                "label": "Export compact backup (core info only)",
+                "description": "Keeps only playlist titles, song titles, artists, and durations; sources must be matched again after restoring"
+            },
             "destinations": "To the default download folder or WebDAV",
             "exporting": "Exporting",
             "savedToDownloads": "Saved to the default download folder",
@@ -1547,7 +1568,8 @@
         "contentSome": {
             "one": "{count} kind picked",
             "other": "{count} kinds picked"
-        }
+        },
+        "compactNote": "Compact backups contain only playlists and core song info"
     },
     "backupContentPanel": {
         "title": "What to back up",
@@ -1577,7 +1599,8 @@
             "unknownOrigin": "Source unknown",
             "createdAt": "Backed up on {date}",
             "unknownTime": "Backup time unknown",
-            "futureVersion": "This backup was created by a newer version, so some data may not be restorable"
+            "futureVersion": "This backup was created by a newer version, so some data may not be restorable",
+            "compact": "Compact backup: songs have no source info and must be matched again after restoring"
         },
         "platform": {
             "android": "Android",

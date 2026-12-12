@@ -21,6 +21,7 @@ import { Playlist, providePlaylist } from '@/core/playlist';
 import { PluginManager, providePluginManager } from '@/core/plugin';
 import { provideSessionLyric, SessionLyric } from '@/core/sessionLyric';
 import { SleepTimer, provideSleepTimer } from '@/core/sleepTimer';
+import { provideSourceRepair, SourceRepair } from '@/core/sourceRepair';
 import { provideTheme, Theme } from '@/core/theme';
 import { getLocale } from '@/i18n';
 import {
@@ -123,6 +124,17 @@ export function assembleContainer(): void {
         mediaMeta,
     });
     provideDownload(download);
+
+    // —— 修复歌曲源：本地库 / 下载记录 / 插件搜索 / 歌单原位替换 ——
+    provideSourceRepair(
+        new SourceRepair({
+            playlist,
+            plugins: pluginManager,
+            localMusic,
+            downloads: download,
+            config,
+        }),
+    );
 
     // —— 备份：编排各传输端口 + config（读快照组装信封）——
     const backup = new Backup({

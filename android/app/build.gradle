@@ -105,9 +105,9 @@ android {
         }
     }
 
-    namespace "fun.upup.musicfree"
+    namespace "fun.upup.musicfree.mod"
     defaultConfig {
-        applicationId "fun.upup.musicfree"
+        applicationId "fun.upup.musicfree.mod"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

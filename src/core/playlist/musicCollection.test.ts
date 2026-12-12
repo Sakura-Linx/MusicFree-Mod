@@ -558,3 +558,55 @@ describe('musicList 惰性计算与记忆化', () => {
         expect(titleReads).toBe(afterFirst);
     });
 });
+
+describe('replaceItems 原位换源', () => {
+    const base = () =>
+        MusicCollection.from(
+            [
+                entry(music('1', { title: 'a' }), 100, 0),
+                entry(music('2', { title: 'b' }), 200, 0),
+            ],
+            Manual,
+        );
+
+    it('按 from 定位、换身份后保留加入时间与 manual 顺序', () => {
+        const collection = base();
+        const { collection: next, replaced } = collection.replaceItems([
+            {
+                from: { platform: 'p', id: '1' },
+                item: music('9', { platform: 'q', title: 'a2' }),
+            },
+        ]);
+        expect(replaced).toBe(1);
+        expect(next.entries.map(e => e.item.id)).toEqual(['9', '2']);
+        expect(next.entries[0]?.addedAt).toBe(100);
+        expect(next.entries[0]?.batchRank).toBe(0);
+        expect(next.has({ platform: 'q', id: '9' })).toBe(true);
+        expect(next.has({ platform: 'p', id: '1' })).toBe(false);
+        // 原集合不变
+        expect(collection.entries[0]?.item.id).toBe('1');
+    });
+
+    it('新身份撞上未替换成员时跳过该条、不丢歌', () => {
+        const { collection: next, replaced } = base().replaceItems([
+            {
+                from: { platform: 'p', id: '1' },
+                item: music('2'),
+            },
+        ]);
+        expect(replaced).toBe(0);
+        expect(next.entries.map(e => `${e.item.platform}:${e.item.id}`)).toEqual(
+            ['p:1', 'p:2'],
+        );
+    });
+
+    it('非法 replacement 跳过', () => {
+        const { replaced } = base().replaceItems([
+            {
+                from: { platform: 'p', id: '1' },
+                item: music('', { platform: '' }),
+            },
+        ]);
+        expect(replaced).toBe(0);
+    });
+});

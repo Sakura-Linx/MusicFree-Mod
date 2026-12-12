@@ -66,6 +66,11 @@ export class DownloadedLibrary {
         return this.#read(mediaKey(ref));
     }
 
+    /** 全部已下载条目快照（供跨插件匹配本地文件用；一条损坏不会拖垮其余条目） */
+    list(): readonly DownloadedEntry[] {
+        return [...getDownloadedEntries().values()];
+    }
+
     /**
      * 移除下载记录：只从下载库删掉这一条，**不动磁盘文件、不动本地库、不动播放锚点**
      *

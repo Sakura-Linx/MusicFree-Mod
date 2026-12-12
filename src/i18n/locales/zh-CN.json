@@ -86,6 +86,7 @@
         "unknownTitle": "未命名",
         "unknownArtist": "未知歌手",
         "unknownAlbum": "未知专辑",
+        "pendingSource": "待匹配",
         "favoritePlaylist": "我喜欢",
         "songCount": {
             "other": "{count} 首"
@@ -391,7 +392,21 @@
         "degraded": "歌单存储异常，暂时无法编辑",
         "edit": "编辑信息",
         "delete": "删除歌单",
-        "deleteConfirm": "确定删除歌单「{name}」吗？"
+        "deleteConfirm": "确定删除歌单「{name}」吗？",
+        "repairSource": {
+            "action": "修复歌曲源",
+            "confirm": {
+                "other": "为歌单里取不到播放地址的歌曲，在其他已启用的插件上重新匹配并替换音源。共 {count} 首在线歌曲待检查"
+            },
+            "empty": "这个歌单里没有在线歌曲",
+            "busy": "正在修复歌曲源，请稍后再试",
+            "failed": "修复歌曲源失败，稍后再试",
+            "noop": "检查完成，没有需要修复的歌曲",
+            "done": {
+                "other": "已修复 {count} 首歌曲"
+            },
+            "partial": "已修复 {repaired} 首，{failed} 首未找到可用音源"
+        }
     },
     "musicSelection": {
         "selectedCount": {
@@ -1293,6 +1308,10 @@
         "export": {
             "title": "导出",
             "backup": "导出备份",
+            "compact": {
+                "label": "导出精简备份（仅核心信息）",
+                "description": "只保留歌单标题和歌曲名、歌手、时长；恢复后需要重新匹配音源"
+            },
             "destinations": "保存到默认下载路径或 WebDAV",
             "exporting": "正在导出",
             "savedToDownloads": "已导出到默认下载路径",
@@ -1431,7 +1450,8 @@
         "toWebdav": "上传到 WebDAV",
         "content": "备份内容",
         "contentAll": "全部内容",
-        "contentSome": { "other": "已选 {count} 类" }
+        "contentSome": { "other": "已选 {count} 类" },
+        "compactNote": "精简备份只包含歌单和歌曲核心信息"
     },
     "backupContentPanel": {
         "title": "备份内容",
@@ -1461,7 +1481,8 @@
             "unknownOrigin": "来源未知",
             "createdAt": "备份于 {date}",
             "unknownTime": "备份时间未知",
-            "futureVersion": "备份由更高版本创建，部分数据可能无法恢复"
+            "futureVersion": "备份由更高版本创建，部分数据可能无法恢复",
+            "compact": "精简备份：歌曲不含音源信息，恢复后需要重新匹配"
         },
         "platform": {
             "android": "Android",

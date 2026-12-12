@@ -1,6 +1,6 @@
 {
   "name": "MusicFree",
-  "displayName": "MusicFree",
+  "displayName": "MusicFree(自用版)",
   "plugins": [
     "expo-image",
     "expo-sharing",

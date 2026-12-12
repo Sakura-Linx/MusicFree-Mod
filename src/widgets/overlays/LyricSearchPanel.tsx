@@ -23,6 +23,7 @@ import { lyric } from '@/core/lyric';
 import { pluginQueryKey, useSearchablePlugins } from '@/core/plugin';
 import { layout, space } from '@/design';
 import { useOrientation } from '@/hooks/useOrientation';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 import { useT } from '@/i18n';
 import { isFiniteNumber } from '@/utils/guards';
 import { isSameMediaRef, mediaKey } from '@/utils/media';
@@ -119,6 +120,7 @@ const LyricResultRow = memo(function LyricResultRowView({
     loading,
 }: LyricResultRowProps) {
     const t = useT();
+    const platformLabel = usePlatformLabel(item.platform);
     // 插件结果不可信：展示字段非字符串 / 全空白一律当缺失
     const title = firstNonBlank(item.title) ?? t('media.unknownTitle');
     const metaParts = [
@@ -140,7 +142,7 @@ const LyricResultRow = memo(function LyricResultRowView({
     const preview = previewLines.join('\n');
     // 读屏名组合所有可辨识字段（缺失字段不产生空标点）+ 首行预览
     const a11yLabel = t('lyricSearchPanel.a11y.result', {
-        fields: [title, ...metaParts, item.platform, previewLines[0]]
+        fields: [title, ...metaParts, platformLabel, previewLines[0]]
             .filter(Boolean)
             .join('，'),
     });
@@ -155,7 +157,7 @@ const LyricResultRow = memo(function LyricResultRowView({
                     >
                         {title}
                     </Text>
-                    <Tag label={item.platform} />
+                    <Tag label={platformLabel} />
                 </Box>
             }
             subtitle={

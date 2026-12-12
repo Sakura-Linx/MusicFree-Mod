@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { PanelCheckRow } from '@/components/ui/PanelCheckRow';
 import { PanelRow } from '@/components/ui/PanelRow';
 import { Text } from '@/components/ui/Text';
+import { useConfig } from '@/core/config';
 import { space } from '@/design';
 import { useT } from '@/i18n';
 
@@ -119,9 +120,13 @@ function BackupExportPanelView({
     close,
 }: OverlayProps<void, BackupExportDecision>) {
     const t = useT();
+    const compact = useConfig('backup.compactExport') ?? false;
     const [selection, setSelection] = useState<BackupSectionName[]>(() =>
         SECTIONS.map(item => item.section),
     );
+    const effectiveSelection: BackupSectionName[] = compact
+        ? ['musicSheets']
+        : selection;
     const all = selection.length === SECTIONS.length;
 
     const pickContent = async () => {
@@ -141,28 +146,49 @@ function BackupExportPanelView({
             >
                 {t('backupExportPanel.title')}
             </Text>
+            {compact ? (
+                <Text
+                    size="sm"
+                    color="textSecondary"
+                    style={styles.compactNote}
+                >
+                    {t('backupExportPanel.compactNote')}
+                </Text>
+            ) : null}
             <PanelRow
                 label={t('backupExportPanel.toDownloads')}
-                onPress={() => close({ destination: 'downloads', selection })}
+                onPress={() =>
+                    close({
+                        destination: 'downloads',
+                        selection: effectiveSelection,
+                    })
+                }
             />
             <PanelRow
                 label={t('backupExportPanel.toWebdav')}
-                onPress={() => close({ destination: 'webdav', selection })}
-            />
-            <PanelRow
-                label={t('backupExportPanel.content')}
-                value={
-                    all
-                        ? t('backupExportPanel.contentAll')
-                        : t('backupExportPanel.contentSome', {
-                              count: selection.length,
-                          })
+                onPress={() =>
+                    close({
+                        destination: 'webdav',
+                        selection: effectiveSelection,
+                    })
                 }
-                separatorBefore
-                onPress={() => {
-                    pickContent().catch(() => {});
-                }}
             />
+            {compact ? null : (
+                <PanelRow
+                    label={t('backupExportPanel.content')}
+                    value={
+                        all
+                            ? t('backupExportPanel.contentAll')
+                            : t('backupExportPanel.contentSome', {
+                                  count: selection.length,
+                              })
+                    }
+                    separatorBefore
+                    onPress={() => {
+                        pickContent().catch(() => {});
+                    }}
+                />
+            )}
         </View>
     );
 }
@@ -188,5 +214,10 @@ const styles = StyleSheet.create({
     exportTitle: {
         paddingHorizontal: space.lg,
         marginBottom: space.md,
+    },
+    compactNote: {
+        paddingHorizontal: space.lg,
+        marginTop: -space.sm,
+        marginBottom: space.sm,
     },
 });

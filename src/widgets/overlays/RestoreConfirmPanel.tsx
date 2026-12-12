@@ -227,6 +227,11 @@ function RestoreConfirmPanelView({
                     {t('restoreConfirmPanel.source.futureVersion')}
                 </Text>
             ) : null}
+            {formatVariant === 'v3Compact' ? (
+                <Text size="sm" color="textSecondary">
+                    {t('restoreConfirmPanel.source.compact')}
+                </Text>
+            ) : null}
 
             {rows.length > 0 ? (
                 <View style={styles.list}>

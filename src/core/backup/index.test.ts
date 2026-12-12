@@ -493,6 +493,151 @@ describe('createBackupFile', () => {
     });
 });
 
+describe('v3 精简备份', () => {
+    it('开启精简导出：只写 musicSheets，歌曲只保留 title / artist / interval', async () => {
+        jest.spyOn(Date, 'now').mockReturnValue(1700000000000);
+        configGet.mockImplementation((key: ConfigKey) =>
+            key === 'backup.compactExport' ? true : undefined,
+        );
+        const fake = fakeWriter();
+        mockCreateTextFileWriter.mockReturnValue(fake.writer);
+        snapshotLocalPlaylists.mockResolvedValue([
+            {
+                id: 'favorite',
+                title: '',
+                musicList: [
+                    {
+                        platform: 'p',
+                        id: 'a',
+                        title: '甲',
+                        artist: 'A',
+                        album: '专辑',
+                        artwork: 'https://cover',
+                        duration: 123,
+                        qualities: { high: { url: 'https://audio' } },
+                    },
+                ],
+            },
+            { id: 'u1', title: '我的歌单', musicList: [] },
+        ]);
+
+        await makeBackup().createBackupFile();
+
+        expect(snapshotStarredPlaylists).not.toHaveBeenCalled();
+        expect(JSON.parse(fake.text())).toEqual({
+            format: 'musicfree-backup',
+            version: 3,
+            createdAt: 1700000000000,
+            origin: {
+                platform: 'android',
+                appVersion: '1.2.3',
+                installationId: 'install-xyz',
+            },
+            sections: {
+                musicSheets: [
+                    {
+                        title: '',
+                        platform: '本地',
+                        musicList: [{ title: '甲', artist: 'A', interval: 123 }],
+                    },
+                    { title: '我的歌单', platform: '本地', musicList: [] },
+                ],
+            },
+        });
+    });
+
+    it('解析精简备份：生成待匹配身份，兼容 duration，缺失 favorite 时补一个', () => {
+        const result = makeBackup().parseBackup(
+            JSON.stringify({
+                format: 'musicfree-backup',
+                version: 3,
+                createdAt: 1,
+                origin: {
+                    platform: 'android',
+                    appVersion: '9',
+                    installationId: 'x',
+                },
+                sections: {
+                    musicSheets: [
+                        {
+                            title: '我的歌单',
+                            platform: '本地',
+                            musicList: [
+                                {
+                                    title: '甲',
+                                    artist: 'A',
+                                    interval: 123,
+                                },
+                                { title: '', artist: 'B', interval: 9 },
+                                { title: '乙', artist: 'B', duration: 60 },
+                            ],
+                        },
+                    ],
+                },
+            }),
+        );
+
+        expect(result.ok).toBe(true);
+        if (!result.ok) {
+            return;
+        }
+        expect(result.formatVariant).toBe('v3Compact');
+        expect(result.invalidEntries).toMatchObject({ music: 1 });
+        expect(result.sections.musicSheets).toEqual([
+            { id: 'favorite', title: '', musicList: [] },
+            {
+                id: 'compact-1-0',
+                title: '我的歌单',
+                musicList: [
+                    {
+                        platform: '__pending__',
+                        id: 'compact-1-0-0',
+                        title: '甲',
+                        artist: 'A',
+                        album: '',
+                        artwork: '',
+                        duration: 123,
+                    },
+                    {
+                        platform: '__pending__',
+                        id: 'compact-1-0-2',
+                        title: '乙',
+                        artist: 'B',
+                        album: '',
+                        artwork: '',
+                        duration: 60,
+                    },
+                ],
+            },
+        ]);
+    });
+
+    it('空标题歌单视为 favorite，多个空标题只认首个', () => {
+        const result = makeBackup().parseBackup(
+            JSON.stringify({
+                format: 'musicfree-backup',
+                version: 3,
+                createdAt: 2,
+                sections: {
+                    musicSheets: [
+                        { title: '', platform: '本地', musicList: [] },
+                        { title: '', platform: '本地', musicList: [] },
+                    ],
+                },
+            }),
+        );
+
+        expect(result.ok).toBe(true);
+        if (!result.ok) {
+            return;
+        }
+        expect(result.sections.musicSheets).toEqual([
+            { id: 'favorite', title: '', musicList: [] },
+        ]);
+        expect(result.invalidEntries).toMatchObject({ playlists: 1 });
+    });
+});
+
 describe('parseBackupFile', () => {
     const validBackup = JSON.stringify({
         format: 'musicfree-backup',
@@ -875,10 +1020,10 @@ describe('parseBackup', () => {
         expect(result.sections.plugins).toBeUndefined();
     });
 
-    it('future（version>2）：尽力读已知段、忽略未知段', () => {
+    it('future（version>3）：尽力读已知段、忽略未知段', () => {
         const result = parse({
             format: 'musicfree-backup',
-            version: 3,
+            version: 4,
             createdAt: 1,
             origin: {
                 platform: 'android',

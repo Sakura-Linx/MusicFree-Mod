@@ -30,6 +30,7 @@ import {
 } from '@/core/player';
 import { borderWidth, layout, space, useColors } from '@/design';
 import { useOrientation } from '@/hooks/useOrientation';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 import { useT } from '@/i18n';
 import { isSameMediaRef, mediaKey } from '@/utils/media';
 import { firstNonBlank } from '@/utils/text';
@@ -76,12 +77,13 @@ const QueueRow = memo(
         onRemove,
     }: QueueRowProps) {
         const t = useT();
+        const platformLabel = usePlatformLabel(item.platform);
         // 插件 DTO 不可信：展示字段非字符串 / 全空白一律当缺失
         const title = firstNonBlank(item.title) ?? t('media.unknownTitle');
         const artist = firstNonBlank(item.artist);
         // 行读屏名含标题·歌手·平台（Tag / 律动条自身 a11y 隐藏，由行名统一念）
         // 当前曲身份由 ListItem 的 selected 语义播报，不在行名里重复前置
-        const a11yLabel = [title, artist, item.platform]
+        const a11yLabel = [title, artist, platformLabel]
             .filter(Boolean)
             .join('，');
         return (
@@ -117,7 +119,7 @@ const QueueRow = memo(
                 }
                 trailing={
                     <Box row align="center" gap="xs">
-                        <Tag label={item.platform} />
+                        <Tag label={platformLabel} />
                         <IconButton
                             icon="x"
                             size="sm"

@@ -4,6 +4,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Tag } from '@/components/ui/Tag';
 import { Text } from '@/components/ui/Text';
 import { fontSize, lineHeightMultiplier, space } from '@/design';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 
 import { PlayerCoverArt } from './PlayerCoverArt';
 
@@ -32,6 +33,7 @@ export const CoverStage = memo(function CoverStageBase({
     maxSize,
 }: CoverStageProps) {
     // 封面取可用宽高较小值成正方，随底部控件挤压自适应缩放、不溢出；平板再按 maxSize 封顶
+    const platformLabel = usePlatformLabel(platform);
     const [box, setBox] = useState({ w: 0, h: 0 });
     const fitted = Math.min(box.w, box.h);
     const size = maxSize === undefined ? fitted : Math.min(fitted, maxSize);
@@ -72,9 +74,9 @@ export const CoverStage = memo(function CoverStageBase({
                     ) : null}
                     {platform ? (
                         <Tag
-                            label={platform}
+                            label={platformLabel}
                             tone="cover"
-                            accessibilityLabel={platform}
+                            accessibilityLabel={platformLabel}
                             style={styles.platform}
                         />
                     ) : null}

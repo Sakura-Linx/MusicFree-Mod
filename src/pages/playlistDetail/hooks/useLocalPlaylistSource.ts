@@ -10,7 +10,9 @@ import {
     useLoadedPlaylistDetail,
     usePlaylistStatus,
 } from '@/core/playlist';
+import { sourceRepair } from '@/core/sourceRepair';
 import { useT } from '@/i18n';
+import { isLocalPlatform } from '@/utils/media';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 
 import type {
@@ -53,6 +55,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
         phase: 'loading',
     });
     const [reloadToken, setReloadToken] = useState(0);
+    const [repairing, setRepairing] = useState(false);
 
     // 首屏异步加载：id 切换或重试都重跑，cancelled 守卫只认最后一次结果
     useEffect(() => {
@@ -171,6 +174,76 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
             icon: 'pencil',
             disabled: degraded,
             onPress: () => navigation.navigate('EditPlaylistInfo', { id }),
+        });
+        // 修复歌曲源：只修在线曲目；确认框先报待检查数量，跑完按结果给 toast
+        overflowActions.push({
+            label: t('playlistDetail.repairSource.action'),
+            icon: 'refresh-cw',
+            disabled: degraded || repairing,
+            onPress: () => {
+                if (repairing) {
+                    showToast(t('playlistDetail.repairSource.busy'));
+                    return;
+                }
+                const onlineCount = (detail.musicList ?? []).filter(
+                    item => !isLocalPlatform(item.platform),
+                ).length;
+                if (onlineCount === 0) {
+                    showToast(t('playlistDetail.repairSource.empty'));
+                    return;
+                }
+                showConfirmDialog({
+                    title: t('playlistDetail.repairSource.action'),
+                    message: t('playlistDetail.repairSource.confirm', {
+                        count: onlineCount,
+                    }),
+                    confirmText: t('common.confirm'),
+                })
+                    .then(ok => {
+                        if (!ok) {
+                            return;
+                        }
+                        setRepairing(true);
+                        sourceRepair
+                            .repairLocalPlaylist(id)
+                            .then(result => {
+                                if (
+                                    result.repaired === 0 &&
+                                    result.failed === 0
+                                ) {
+                                    showToast(
+                                        t('playlistDetail.repairSource.noop'),
+                                    );
+                                } else if (result.failed > 0) {
+                                    showToast(
+                                        t(
+                                            'playlistDetail.repairSource.partial',
+                                            {
+                                                repaired: result.repaired,
+                                                failed: result.failed,
+                                            },
+                                        ),
+                                        { type: 'warning' },
+                                    );
+                                } else {
+                                    showToast(
+                                        t('playlistDetail.repairSource.done', {
+                                            count: result.repaired,
+                                        }),
+                                        { type: 'success' },
+                                    );
+                                }
+                            })
+                            .catch(() =>
+                                showToast(
+                                    t('playlistDetail.repairSource.failed'),
+                                    { type: 'error' },
+                                ),
+                            )
+                            .finally(() => setRepairing(false));
+                    })
+                    .catch(() => {});
+            },
         });
         if (detail.kind !== 'favorite') {
             overflowActions.push({

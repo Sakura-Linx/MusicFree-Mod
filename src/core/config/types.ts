@@ -137,6 +137,10 @@ export interface ConfigSchema {
     /** 上次自定义时长（分钟，1–720）；自定义输入的预填值 */
     'sleepTimer.lastCustomMinutes': number;
 
+    // —— 备份 ——
+    /** 导出精简备份（仅本地歌单与歌曲核心信息）；关闭时保持完整备份 */
+    'backup.compactExport': boolean;
+
     // —— WebDAV 备份（键名沿用 legacy，升级用户设置直接对上）——
     // 凭据不入备份文件（协议约定），故这三项永不进 core/backup 的 settings 白名单
     /** 服务器地址，含 scheme 与可选子路径 */
@@ -222,6 +226,7 @@ export const configDefaults: Partial<ConfigSchema> = {
     // 睡眠场景里几分钟误差无代价、被切醒有，故默认不中断歌曲
     // lastCustomMinutes 不列默认 → 未用过自定义时读回 undefined，面板不显示「上次」
     'sleepTimer.waitForCurrentEnd': true,
+    'backup.compactExport': false,
 };
 
 /** 0–1 比例的归一化坐标 */
@@ -310,6 +315,7 @@ export const configRules = {
         Array.isArray(value) && value.every(isFiniteNumber),
     'sleepTimer.waitForCurrentEnd': isBoolean,
     'sleepTimer.lastCustomMinutes': integerInRange(1, 720),
+    'backup.compactExport': isBoolean,
     // 凭据只求「是字符串」：URL 形态由连接时的真实请求判定，用户名密码本就无从校验
     'webdav.url': isNonEmptyString,
     'webdav.username': isString,

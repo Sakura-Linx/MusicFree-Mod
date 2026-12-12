@@ -15,6 +15,12 @@ const MATCH_TEXT_MAX_LENGTH = 256;
 export const LOCAL_MEDIA_PLATFORM = '本地';
 
 /**
+ * 精简备份导入后、尚未匹配音源的歌曲 platform 占位值
+ * 不是真实插件平台，播放前须由后续匹配流程替换；保留固定 wire 值便于识别与迁移
+ */
+export const PENDING_MEDIA_PLATFORM = '__pending__';
+
+/**
  * 这个 platform 值是不是「本地」——即由内建本地插件提供、音源是本机文件路径
  *
  * 只回答**字段事实**，不替调用方下结论：由此推出的「下不了」「没有音质档可选」

@@ -335,6 +335,10 @@ export class Download implements IDownload {
         return this.#downloaded.get(ref);
     }
 
+    listDownloaded(): readonly DownloadedEntry[] {
+        return this.#downloaded.list();
+    }
+
     forgetDownload(ref: MediaRef): boolean {
         return this.#downloaded.forget(ref);
     }

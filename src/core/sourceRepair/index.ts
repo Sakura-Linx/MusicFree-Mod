@@ -1,0 +1,392 @@
+/**
+ * 修复歌曲源：为歌单里取不到播放地址的在线歌曲重新匹配音源
+ *
+ * 顺序严格按「本地优先」：先在本机扫描库与已下载文件里按歌名 / 歌手 / 时长找；
+ * 本地没有，再在其它已启用插件上搜索。网络候选必须通过一次真实 HTTP 探测才算有效，
+ * 避免把插件返回的死链写回歌单。替换时保留目标曲的歌名 / 歌手展示，只换音源身份。
+ */
+import { probeHttpSource } from '@/infra/httpProbe';
+import { withTimeout } from '@/infra/timer';
+import {
+    isLocalPlatform,
+    localPathToUri,
+    QUALITY_KEYS,
+    uriToLocalPath,
+} from '@/utils/media';
+
+import {
+    durationDistance,
+    matchesRepairTarget,
+    normalizeRepairTitle,
+    stripTitleBrackets,
+} from './match';
+
+import type {
+    ISourceRepair,
+    SourceRepairDeps,
+    SourceRepairResult,
+    SourceReplacement,
+} from './types';
+import type { Plugin } from '@/core/plugin';
+import type { MediaSource, MusicItem, QualityKey } from '@/types';
+
+/** 单次插件搜索超时（毫秒） */
+const SEARCH_TIMEOUT_MS = 8000;
+
+/** 单次 getMediaSource 超时（毫秒） */
+const GET_SOURCE_TIMEOUT_MS = 10000;
+
+/** 每个插件最多尝试的匹配候选数（严格匹配后通常只有一两条） */
+const MAX_CANDIDATES = 3;
+
+/** 本地文件候选：文件对应的曲目快照 + 可直接播放的 url */
+interface LocalCandidate {
+    item: MusicItem;
+    url: string;
+}
+
+/** 网络匹配结果：命中曲目 + 已探测可播的音源 */
+interface NetworkMatch {
+    item: MusicItem;
+    source: MediaSource;
+    quality: QualityKey;
+}
+
+export class SourceRepair implements ISourceRepair {
+    readonly #playlist: SourceRepairDeps['playlist'];
+    readonly #plugins: SourceRepairDeps['plugins'];
+    readonly #localMusic: SourceRepairDeps['localMusic'];
+    readonly #downloads: SourceRepairDeps['downloads'];
+    readonly #config: SourceRepairDeps['config'];
+    /** 每个歌单在途的那一轮：重复触发复用同一 promise，避免并发写同一歌单 */
+    readonly #running = new Map<string, Promise<SourceRepairResult>>();
+
+    constructor(deps: SourceRepairDeps) {
+        this.#playlist = deps.playlist;
+        this.#plugins = deps.plugins;
+        this.#localMusic = deps.localMusic;
+        this.#downloads = deps.downloads;
+        this.#config = deps.config;
+    }
+
+    isRepairing(playlistId: string): boolean {
+        return this.#running.has(playlistId);
+    }
+
+    repairLocalPlaylist(playlistId: string): Promise<SourceRepairResult> {
+        const existing = this.#running.get(playlistId);
+        if (existing) {
+            return existing;
+        }
+        const task = this.#repair(playlistId).finally(() => {
+            this.#running.delete(playlistId);
+        });
+        this.#running.set(playlistId, task);
+        return task;
+    }
+
+    async #repair(playlistId: string): Promise<SourceRepairResult> {
+        const detail = await this.#playlist.loadLocalPlaylist(playlistId);
+        if (!detail) {
+            return { checked: 0, repaired: 0, failed: 0 };
+        }
+        const online = detail.musicList.filter(
+            item => !isLocalPlatform(item.platform),
+        );
+        const localIndex = this.#buildLocalIndex();
+        const replacements: SourceReplacement[] = [];
+        let failed = 0;
+
+        for (const item of online) {
+            if (await this.#isCurrentlyPlayable(item)) {
+                continue;
+            }
+            const local = findLocalMatch(item, localIndex);
+            if (local) {
+                replacements.push({
+                    from: item,
+                    item: withLocalSource(item, local),
+                });
+                continue;
+            }
+            const match = await this.#searchOnOtherPlugins(item);
+            if (!match) {
+                failed += 1;
+                continue;
+            }
+            replacements.push({
+                from: item,
+                item: withNetworkSource(item, match),
+            });
+        }
+
+        const replaced =
+            replacements.length === 0
+                ? 0
+                : await this.#playlist.replaceLocalPlaylistMusic(
+                      playlistId,
+                      replacements,
+                  );
+        return {
+            checked: online.length,
+            repaired: replaced,
+            // 撞身份被跳过的那部分也算没修成，不能谎报成功
+            failed: failed + (replacements.length - replaced),
+        };
+    }
+
+    /** 本机扫描库 + 已下载文件按标题建索引（同一标题下再逐条比歌手与时长） */
+    #buildLocalIndex(): Map<string, LocalCandidate[]> {
+        const byTitle = new Map<string, LocalCandidate[]>();
+        const seenUrls = new Set<string>();
+        const add = (item: MusicItem, url: string): void => {
+            if (!url || seenUrls.has(url)) {
+                return;
+            }
+            const title = normalizeRepairTitle(item.title);
+            if (!title) {
+                return;
+            }
+            const list = byTitle.get(title);
+            if (list) {
+                list.push({ item, url });
+            } else {
+                byTitle.set(title, [{ item, url }]);
+            }
+            seenUrls.add(url);
+        };
+
+        for (const item of this.#localMusic.getMusicList()) {
+            const url =
+                typeof item.url === 'string' && item.url.trim()
+                    ? item.url
+                    : uriToLocalPath(item.url ?? '');
+            add(item, url);
+        }
+        for (const entry of this.#downloads.listDownloaded()) {
+            add(entry.item as MusicItem, localPathToUri(entry.file.path));
+        }
+        return byTitle;
+    }
+
+    /**
+     * 当前音源还算不算能播：插件能给出非空 URL，或条目自带内嵌音源 / 直链
+     * 这里不探测 URL（探测只用于新匹配到的网络候选）；插件正常返回即视为可用，
+     * 否则每首歌都要多打一次 HTTP，整张歌单会慢到不可用
+     */
+    async #isCurrentlyPlayable(item: MusicItem): Promise<boolean> {
+        const plugin = this.#plugins.pickSourcePlugin(item);
+        if (plugin?.supportedMethods.has('getMediaSource')) {
+            const source = await withTimeout(
+                plugin.methods.getMediaSource(item, this.#preferredQuality()),
+                GET_SOURCE_TIMEOUT_MS,
+            ).catch(() => null);
+            if (typeof source?.url === 'string' && source.url.trim()) {
+                return true;
+            }
+        }
+        return hasEmbeddedSource(item);
+    }
+
+    /** 在其它已启用插件上搜索并验证第一条可播放的匹配 */
+    async #searchOnOtherPlugins(item: MusicItem): Promise<NetworkMatch | null> {
+        const query = stripTitleBrackets(item.title);
+        if (!query) {
+            return null;
+        }
+        const plugins = this.#plugins
+            .getSearchablePlugins('music')
+            .filter(
+                plugin =>
+                    plugin.platform !== item.platform &&
+                    plugin.supportedMethods.has('getMediaSource'),
+            );
+        for (const plugin of plugins) {
+            const match = await this.#searchOnPlugin(plugin, item, query);
+            if (match) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    async #searchOnPlugin(
+        plugin: Plugin,
+        target: MusicItem,
+        query: string,
+    ): Promise<NetworkMatch | null> {
+        const result = await withTimeout(
+            plugin.methods.search(query, 1, 'music'),
+            SEARCH_TIMEOUT_MS,
+        ).catch(() => null);
+        const candidates = (result?.data ?? [])
+            .filter(candidate => matchesRepairTarget(target, candidate))
+            .sort((a, b) => durationDistance(target, a) - durationDistance(target, b))
+            .slice(0, MAX_CANDIDATES);
+        for (const candidate of candidates) {
+            const match = await this.#playableSource(plugin, candidate);
+            if (match) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    /** 按音质顺序向插件取源，逐个探测；首个真实可访问的 URL 胜出 */
+    async #playableSource(
+        plugin: Plugin,
+        item: MusicItem,
+    ): Promise<NetworkMatch | null> {
+        for (const quality of this.#qualityOrder()) {
+            const source = await withTimeout(
+                plugin.methods.getMediaSource(item, quality),
+                GET_SOURCE_TIMEOUT_MS,
+            ).catch(() => null);
+            if (!source) {
+                continue;
+            }
+            const url =
+                typeof source.url === 'string' ? source.url.trim() : '';
+            if (!/^https?:\/\//i.test(url)) {
+                continue;
+            }
+            const headers = sourceHeaders(source);
+            if (await probeHttpSource(url, headers)) {
+                return {
+                    item,
+                    source: { ...source, url },
+                    quality: source.quality ?? quality,
+                };
+            }
+        }
+        return null;
+    }
+
+    #preferredQuality(): QualityKey {
+        return this.#config.get('basic.defaultPlayQuality') ?? 'standard';
+    }
+
+    /** 首选音质在前，其余按 utils 的音质排位补足（低档往往更容易拿到） */
+    #qualityOrder(): QualityKey[] {
+        const preferred = this.#preferredQuality();
+        return [
+            preferred,
+            ...QUALITY_KEYS.filter(quality => quality !== preferred),
+        ];
+    }
+}
+
+/** 在本地索引里找严格匹配；同时命中多条时取时长最接近的 */
+function findLocalMatch(
+    target: MusicItem,
+    index: Map<string, LocalCandidate[]>,
+): LocalCandidate | undefined {
+    const list = index.get(normalizeRepairTitle(target.title));
+    if (!list) {
+        return undefined;
+    }
+    let best: LocalCandidate | undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const candidate of list) {
+        if (!matchesRepairTarget(target, candidate.item)) {
+            continue;
+        }
+        const distance = durationDistance(target, candidate.item);
+        if (distance < bestDistance) {
+            best = candidate;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
+/** 本地命中：换成命中文件的身份与本地 url，显示字段仍用目标曲的 */
+function withLocalSource(target: MusicItem, local: LocalCandidate): MusicItem {
+    return {
+        ...local.item,
+        ...displayFieldsOf(target, local.item),
+        url: local.url,
+        source: undefined,
+        qualities: undefined,
+    };
+}
+
+/** 网络命中：换成命中曲的身份，写入已验证的音源；显示字段仍用目标曲的 */
+function withNetworkSource(target: MusicItem, match: NetworkMatch): MusicItem {
+    return {
+        ...match.item,
+        ...displayFieldsOf(target, match.item),
+        url: match.source.url,
+        source: { [match.quality]: match.source },
+        qualities: undefined,
+    };
+}
+
+/** 保留目标曲的歌名 / 歌手；专辑与封面目标为空时才用命中曲的 */
+function displayFieldsOf(
+    target: MusicItem,
+    matched: MusicItem,
+): Pick<MusicItem, 'title' | 'artist' | 'album' | 'artwork' | 'duration'> {
+    return {
+        title:
+            typeof target.title === 'string' && target.title
+                ? target.title
+                : matched.title,
+        artist:
+            typeof target.artist === 'string' && target.artist
+                ? target.artist
+                : matched.artist,
+        album:
+            typeof target.album === 'string' && target.album
+                ? target.album
+                : matched.album,
+        artwork:
+            typeof target.artwork === 'string' && target.artwork
+                ? target.artwork
+                : matched.artwork,
+        duration:
+            typeof target.duration === 'number' &&
+            Number.isFinite(target.duration) &&
+            target.duration > 0
+                ? target.duration
+                : matched.duration,
+    };
+}
+
+/** 条目自带的内嵌音源 / 静态直链（无需插件也能播） */
+function hasEmbeddedSource(item: MusicItem): boolean {
+    const urls = [
+        item.url,
+        ...Object.values(item.source ?? {}).map(source => source?.url),
+        ...Object.values(item.qualities ?? {}).map(quality => quality?.url),
+    ];
+    return urls.some(url => typeof url === 'string' && url.trim() !== '');
+}
+
+/** MediaSource → 探测用 headers：插件 headers 原样带，userAgent 并入 UA */
+function sourceHeaders(source: MediaSource): Record<string, string> | undefined {
+    const headers: Record<string, string> = { ...(source.headers ?? {}) };
+    if (
+        typeof source.userAgent === 'string' &&
+        source.userAgent &&
+        !Object.keys(headers).some(key => key.toLowerCase() === 'user-agent')
+    ) {
+        headers['User-Agent'] = source.userAgent;
+    }
+    return Object.keys(headers).length > 0 ? headers : undefined;
+}
+
+/** 裸对象 live-binding；由 app/container 装配 */
+export let sourceRepair: ISourceRepair;
+
+/** 仅 app/container 调：装配 sourceRepair 单例 */
+export function provideSourceRepair(instance: ISourceRepair): void {
+    sourceRepair = instance;
+}
+
+export type {
+    ISourceRepair,
+    SourceRepairDeps,
+    SourceRepairResult,
+    SourceReplacement,
+} from './types';

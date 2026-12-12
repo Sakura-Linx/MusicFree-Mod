@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { useHasLocalFile } from '@/core/mediaMeta';
 import { player, useIsCurrentMusic } from '@/core/player';
 import { space } from '@/design';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 import { useT } from '@/i18n';
 import { isLocalPlatform } from '@/utils/media';
 import { firstNonBlank } from '@/utils/text';
@@ -31,6 +32,7 @@ interface MusicRowProps {
  */
 export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
     const t = useT();
+    const platformLabel = usePlatformLabel(item.platform);
     const isCurrent = useIsCurrentMusic(item);
     /**
      * 「已下载」标志：**非本地来源** + 设备上有文件
@@ -60,7 +62,7 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
     const a11yLabel = [
         title,
         subtitle,
-        item.platform,
+        platformLabel,
         showDownloadedMark ? t('musicRow.a11y.downloaded') : '',
     ]
         .filter(Boolean)
@@ -98,7 +100,7 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
                         {title}
                     </Text>
                     <View style={styles.tagSlot}>
-                        <Tag label={item.platform} />
+                        <Tag label={platformLabel} />
                     </View>
                 </Box>
             }

@@ -3,9 +3,16 @@ import { isFiniteNumber, isNonEmptyString, isRecord } from '@/utils/guards';
 import { isLocalPlatform } from '@/utils/media';
 import { looksLikeHttpUrl } from '@/utils/url';
 
+import { parseV3Compact } from './parseCompact';
+import {
+    FAVORITE_PLAYLIST_ID,
+    noInvalidEntries,
+    normalizeOrigin,
+} from './parseShared';
+
+import type { NormalizedMusicSheets } from './parseShared';
 import type {
     BackupFormatVariant,
-    BackupInvalidEntries,
     BackupOrigin,
     BackupSections,
     BackupSettings,
@@ -19,20 +26,6 @@ import type {
 } from '@/core/playlist';
 import type { PluginsTransfer } from '@/core/plugin';
 import type { DeepReadonly } from '@/types';
-
-/** 内建「我喜欢」歌单 id（复制 core/playlist FAVORITE_PLAYLIST_ID 的冻结 wire 值） */
-const FAVORITE_PLAYLIST_ID = 'favorite';
-
-/** 归一后的歌单段及其中因结构无效而丢弃的条目数 */
-interface NormalizedMusicSheets {
-    sheets: readonly DeepReadonly<LocalPlaylistTransferItem>[];
-    invalidPlaylists: number;
-    invalidMusic: number;
-}
-
-function noInvalidEntries(): BackupInvalidEntries {
-    return { playlists: 0, music: 0, starredPlaylists: 0, starredMusic: 0 };
-}
 
 /** 是否为有 platform + id 的合法媒体引用 */
 function hasMediaIdentity(item: unknown): boolean {
@@ -365,27 +358,6 @@ function normalizeMediaMeta(
     return items as unknown as readonly MediaMetaTransferItem[];
 }
 
-/** 归一 origin：platform 须为已知平台，否则作废；缺 appVersion / installationId 回落空串 */
-function normalizeOrigin(raw: unknown): BackupOrigin | undefined {
-    if (!isRecord(raw)) {
-        return undefined;
-    }
-    const { platform } = raw;
-    if (
-        platform !== 'android' &&
-        platform !== 'ios' &&
-        platform !== 'desktop'
-    ) {
-        return undefined;
-    }
-    return {
-        platform,
-        appVersion: typeof raw.appVersion === 'string' ? raw.appVersion : '',
-        installationId:
-            typeof raw.installationId === 'string' ? raw.installationId : '',
-    };
-}
-
 /** 归一 settings：产出平台与本机不符 → 整段丢弃（跨端设置不可移植）；values 须为对象 */
 function normalizeSettings(
     raw: unknown,
@@ -531,15 +503,19 @@ export function parseBackupText(text: string): ParseBackupResult {
     if (format === 'musicfree-backup' && version === 2) {
         return parseV2(obj, 'v2');
     }
-    // 4 format 命中 + 整数 version>2 → 更新版本，尽力读已知段
+    // 4 format 命中 + version===3 → 精简备份
+    if (format === 'musicfree-backup' && version === 3) {
+        return parseV3Compact(obj);
+    }
+    // 5 format 命中 + 整数 version>3 → 更新版本，尽力读已知段
     if (
         format === 'musicfree-backup' &&
         typeof version === 'number' &&
         Number.isInteger(version) &&
-        version > 2
+        version > 3
     ) {
         return parseV2(obj, 'future');
     }
-    // 5 其余 → 非 MusicFree 备份
+    // 6 其余 → 非 MusicFree 备份
     return { ok: false, reason: 'notBackup' };
 }

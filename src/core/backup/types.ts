@@ -131,9 +131,35 @@ export interface BackupEnvelope {
     sections: BackupSections;
 }
 
-/** 解析出的格式变体：v2 本端 / 桌面 v1 / legacy 手机 / 更新版本 */
+/** 精简备份歌曲 wire：只保留歌名、歌手、时长（秒） */
+export interface CompactMusicItem {
+    title: string;
+    artist: string;
+    interval: number;
+}
+
+/** 精简备份歌单 wire：只保留标题、平台与曲目 */
+export interface CompactPlaylist {
+    title: string;
+    platform: string;
+    musicList: readonly CompactMusicItem[];
+}
+
+/** 精简备份信封（v3 wire）：只包含本地歌单段 */
+export interface CompactBackupEnvelope {
+    format: 'musicfree-backup';
+    version: 3;
+    createdAt: number;
+    origin: BackupOrigin;
+    sections: {
+        musicSheets: readonly CompactPlaylist[];
+    };
+}
+
+/** 解析出的格式变体：v2 本端 / v3 精简 / 桌面 v1 / legacy 手机 / 更新版本 */
 export type BackupFormatVariant =
     | 'v2'
+    | 'v3Compact'
     | 'desktopV1'
     | 'legacyMobile'
     | 'future';

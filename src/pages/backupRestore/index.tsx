@@ -22,6 +22,7 @@ import { showBackupExportPanel } from '@/widgets/overlays/BackupExportPanel';
 import { showRestoreConfirmPanel } from '@/widgets/overlays/RestoreConfirmPanel';
 import { showWebdavConnectionPanel } from '@/widgets/overlays/WebdavConnectionPanel';
 
+import { CompactExportSwitch } from './components/CompactExportSwitch';
 import { useExportBackup } from './hooks/useExportBackup';
 import {
     useParseBackupSource,
@@ -197,6 +198,7 @@ export default function BackupRestoreScreen() {
                                 'backupRestore.a11y.exportHint',
                             )}
                         />
+                        <CompactExportSwitch />
                     </Section>
                     <Section title={t('backupRestore.restore.title')}>
                         <ListItem

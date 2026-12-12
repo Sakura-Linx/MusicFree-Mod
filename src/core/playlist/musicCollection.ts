@@ -8,7 +8,11 @@ import { coerceMusicItem, mediaKey } from '@/utils/media';
 import { PlaylistMusicSortMode } from './types';
 
 import type { PlaylistMusicEntry } from './storage';
-import type { AddMusicResult, RemoveMusicResult } from './types';
+import type {
+    AddMusicResult,
+    RemoveMusicResult,
+    ReplaceMusicItem,
+} from './types';
 import type { MediaRef, MusicItem } from '@/types';
 
 export class MusicCollection {
@@ -209,6 +213,64 @@ export class MusicCollection {
         }
         // entries 与成员均不变、仅展示序变，复用键集免重建
         return new MusicCollection(this.entries, mode, this.#keySet);
+    }
+
+    /**
+     * 原位换掉指定成员的曲目快照（修复音源用）：按 from 的 platform+id 定位，item 替换整条；
+     * addedAt/batchRank 与 manual 顺序保持不变，sortMode 不变
+     *
+     * 新身份已落在歌单其它成员上时跳过该条（保成员唯一性，不能因换源丢歌）；
+     * 非法 replacement（无 platform+id）同样跳过。返回实际替换数与新集合
+     */
+    replaceItems(replacements: readonly ReplaceMusicItem[]): {
+        collection: MusicCollection;
+        replaced: number;
+    } {
+        if (replacements.length === 0) {
+            return { collection: this, replaced: 0 };
+        }
+        const byFrom = new Map<string, MusicItem>();
+        for (const replacement of replacements) {
+            const item = coerceMusicItem(replacement.item);
+            if (item) {
+                byFrom.set(mediaKey(replacement.from), item);
+            }
+        }
+        if (byFrom.size === 0) {
+            return { collection: this, replaced: 0 };
+        }
+        // 未被替换的成员先占住目标键；替换项撞上它们就跳过，避免 setItems 式的静默去重丢歌
+        const used = new Set<string>();
+        for (const entry of this.entries) {
+            if (!byFrom.has(mediaKey(entry.item))) {
+                used.add(mediaKey(entry.item));
+            }
+        }
+        const nextEntries: PlaylistMusicEntry[] = [];
+        let replaced = 0;
+        for (const entry of this.entries) {
+            const replacement = byFrom.get(mediaKey(entry.item));
+            if (!replacement) {
+                nextEntries.push(entry);
+                continue;
+            }
+            const nextKey = mediaKey(replacement);
+            if (used.has(nextKey)) {
+                nextEntries.push(entry);
+                continue;
+            }
+            used.add(nextKey);
+            nextEntries.push({ ...entry, item: replacement });
+            replaced += 1;
+        }
+        if (replaced === 0) {
+            return { collection: this, replaced: 0 };
+        }
+        const keys = new Set(nextEntries.map(e => mediaKey(e.item)));
+        return {
+            collection: new MusicCollection(nextEntries, this.sortMode, keys),
+            replaced,
+        };
     }
 
     /**

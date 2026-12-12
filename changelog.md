@@ -6,9 +6,15 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 支持导出精简备份，只保留歌单和歌曲名、歌手、时长。
+- 歌单菜单新增「修复歌曲源」，为取不到播放地址的歌曲重新匹配音源（需要插件支持）。
+
 ### 变更
 
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
+- 导入精简备份后，待匹配歌曲的音源标签显示「待匹配」。
 - 调整了桌面歌词卡的字号上限，歌词可以调得更大了（#750）
 
 ### 修复
@@ -27,9 +33,15 @@
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
 
+### Added
+
+- Compact backups that keep only playlists, song titles, artists, and durations.
+- Repair sources in playlist menus to rematch songs with no playable source (plugins required).
+
 ### Changed
 
 - Update notes show category tags on the left and leave more space between entries.
+- Songs awaiting a source after compact backup import now show Pending instead of an internal ID.
 - The desktop lyrics card now has larger font size options (#750)
 
 ### Fixed

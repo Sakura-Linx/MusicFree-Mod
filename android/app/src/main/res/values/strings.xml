@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MusicFree</string>
+    <string name="app_name">MusicFree(自用版)</string>
     <string name="playback_channel_name">正在播放</string>
     <!-- 车机 / 系统浏览树 -->
     <string name="media_library_queue">Now playing</string>

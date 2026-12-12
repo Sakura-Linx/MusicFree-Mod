@@ -13,6 +13,7 @@ import { player, usePlaybackRate } from '@/core/player';
 import { playlist, useIsFavorite } from '@/core/playlist';
 import { usePlugin } from '@/core/plugin';
 import { layout, space } from '@/design';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 import { useT } from '@/i18n';
 import { copyText } from '@/infra/clipboard';
 import { navigationRef } from '@/infra/navigation';
@@ -80,6 +81,7 @@ function MusicItemOptionsPanelView({
 }: OverlayProps<MusicItemOptionsInput, void>) {
     const { item, source, showPlaybackRate } = payload;
     const t = useT();
+    const platformLabel = usePlatformLabel(item.platform);
     const isFavorited = useIsFavorite(item);
     const rate = usePlaybackRate();
     // 两根轴，别混：身份字段是不是本地平台 vs 设备上此刻有没有这个文件
@@ -370,11 +372,11 @@ function MusicItemOptionsPanelView({
             </View>
 
             <ScrollView style={styles.body}>
-                {/* 信息行：标签自带值，点按复制该值，不离开面板 */}
+                {/* 信息行：标签展示平台名，点按复制原始值，不离开面板 */}
                 <PanelRow
                     icon="puzzle"
                     label={t('musicItemOptionsPanel.info.source', {
-                        value: item.platform,
+                        value: platformLabel,
                     })}
                     accessibilityHint={copyHint}
                     onPress={() => copy(item.platform)}

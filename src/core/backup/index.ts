@@ -16,6 +16,11 @@ import { LOCAL_MEDIA_PLATFORM, uriToLocalPath } from '@/utils/media';
 import { utf8ByteLength } from '@/utils/text';
 import { looksLikeHttpUrl } from '@/utils/url';
 
+import {
+    countCompactMusicItems,
+    createCompactEnvelope,
+    serializeCompactEnvelope,
+} from './compact';
 import { parseBackupText } from './parse';
 import {
     gateLocalMedia,
@@ -368,16 +373,26 @@ export class Backup implements IBackup {
         // 凭据在操作开始时快照：导出在途时连接面板仍可改配置
         const credentials = this.#webdavCredentials();
         const store = createWebdavStore(credentials, options);
-        const envelope = await this.createBackup(selection);
+        const compact = this.#isCompactExport();
+        const compactEnvelope = compact
+            ? await createCompactEnvelope(this.#playlist)
+            : undefined;
+        const envelope =
+            compactEnvelope ?? (await this.createBackup(selection));
 
         // 直接攒成字符串：上传要的就是完整文本，绕道临时文件反而要再读回来一遍
         const chunks: string[] = [];
-        await serializeEnvelope(envelope, {
-            write: chunk => {
+        const sink = {
+            write: (chunk: string) => {
                 chunks.push(chunk);
                 return Promise.resolve();
             },
-        });
+        };
+        if (compactEnvelope) {
+            await serializeCompactEnvelope(compactEnvelope, sink);
+        } else {
+            await serializeEnvelope(envelope as BackupEnvelope, sink);
+        }
         const text = chunks.join('');
         // 分块与整串同时存活会让峰值内存翻倍
         chunks.length = 0;
@@ -395,7 +410,10 @@ export class Backup implements IBackup {
             location: WEBDAV_BACKUP_PATH,
             sizeBytes,
             exceedsInteropGuarantee:
-                countMusicItems(envelope.sections) > MAX_INTEROP_MUSIC_ITEMS,
+                (compactEnvelope
+                    ? countCompactMusicItems(compactEnvelope)
+                    : countMusicItems((envelope as BackupEnvelope).sections)) >
+                MAX_INTEROP_MUSIC_ITEMS,
             // 超限的已在上传前拒绝
             exceedsReadLimit: false,
         };
@@ -587,6 +605,11 @@ export class Backup implements IBackup {
         return createWebdavStore(credentials, options).testConnection();
     }
 
+    /** 当前是否走精简导出；操作开始时读一次，导出途中改开关不影响本次 */
+    #isCompactExport(): boolean {
+        return this.#config.get('backup.compactExport') === true;
+    }
+
     /** 每次操作取一份连接凭据快照；地址未配置时拒绝操作 */
     #webdavCredentials(): WebdavCredentials {
         const url = this.#config.get('webdav.url');
@@ -603,7 +626,12 @@ export class Backup implements IBackup {
     async createBackupFile(
         selection: readonly BackupSectionName[] = ALL_SECTIONS,
     ): Promise<BackupFile> {
-        const envelope = await this.createBackup(selection);
+        const compact = this.#isCompactExport();
+        const compactEnvelope = compact
+            ? await createCompactEnvelope(this.#playlist)
+            : undefined;
+        const envelope =
+            compactEnvelope ?? (await this.createBackup(selection));
         // 先落私有缓存目录：写入期间文件是残缺的，发布到目的地由调用方在完成后进行
         // 用随机名而非时间戳，避免并发导出撞名后互相截断、或清理时误删对方的文件
         const path = `${CachesDirectoryPath}/musicfree-backup-${uuidv4()}.json`;
@@ -611,7 +639,11 @@ export class Backup implements IBackup {
 
         let sizeBytes: number;
         try {
-            await serializeEnvelope(envelope, writer);
+            if (compactEnvelope) {
+                await serializeCompactEnvelope(compactEnvelope, writer);
+            } else {
+                await serializeEnvelope(envelope as BackupEnvelope, writer);
+            }
             sizeBytes = await writer.close();
         } catch (error) {
             // 半成品既读不了又会误导，尽力清掉；清理本身失败不应掩盖原始错误
@@ -624,7 +656,10 @@ export class Backup implements IBackup {
             sizeBytes,
             exceedsInteropGuarantee:
                 sizeBytes > MAX_INTEROP_FILE_BYTES ||
-                countMusicItems(envelope.sections) > MAX_INTEROP_MUSIC_ITEMS,
+                (compactEnvelope
+                    ? countCompactMusicItems(compactEnvelope)
+                    : countMusicItems((envelope as BackupEnvelope).sections)) >
+                    MAX_INTEROP_MUSIC_ITEMS,
         };
     }
 
@@ -732,6 +767,9 @@ export type {
     BackupSectionName,
     BackupSections,
     BackupSettings,
+    CompactBackupEnvelope,
+    CompactMusicItem,
+    CompactPlaylist,
     IBackup,
     ParseBackupResult,
     ParseBackupSourceResult,

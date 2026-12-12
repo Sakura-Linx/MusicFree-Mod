@@ -170,6 +170,8 @@ export interface IDownload {
 
     /** 按 MediaRef 查已下载条目（未下载则 undefined）；O(1) 单键读 */
     getDownloaded(ref: MediaRef): DownloadedEntry | undefined;
+    /** 全部已下载条目只读快照；供按歌名 / 歌手 / 时长匹配本机文件 */
+    listDownloaded(): readonly DownloadedEntry[];
     /** 移除下载记录：只从下载库删掉这一条，**不动磁盘文件、不动本地库、不动播放锚点**；返回是否确实删掉 */
     forgetDownload(ref: MediaRef): boolean;
 

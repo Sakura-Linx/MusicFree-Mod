@@ -59,6 +59,7 @@ import { Tag } from '@/components/ui/Tag';
 import { Text } from '@/components/ui/Text';
 import { useCurrentMusic } from '@/core/player';
 import { layout, space } from '@/design';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
 import { useT } from '@/i18n';
 import { mediaKey } from '@/utils/media';
 import { firstNonBlank } from '@/utils/text';
@@ -253,6 +254,7 @@ function IdentityRow({
     current: MusicItem | null;
 }) {
     const artist = firstNonBlank(current?.artist);
+    const platformLabel = usePlatformLabel(current?.platform);
     return (
         <View style={styles.identityRow}>
             <Text
@@ -278,9 +280,9 @@ function IdentityRow({
             ) : null}
             {current?.platform ? (
                 <Tag
-                    label={current.platform}
+                    label={platformLabel}
                     tone="cover"
-                    accessibilityLabel={current.platform}
+                    accessibilityLabel={platformLabel}
                     style={styles.platform}
                 />
             ) : null}

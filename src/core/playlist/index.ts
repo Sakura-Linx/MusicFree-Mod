@@ -78,6 +78,7 @@ import type {
     PlaylistStatus,
     RemoveLocalPlaylistsResult,
     RemoveMusicResult,
+    ReplaceMusicItem,
     StarredPlaylist,
     StarredPlaylistRestoreMode,
     StarredPlaylistRestoreResult,
@@ -553,6 +554,22 @@ export class Playlist
                 this.#commitMusic(playlistId, collection);
             }
             return removed;
+        });
+    }
+
+    replaceLocalPlaylistMusic(
+        playlistId: string,
+        replacements: readonly ReplaceMusicItem[],
+    ): Promise<number> {
+        return this.#enqueue(() => {
+            this.#assertMusicWritable(playlistId);
+            const { collection, replaced } = this.#collectionOf(
+                playlistId,
+            ).replaceItems(replacements);
+            if (replaced > 0) {
+                this.#commitMusic(playlistId, collection);
+            }
+            return replaced;
         });
     }
 
@@ -1671,6 +1688,7 @@ export type {
     PlaylistStatus,
     RemoveLocalPlaylistsResult,
     RemoveMusicResult,
+    ReplaceMusicItem,
     StarredPlaylist,
     StarredPlaylistRestoreMode,
     StarredPlaylistRestoreResult,

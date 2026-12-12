@@ -121,6 +121,12 @@ export interface RemoveMusicResult {
     missing: number;
 }
 
+/** 原位换掉一条歌单曲目：按 from 的 platform+id 定位，item 为新快照（身份可随之改变） */
+export interface ReplaceMusicItem {
+    from: MediaRef;
+    item: MusicItem;
+}
+
 export interface RemoveLocalPlaylistsResult {
     removed: number;
     missing: number;
@@ -236,6 +242,14 @@ export interface IPlaylist {
         refs: MediaRef | readonly MediaRef[],
     ): Promise<RemoveMusicResult>;
     clearLocalPlaylistMusic(playlistId: string): Promise<number>;
+    /**
+     * 原位替换曲目快照（修复音源用）：按 from 的 platform+id 定位，保留 manual 顺序与加入时间；
+     * 新身份与歌单其它成员撞键时跳过该条。返回实际替换数
+     */
+    replaceLocalPlaylistMusic(
+        playlistId: string,
+        replacements: readonly ReplaceMusicItem[],
+    ): Promise<number>;
     /** order 必须无重复且完整覆盖当前歌单的全部 MusicItem；否则以 InvalidMusicOrder reject，成功后切换为 manual */
     reorderLocalPlaylistMusic(
         playlistId: string,
