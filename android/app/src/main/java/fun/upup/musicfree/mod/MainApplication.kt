@@ -6,6 +6,7 @@ import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
+import `fun`.upup.musicfree.mod.BuildConfig
 import `fun`.upup.musicfree.mod.appWidget.NativeAppWidgetPackage
 import `fun`.upup.musicfree.mod.appWidget.PlaybackWidgets
 import `fun`.upup.musicfree.mod.audio.NativeAudioPackage
@@ -38,6 +39,8 @@ class MainApplication : Application(), ReactApplication {
           add(NativeSharedStoragePackage())
           add(NativeAppWidgetPackage())
         },
+      // 云端分发的 debug 包内置了 JS（-PstandaloneDebug），须关掉 dev support 才会读它，而不是去连 Metro
+      useDevSupport = BuildConfig.DEBUG && !BuildConfig.STANDALONE_DEBUG,
     )
   }
 

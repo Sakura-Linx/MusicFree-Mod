@@ -120,6 +120,10 @@ runs:
 
         # 不开 --parallel：AGP 每个原生任务各起一个 ninja（并发为 CPU 数 + 2），多个模块同时编会在 16GB 的 runner 上占满内存
         args=("$task" "--no-daemon")
+        # 分发的 debug 包内置 JS 并关闭 dev support，脱离 Metro 也能启动
+        if [ "$BUILD_TYPE" = "debug" ]; then
+          args+=("-PstandaloneDebug")
+        fi
         if [ "$TARGET_ABI" != "all" ]; then
           args+=("-PreactNativeArchitectures=${TARGET_ABI}")
         fi

@@ -59,6 +59,7 @@
 - release 签名在 `android/keystore.properties`，含密码，**不读取不打印**。
 - 原生工程（settings.gradle / Podfile / MainApplication）手动维护 + expo-modules autolinking，不照抄旧版 Expo 托管配置。
 - JS 打包必须走 Expo CLI（Android `react { bundleCommand = "export:embed" }`、iOS `ios/bundle-with-expo.sh`）：expo 运行时依赖的 polyfill（如 `ReadableStream`）只在 Expo CLI 里注入，`react-native bundle` 打出的包会缺。不要改回，也不要在 metro.config 里手补。本地调试先 `npm start`，再另开终端 `npm run android` / `npm run ios`。新增 iOS `.h` / `.mm` 要加进 `project.pbxproj` 的 target。
+- 云端 / CI 分发的 debug 包必须带 `-PstandaloneDebug` 构建：它把 debug 移出 `debuggableVariants`（内置 JS）并在 `MainApplication` 关闭 dev support，脱离 Metro 也能启动。本地 `npm start` + `npm run android` 不传该属性，仍走 Metro。
 - 改了构建、打包或目录约定时，同步更新本文件。
 
 ## 插件

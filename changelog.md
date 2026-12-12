@@ -10,7 +10,7 @@
 
 - 支持导出精简备份，只保留歌单和歌曲名、歌手、时长。
 - 歌单菜单新增「修复歌曲源」，为取不到播放地址的歌曲重新匹配音源（需要插件支持）。
-- 支持在单曲菜单里手动搜索并更换音源，换完会同步到播放队列、歌单和播放历史（需要插件支持）。
+- 支持在单曲菜单里手动更换音源，并同步到播放队列、歌单和播放历史（需要插件支持）。
 
 ### 变更
 
@@ -33,6 +33,7 @@
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
+- 云端 Debug 包改为内置 JS 并关闭 dev support，不再依赖 Metro。
 
 ### Added
 
@@ -61,6 +62,7 @@
 - Tag every entry, dedupe type words, and drop trailing issue refs from in-app notes.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
+- CI debug APKs now bundle JS with dev support disabled, so they no longer need Metro.
 
 ## [1.0.1] - 2026-12-06
 

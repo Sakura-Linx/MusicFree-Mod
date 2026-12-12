@@ -21,10 +21,14 @@ jobs:
         run: npm install
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
-      - name: Build Debug APK
+      - name: Build standalone Debug APK
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -Dorg.gradle.daemon=false"
-        run: cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
+        # -PstandaloneDebug：内置 JS 并关闭 dev support，装机后不依赖 Metro
+        run: cd android && ./gradlew assembleDebug -PstandaloneDebug -PreactNativeArchitectures=arm64-v8a
+      - name: Verify JS bundle is packaged
+        # 没有 index.android.bundle 的 debug 包只能在 Metro 下启动，装到手机必卡启动页
+        run: unzip -l android/app/build/outputs/apk/debug/*.apk | grep -q 'assets/index.android.bundle'
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

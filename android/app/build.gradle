@@ -5,6 +5,12 @@ apply plugin: "com.facebook.react"
 import groovy.json.JsonSlurper
 
 /**
+ * 云端 / CI 分发的 debug 包：内置 JS bundle 并关闭 dev support，脱离 Metro 也能启动。
+ * 本地调试不传 -PstandaloneDebug，保持 debug 跳过打包、由 Metro 提供 JS。
+ */
+def standaloneDebug = project.hasProperty('standaloneDebug')
+
+/**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
@@ -27,7 +33,8 @@ react {
     //   The list of variants to that are debuggable. For those we're going to
     //   skip the bundling of the JS bundle and the assets. Default is "debug", "debugOptimized".
     //   If you add flavors like lite, prod, etc. you'll have to list your debuggableVariants.
-    // debuggableVariants = ["liteDebug", "liteDebugOptimized", "prodDebug", "prodDebugOptimized"]
+    //   云端分发时用 -PstandaloneDebug 把 debug 也移出名单，强制内置 JS
+    debuggableVariants = standaloneDebug ? [] : ["debug", "debugOptimized"]
 
     /* Bundling */
     //   A list containing the node command and its flags. Default is just 'node'.
@@ -112,6 +119,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersion
+        // 供 MainApplication 判断：true 时关闭 dev support，直接加载内置 bundle
+        buildConfigField "boolean", "STANDALONE_DEBUG", standaloneDebug.toString()
     }
     signingConfigs {
         debug {
