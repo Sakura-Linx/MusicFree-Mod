@@ -15,6 +15,7 @@ import { Screen } from '@/components/layout/Screen';
 import { Input } from '@/components/ui/Input';
 import { MediaList } from '@/components/ui/MediaList';
 import { player } from '@/core/player';
+import { useLoadedPlaylistDetail } from '@/core/playlist';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useT } from '@/i18n';
 import { claim } from '@/infra/stash';
@@ -50,7 +51,8 @@ const EMPTY: readonly MusicItem[] = [];
 
 /**
  * 集合内歌曲搜索页：在唤起方传入的完整列表内本地过滤（多词 AND + 拼音）
- * 点结果按原完整列表定位播放（非筛选子集）；列表为快照，搜索期间不反映源侧增删
+ * 点结果按原完整列表定位播放（非筛选子集）。本地歌单跟随已发布详情，换源后行上的平台标签立即更新；
+ * 其它来源用快照，搜索期间不反映源侧增删
  */
 export default function SearchInListScreen() {
     const t = useT();
@@ -72,9 +74,19 @@ export default function SearchInListScreen() {
         setClaimed({ ticket, payload: claim<SearchInListPayload>(ticket) });
     }, [ticket]);
     const matched = claimed?.ticket === ticket ? claimed : undefined;
-    const musicList = matched?.payload?.musicList ?? EMPTY;
+    const snapshot = matched?.payload?.musicList ?? EMPTY;
     const itemOptionsSource = matched?.payload?.itemOptionsSource;
     const title = matched?.payload?.title;
+    // 本地歌单用响应式详情：手动换源写回后 platform 变了，这里的行要立刻重渲；
+    // 详情尚未装载（直接进页）时退回唤起时的快照
+    const playlistId =
+        itemOptionsSource?.kind === 'localPlaylist'
+            ? itemOptionsSource.playlistId
+            : undefined;
+    const playlistDetail = useLoadedPlaylistDetail(playlistId ?? '');
+    const musicList = playlistId
+        ? playlistDetail?.musicList ?? snapshot
+        : snapshot;
 
     const [query, setQuery] = useState('');
     // 过滤跑在 deferred query 上，输入框保持即时响应

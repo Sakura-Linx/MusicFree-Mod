@@ -1390,6 +1390,19 @@ describe('歌单内音乐', () => {
         ]);
     });
 
+    it('replaceMusicEverywhere 同步已打开的详情读模型', async () => {
+        seedIndex([favoriteSummary(), userSummary('a')]);
+        seedMusic('a', [entry(music('m1'), 100, 0)]);
+        const playlist = await setupFresh();
+        await playlist.loadLocalPlaylist('a');
+
+        await playlist.replaceMusicEverywhere(music('m1'), music('n1'));
+
+        expect(
+            atomStore.get(loadedDetailsAtom).get('a')?.musicList,
+        ).toMatchObject([{ id: 'n1' }]);
+    });
+
     it('reorder：合法切 Manual；非法 → InvalidMusicOrder', async () => {
         const playlist = await withPlaylist();
         await playlist.addMusicToLocalPlaylist('a', [music('m1'), music('m2')]);
