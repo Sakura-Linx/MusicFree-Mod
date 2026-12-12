@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -21,7 +23,7 @@ jobs:
         run: chmod +x android/gradlew
       - name: Build Debug APK
         env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -Dorg.gradle.daemon=false"
         run: cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
       - name: Upload APK
         uses: actions/upload-artifact@v4
