@@ -250,6 +250,14 @@ export interface IPlaylist {
         playlistId: string,
         replacements: readonly ReplaceMusicItem[],
     ): Promise<number>;
+    /**
+     * 在所有本地歌单（含「我喜欢」）里原位把 from 换成 item，供手动换源一次写全；
+     * 单个歌单损坏 / 只读 / 新身份与该歌单其它成员撞键时跳过，不阻断其它歌单。返回替换到的歌单数
+     */
+    replaceMusicEverywhere(
+        from: MediaRef,
+        item: MusicItem,
+    ): Promise<number>;
     /** order 必须无重复且完整覆盖当前歌单的全部 MusicItem；否则以 InvalidMusicOrder reject，成功后切换为 manual */
     reorderLocalPlaylistMusic(
         playlistId: string,

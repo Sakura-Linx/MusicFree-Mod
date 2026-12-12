@@ -9,6 +9,7 @@ import { probeHttpSource } from '@/infra/httpProbe';
 import { withTimeout } from '@/infra/timer';
 import {
     isLocalPlatform,
+    isSameMediaRef,
     localPathToUri,
     QUALITY_KEYS,
     uriToLocalPath,
@@ -23,6 +24,7 @@ import {
 
 import type {
     ISourceRepair,
+    ManualSourceOutcome,
     SourceRepairDeps,
     SourceRepairResult,
     SourceReplacement,
@@ -58,6 +60,8 @@ export class SourceRepair implements ISourceRepair {
     readonly #localMusic: SourceRepairDeps['localMusic'];
     readonly #downloads: SourceRepairDeps['downloads'];
     readonly #config: SourceRepairDeps['config'];
+    readonly #player: SourceRepairDeps['player'];
+    readonly #history: SourceRepairDeps['history'];
     /** 每个歌单在途的那一轮：重复触发复用同一 promise，避免并发写同一歌单 */
     readonly #running = new Map<string, Promise<SourceRepairResult>>();
 
@@ -67,6 +71,8 @@ export class SourceRepair implements ISourceRepair {
         this.#localMusic = deps.localMusic;
         this.#downloads = deps.downloads;
         this.#config = deps.config;
+        this.#player = deps.player;
+        this.#history = deps.history;
     }
 
     isRepairing(playlistId: string): boolean {
@@ -83,6 +89,51 @@ export class SourceRepair implements ISourceRepair {
         });
         this.#running.set(playlistId, task);
         return task;
+    }
+
+    async replaceWithCandidate(
+        target: MusicItem,
+        candidate: MusicItem,
+    ): Promise<ManualSourceOutcome> {
+        if (isSameMediaRef(target, candidate)) {
+            return { status: 'sameSource' };
+        }
+        // 只有目标曲在队列里时才需要防重复成员：新身份已在队列其它位置就注定写不进去
+        const currentQueue = this.#player.getQueue();
+        const inQueue = currentQueue.some(item => isSameMediaRef(item, target));
+        const conflict =
+            inQueue &&
+            currentQueue.some(item => isSameMediaRef(item, candidate));
+        if (conflict) {
+            return { status: 'conflict' };
+        }
+        const plugin = this.#plugins.pickSourcePlugin(candidate);
+        if (!plugin?.supportedMethods.has('getMediaSource')) {
+            return { status: 'noSource' };
+        }
+        const match = await this.#playableSource(plugin, candidate);
+        if (!match) {
+            return { status: 'noSource' };
+        }
+        const item = withNetworkSource(target, match);
+        const queue = await this.#player.replaceQueueItem(target, item);
+        // 取源期间队列可能被别的操作改动（外部点播等）：以实际写入结果为准
+        if (queue === 'conflict') {
+            return { status: 'conflict' };
+        }
+        const playlists = await this.#playlist
+            .replaceMusicEverywhere(target, item)
+            .catch(() => 0);
+        const history = this.#replaceInHistory(target, item);
+        // 三个容器都没有这首歌（例如搜索结果里点开的）：直接把新音源播起来，别让点选落空
+        const started = queue === 'absent' && playlists === 0 && !history;
+        if (started) {
+            await this.#player.play(item);
+        }
+        return {
+            status: 'ok',
+            result: { queue, playlists, history, started },
+        };
     }
 
     async #repair(playlistId: string): Promise<SourceRepairResult> {
@@ -262,6 +313,26 @@ export class SourceRepair implements ISourceRepair {
         return null;
     }
 
+    /**
+     * 历史里若存在这条记录则原位换成新快照；历史按 platform+id 去重，最多命中一条
+     * 返回是否改过，供「三处都没命中」判断
+     */
+    #replaceInHistory(target: MusicItem, item: MusicItem): boolean {
+        const current = this.#history.getHistory();
+        let changed = false;
+        const next = current.map(entry => {
+            if (!isSameMediaRef(entry, target)) {
+                return entry;
+            }
+            changed = true;
+            return item;
+        });
+        if (changed) {
+            this.#history.replace(next);
+        }
+        return changed;
+    }
+
     #preferredQuality(): QualityKey {
         return this.#config.get('basic.defaultPlayQuality') ?? 'standard';
     }
@@ -386,7 +457,11 @@ export function provideSourceRepair(instance: ISourceRepair): void {
 
 export type {
     ISourceRepair,
+    ManualSourceOutcome,
+    ManualSourceResult,
     SourceRepairDeps,
     SourceRepairResult,
     SourceReplacement,
 } from './types';
+export { candidateRank, compareCandidates } from './candidates';
+export type { RankedCandidate } from './candidates';

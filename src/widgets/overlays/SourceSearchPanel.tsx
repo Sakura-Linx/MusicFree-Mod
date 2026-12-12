@@ -1,0 +1,438 @@
+/**
+ * 手动更换音源面板：一首歌在所有已启用插件里搜候选，选中一条后取源并校验，通过才替换
+ *
+ * 打开即用「歌名 歌手」自动搜一次；结果按同名同歌手 → 仅同名 → 其他、再按时长接近排序。
+ * 只取每个插件首页（手动选源通常一两条就能定），每个来源独立请求、互不拖累。
+ * 点选后由 sourceRepair 统一写回队列 / 收藏 / 歌单 / 历史；失败留在面板可换一条。
+ */
+import { useQueries } from '@tanstack/react-query';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native';
+
+import { definePanel, showToast, useOverlayStatus } from '@/components/overlay';
+import { Box } from '@/components/ui/Box';
+import { Button } from '@/components/ui/Button';
+import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
+import { IconButton, iconButtonEdgeInset } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { ListItem } from '@/components/ui/ListItem';
+import { MediaList } from '@/components/ui/MediaList';
+import { Spinner } from '@/components/ui/Spinner';
+import { Tag } from '@/components/ui/Tag';
+import { Text } from '@/components/ui/Text';
+import { pluginQueryKey, useSearchablePlugins } from '@/core/plugin';
+import {
+    compareCandidates,
+    sourceRepair,
+    type RankedCandidate,
+} from '@/core/sourceRepair';
+import { layout, space } from '@/design';
+import { useOrientation } from '@/hooks/useOrientation';
+import { usePlatformLabel } from '@/hooks/usePlatformLabel';
+import { useT } from '@/i18n';
+import { isFiniteNumber } from '@/utils/guards';
+import { mediaKey } from '@/utils/media';
+import { firstNonBlank } from '@/utils/text';
+import { formatDuration } from '@/utils/time';
+
+import type { OverlayProps } from '@/components/overlay';
+import type { Plugin } from '@/core/plugin';
+import type { MusicItem, SearchResult } from '@/types';
+
+/** 竖屏内容区高占比：给输入与结果一个有界高度，仍露出背景 */
+const PORTRAIT_CONTENT_RATIO = 0.72;
+
+/** 手动选源只取首页；翻页对「换一首歌」的场景收益很低 */
+const FIRST_PAGE = 1;
+
+/** 聚合所有来源的首页结果，去重后按与目标的接近程度排序 */
+function useSourceCandidates(
+    target: MusicItem,
+    sources: Plugin[],
+    query: string,
+) {
+    const queries = useQueries({
+        queries: sources.map(plugin => ({
+            // 与搜索页的 'search' 键区分：那边是 InfiniteData，键撞了会互相覆盖
+            queryKey: pluginQueryKey(
+                plugin.platform,
+                'sourcePick',
+                plugin.hash,
+                'music',
+                query,
+            ),
+            enabled: query !== '',
+            queryFn: (): Promise<SearchResult<'music'>> =>
+                plugin.methods.search(query, FIRST_PAGE, 'music'),
+        })),
+    });
+
+    // 聚合去重 + 排序都是纯内存小计算，查询落地时重算即可，不缓存（依赖数组会随来源数变长）
+    const seen = new Set<string>();
+    const ranked: RankedCandidate[] = [];
+    sources.forEach((_plugin, sourceIndex) => {
+        const data = queries[sourceIndex]?.data;
+        if (!data) {
+            return;
+        }
+        for (const item of data.data) {
+            const key = mediaKey(item);
+            if (seen.has(key)) {
+                continue;
+            }
+            seen.add(key);
+            ranked.push({ item, sourceIndex });
+        }
+    });
+    ranked.sort((a, b) => compareCandidates(target, a, b));
+
+    const loading =
+        query !== '' && queries.some(queryResult => queryResult.isLoading);
+    const errorCount = queries.filter(queryResult => queryResult.isError).length;
+    const retry = () => {
+        queries.forEach(queryResult => {
+            queryResult.refetch().catch(() => {});
+        });
+    };
+
+    return {
+        items: ranked,
+        loading,
+        errorCount,
+        retry,
+    };
+}
+
+interface SourceResultRowProps {
+    candidate: RankedCandidate;
+    onSelect: (item: MusicItem) => void;
+    /** 本行正在取源：尾部显示 spinner */
+    loading?: boolean;
+}
+
+/** 结果行：歌名 + 来源插件 Tag 为主辨识层，次行歌手 · 专辑 · 时长 */
+const SourceResultRow = memo(function SourceResultRowView({
+    candidate,
+    onSelect,
+    loading,
+}: SourceResultRowProps) {
+    const t = useT();
+    const { item } = candidate;
+    const platformLabel = usePlatformLabel(item.platform);
+    // 插件结果不可信：展示字段非字符串 / 全空白一律当缺失
+    const title = firstNonBlank(item.title) ?? t('media.unknownTitle');
+    const metaParts = [
+        firstNonBlank(item.artist),
+        firstNonBlank(item.album),
+        isFiniteNumber(item.duration) && item.duration > 0
+            ? formatDuration(item.duration)
+            : null,
+    ].filter(Boolean) as string[];
+    const a11yLabel = t('sourceSearchPanel.a11y.result', {
+        fields: [title, ...metaParts, platformLabel].join('，'),
+    });
+    return (
+        <ListItem
+            title={
+                <Box row align="center" gap="sm">
+                    <Text
+                        weight="medium"
+                        numberOfLines={1}
+                        style={styles.title}
+                    >
+                        {title}
+                    </Text>
+                    <Tag label={platformLabel} />
+                </Box>
+            }
+            subtitle={
+                metaParts.length > 0 ? (
+                    <Text size="sm" color="textSecondary" numberOfLines={1}>
+                        {metaParts.join(' · ')}
+                    </Text>
+                ) : undefined
+            }
+            trailing={
+                loading ? (
+                    <Spinner size="sm" color="textSecondary" />
+                ) : undefined
+            }
+            onPress={() => onSelect(item)}
+            accessibilityLabel={a11yLabel}
+        />
+    );
+});
+
+export interface SourceSearchInput {
+    /** 要换源的目标歌（保留它的歌名 / 歌手展示） */
+    item: MusicItem;
+}
+
+function SourceSearchPanelView({
+    payload,
+    close,
+}: OverlayProps<SourceSearchInput, void>) {
+    const { item: target } = payload;
+    const t = useT();
+    const orientation = useOrientation();
+    const { height: windowHeight } = useWindowDimensions();
+    const { contentMaxHeight } = useOverlayStatus();
+    const landscape = orientation === 'landscape';
+
+    // 只留能真正取到播放地址的源，避免「搜得到、点不了」
+    const searchable = useSearchablePlugins('music');
+    const sources = useMemo(
+        () => searchable.filter(p => p.supportedMethods.has('getMediaSource')),
+        [searchable],
+    );
+
+    const defaultQuery = [target.title, target.artist]
+        .filter(
+            part => typeof part === 'string' && part.trim() !== '',
+        )
+        .join(' ');
+    const [draftQuery, setDraftQuery] = useState(defaultQuery);
+    // 打开即搜：预填词非空即首帧提交，免空白态
+    const [submittedQuery, setSubmittedQuery] = useState(defaultQuery);
+
+    const { items, loading, errorCount, retry } = useSourceCandidates(
+        target,
+        sources,
+        submittedQuery,
+    );
+
+    // 正在取源的结果行 mediaKey（非空 = 忙）：行内 spinner，锁定二次提交与重复点选
+    const [applyingKey, setApplyingKey] = useState<string | null>(null);
+    const busy = applyingKey !== null;
+
+    const submit = useCallback(() => {
+        if (busy) {
+            return;
+        }
+        const query = draftQuery.trim();
+        if (query === '') {
+            return;
+        }
+        setSubmittedQuery(query);
+        Keyboard.dismiss();
+    }, [draftQuery, busy]);
+
+    // 输入被改动（与已提交词不一致）就回到 idle，避免旧词结果被当成新词误点
+    const showResults =
+        busy || (submittedQuery !== '' && draftQuery.trim() === submittedQuery);
+
+    const select = useCallback(
+        async (candidate: MusicItem) => {
+            if (busy) {
+                return;
+            }
+            setApplyingKey(mediaKey(candidate));
+            try {
+                const outcome = await sourceRepair.replaceWithCandidate(
+                    target,
+                    candidate,
+                );
+                if (outcome.status === 'ok') {
+                    showToast(t('sourceSearchPanel.success'), {
+                        type: 'success',
+                    });
+                    close();
+                    return;
+                }
+                const message =
+                    outcome.status === 'sameSource'
+                        ? t('sourceSearchPanel.sameSource')
+                        : outcome.status === 'conflict'
+                          ? t('sourceSearchPanel.conflict')
+                          : t('sourceSearchPanel.noPlayable');
+                showToast(message, {
+                    type: outcome.status === 'noSource' ? 'error' : 'info',
+                });
+            } catch {
+                showToast(t('sourceSearchPanel.failed'), { type: 'error' });
+            }
+            setApplyingKey(null);
+        },
+        [busy, target, t, close],
+    );
+
+    const renderRow = useCallback(
+        ({ item }: { item: RankedCandidate }) => (
+            <SourceResultRow
+                candidate={item}
+                onSelect={select}
+                loading={mediaKey(item.item) === applyingKey}
+            />
+        ),
+        [select, applyingKey],
+    );
+
+    // 竖屏内容高度：期望占比，收敛到壳可用高之内，避免溢出被裁；横屏交给 flex
+    const portraitHeight = Math.min(
+        windowHeight * PORTRAIT_CONTENT_RATIO,
+        contentMaxHeight ?? windowHeight,
+    );
+
+    const header = (
+        <View style={styles.header}>
+            <View style={styles.headerText}>
+                <Text size="xl" weight="bold" numberOfLines={1}>
+                    {t('sourceSearchPanel.title')}
+                </Text>
+                <Text
+                    size="sm"
+                    color="textSecondary"
+                    numberOfLines={1}
+                    style={styles.subtitle}
+                >
+                    {t('sourceSearchPanel.targetHint', { title: target.title })}
+                </Text>
+            </View>
+            <IconButton
+                icon="x"
+                onPress={() => close()}
+                accessibilityLabel={t('common.close')}
+            />
+        </View>
+    );
+
+    if (sources.length === 0) {
+        return (
+            <View
+                style={landscape ? styles.rootFill : { height: portraitHeight }}
+            >
+                {header}
+                <View style={styles.content}>
+                    <ContentUnavailable
+                        icon="triangle-alert"
+                        title={t('sourceSearchPanel.noSource')}
+                        description={t('sourceSearchPanel.noSourceHint')}
+                    />
+                </View>
+            </View>
+        );
+    }
+
+    return (
+        <View style={landscape ? styles.rootFill : { height: portraitHeight }}>
+            {header}
+            <View style={styles.searchRow}>
+                <Input
+                    value={draftQuery}
+                    onChangeText={setDraftQuery}
+                    size="md"
+                    leadingIcon="search"
+                    clearable
+                    returnKeyType="search"
+                    onSubmitEditing={submit}
+                    placeholder={t('sourceSearchPanel.placeholder')}
+                    accessibilityLabel={t('sourceSearchPanel.a11y.input')}
+                    style={styles.input}
+                />
+                <Button
+                    size="md"
+                    onPress={submit}
+                    disabled={draftQuery.trim() === '' || busy}
+                >
+                    {t('common.search')}
+                </Button>
+            </View>
+            {errorCount > 0 && items.length > 0 ? (
+                <Text
+                    size="sm"
+                    color="textSecondary"
+                    style={styles.partialError}
+                >
+                    {t('sourceSearchPanel.partialError')}
+                </Text>
+            ) : null}
+            <View style={styles.content} pointerEvents={busy ? 'none' : 'auto'}>
+                {showResults ? (
+                    <MediaList
+                        data={items}
+                        renderItem={renderRow}
+                        keyExtractor={candidate => mediaKey(candidate.item)}
+                        isLoading={loading}
+                        empty={
+                            errorCount === sources.length
+                                ? {
+                                      icon: 'circle-x',
+                                      title: t(
+                                          'sourceSearchPanel.sourceError',
+                                      ),
+                                      description: t(
+                                          'sourceSearchPanel.sourceErrorHint',
+                                      ),
+                                      action: {
+                                          label: t('common.retry'),
+                                          onPress: retry,
+                                      },
+                                  }
+                                : {
+                                      icon: 'search',
+                                      title: t('sourceSearchPanel.noResults'),
+                                      description: t(
+                                          'sourceSearchPanel.noResultsHint',
+                                      ),
+                                  }
+                        }
+                    />
+                ) : (
+                    <ContentUnavailable
+                        icon="search"
+                        title={t('sourceSearchPanel.idle')}
+                    />
+                )}
+            </View>
+        </View>
+    );
+}
+
+/** 打开手动更换音源面板（单曲「更多」菜单拉起，payload.item = 目标歌） */
+export const showSourceSearchPanel = definePanel<SourceSearchInput, void>(
+    SourceSearchPanelView,
+    // 顶部搜索框 + 下方结果列表：键盘 overlap 不避让，避免面板被顶起
+    { keyboardBehavior: 'overlap' },
+);
+
+const styles = StyleSheet.create({
+    rootFill: {
+        flex: 1,
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: space.sm,
+        paddingLeft: layout.screenGutter,
+        /** 右端是贴边关闭按钮，外推后图标本体落回内容线 */
+        paddingRight: iconButtonEdgeInset(layout.screenGutter),
+        paddingBottom: space.md,
+    },
+    headerText: {
+        flex: 1,
+    },
+    subtitle: {
+        marginTop: space.xs,
+    },
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.sm,
+        paddingHorizontal: space.lg,
+        paddingBottom: space.md,
+    },
+    input: {
+        flex: 1,
+    },
+    partialError: {
+        paddingHorizontal: space.lg,
+        paddingBottom: space.sm,
+    },
+    content: {
+        flex: 1,
+        minHeight: 0,
+    },
+    title: {
+        flexShrink: 1,
+    },
+});

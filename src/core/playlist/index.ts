@@ -573,6 +573,34 @@ export class Playlist
         });
     }
 
+    replaceMusicEverywhere(
+        from: MediaRef,
+        item: MusicItem,
+    ): Promise<number> {
+        return this.#enqueue(() => {
+            let playlists = 0;
+            for (const summary of this.#summaries) {
+                try {
+                    this.#assertMusicWritable(summary.id);
+                    const current = this.#collectionOf(summary.id);
+                    if (!current.has(from)) {
+                        continue;
+                    }
+                    const { collection, replaced } = current.replaceItems([
+                        { from, item },
+                    ]);
+                    if (replaced > 0) {
+                        this.#commitMusic(summary.id, collection);
+                        playlists += 1;
+                    }
+                } catch {
+                    // 单个歌单损坏 / 只读 / 写盘失败：跳过它，其它歌单照常替换
+                }
+            }
+            return playlists;
+        });
+    }
+
     reorderLocalPlaylistMusic(
         playlistId: string,
         order: readonly MediaRef[],

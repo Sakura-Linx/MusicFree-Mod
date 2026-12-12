@@ -200,6 +200,28 @@
             "result": "关联歌词：{fields}"
         }
     },
+    "sourceSearchPanel": {
+        "title": "更换音源",
+        "targetHint": "为「{title}」选择新的音源",
+        "placeholder": "输入歌名或歌手",
+        "idle": "输入歌名或歌手开始搜索",
+        "noResults": "没有找到相关歌曲",
+        "noResultsHint": "试试调整关键词",
+        "partialError": "部分来源暂时无法搜索，已显示其余结果",
+        "sourceError": "所有来源都搜索失败",
+        "sourceErrorHint": "请稍后重试",
+        "noSource": "没有可用的音源插件",
+        "noSourceHint": "启用支持搜索和播放的插件后再试",
+        "success": "已更换音源",
+        "noPlayable": "这条结果暂时取不到播放地址",
+        "conflict": "播放队列里已经有这首歌了",
+        "sameSource": "这首歌已经在用这个音源",
+        "failed": "更换音源失败，请重试",
+        "a11y": {
+            "input": "搜索歌名或歌手",
+            "result": "更换音源：{fields}"
+        }
+    },
     "editLyric": {
         "title": "编辑歌词",
         "lyricTab": "正文",
@@ -533,6 +555,7 @@
             "viewComment": "查看评论",
             "searchLyric": "搜索歌词",
             "editLyric": "编辑歌词",
+            "changeSource": "更换音源",
             "sleepTimer": "定时关闭",
             "removeFromHistory": "从历史移除",
             "removeFromPlaylist": "从歌单移除",

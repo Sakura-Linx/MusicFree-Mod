@@ -1,6 +1,8 @@
 import type { IConfig } from '@/core/config';
 import type { IDownload } from '@/core/download';
+import type { IHistory } from '@/core/history';
 import type { ILocalMusic } from '@/core/localMusic';
+import type { IPlayer, ReplaceQueueItemResult } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
 import type { IPluginManager } from '@/core/plugin';
 import type { MusicItem } from '@/types';
@@ -18,6 +20,28 @@ export interface SourceRepairResult {
     readonly failed: number;
 }
 
+/** 手动换源成功后的落点：队列 / 歌单 / 历史各改了什么，未命中任何容器时直接播放 */
+export interface ManualSourceResult {
+    /** 队列内的替换结果；absent 表示这首歌本来就不在队列 */
+    readonly queue: ReplaceQueueItemResult;
+    /** 替换到的本地歌单数（含「我喜欢」） */
+    readonly playlists: number;
+    /** 历史里是否有这条记录并已替换 */
+    readonly history: boolean;
+    /** 三个容器都没命中，已把新音源直接加入队列播放 */
+    readonly started: boolean;
+}
+
+/** 手动换源结果：失败分支都未改任何数据 */
+export type ManualSourceOutcome =
+    | { readonly status: 'ok'; readonly result: ManualSourceResult }
+    /** 候选在所有音质档都取不到可访问的 URL */
+    | { readonly status: 'noSource' }
+    /** 新身份已经在播放队列里，继续换会出现两个同身份条目 */
+    | { readonly status: 'conflict' }
+    /** 选的就是当前音源本身 */
+    | { readonly status: 'sameSource' };
+
 /** 修复歌曲源端口：命令式一次性任务，UI 只关心结果与是否在跑 */
 export interface ISourceRepair {
     /**
@@ -27,16 +51,30 @@ export interface ISourceRepair {
     repairLocalPlaylist(playlistId: string): Promise<SourceRepairResult>;
     /** 该歌单是否已有一轮修复在跑（防重复点击） */
     isRepairing(playlistId: string): boolean;
+    /**
+     * 手动换源：为 target 采用候选 candidate 的音源
+     *
+     * 候选经与播放同一套规则取源并做可达性探测，通过后保留 target 的歌名 / 歌手等展示字段，
+     * 只换音源身份，并一次写入队列、收藏与全部本地歌单、历史；新身份与队列冲突时整体不写
+     */
+    replaceWithCandidate(
+        target: MusicItem,
+        candidate: MusicItem,
+    ): Promise<ManualSourceOutcome>;
 }
 
-/** 修复歌曲源的构造依赖：歌单写回、插件搜索、本地库与下载记录、音质偏好 */
+/** 修复歌曲源的构造依赖：各类写回、插件搜索、本地库与下载记录、音质偏好 */
 export interface SourceRepairDeps {
     playlist: Pick<
         IPlaylist,
-        'loadLocalPlaylist' | 'replaceLocalPlaylistMusic'
+        | 'loadLocalPlaylist'
+        | 'replaceLocalPlaylistMusic'
+        | 'replaceMusicEverywhere'
     >;
     plugins: Pick<IPluginManager, 'getSearchablePlugins' | 'pickSourcePlugin'>;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded'>;
     config: Pick<IConfig, 'get'>;
+    player: Pick<IPlayer, 'getQueue' | 'replaceQueueItem' | 'play'>;
+    history: Pick<IHistory, 'getHistory' | 'replace'>;
 }

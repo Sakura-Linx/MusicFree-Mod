@@ -200,6 +200,28 @@
             "result": "關聯歌詞：{fields}"
         }
     },
+    "sourceSearchPanel": {
+        "title": "更換音源",
+        "targetHint": "爲「{title}」選擇新的音源",
+        "placeholder": "輸入歌名或歌手",
+        "idle": "輸入歌名或歌手開始搜尋",
+        "noResults": "沒有找到相關歌曲",
+        "noResultsHint": "試試調整關鍵字",
+        "partialError": "部分來源暫時無法搜尋，已顯示其餘結果",
+        "sourceError": "所有來源都搜尋失敗",
+        "sourceErrorHint": "請稍後重試",
+        "noSource": "沒有可用的音源插件",
+        "noSourceHint": "啟用支援搜尋和播放的插件後再試",
+        "success": "已更換音源",
+        "noPlayable": "這條結果暫時取不到播放位址",
+        "conflict": "播放佇列裡已經有這首歌了",
+        "sameSource": "這首歌已經在用這個音源",
+        "failed": "更換音源失敗，請重試",
+        "a11y": {
+            "input": "搜尋歌名或歌手",
+            "result": "更換音源：{fields}"
+        }
+    },
     "editLyric": {
         "title": "編輯歌詞",
         "lyricTab": "正文",
@@ -533,6 +555,7 @@
             "viewComment": "查看評論",
             "searchLyric": "搜尋歌詞",
             "editLyric": "編輯歌詞",
+            "changeSource": "更換音源",
             "sleepTimer": "定時關閉",
             "removeFromHistory": "從歷史移除",
             "removeFromPlaylist": "從歌單移除",

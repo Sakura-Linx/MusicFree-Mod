@@ -125,7 +125,7 @@ export function assembleContainer(): void {
     });
     provideDownload(download);
 
-    // —— 修复歌曲源：本地库 / 下载记录 / 插件搜索 / 歌单原位替换 ——
+    // —— 修复歌曲源：本地库 / 下载记录 / 插件搜索 / 歌单原位替换 / 手动换源写回队列与历史 ——
     provideSourceRepair(
         new SourceRepair({
             playlist,
@@ -133,6 +133,8 @@ export function assembleContainer(): void {
             localMusic,
             downloads: download,
             config,
+            player,
+            history,
         }),
     );
 

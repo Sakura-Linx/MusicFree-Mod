@@ -201,6 +201,28 @@
             "result": "Link lyrics: {fields}"
         }
     },
+    "sourceSearchPanel": {
+        "title": "Change source",
+        "targetHint": "Choose a new source for “{title}”",
+        "placeholder": "Enter a song or artist",
+        "idle": "Enter a song or artist to search",
+        "noResults": "No matching songs found",
+        "noResultsHint": "Try adjusting your keywords",
+        "partialError": "Some sources couldn't be searched; showing the rest",
+        "sourceError": "All sources failed to search",
+        "sourceErrorHint": "Please try again later",
+        "noSource": "No source plugin available",
+        "noSourceHint": "Enable a plugin that supports search and playback, then try again",
+        "success": "Source changed",
+        "noPlayable": "No playable URL for this result right now",
+        "conflict": "This song is already in the play queue",
+        "sameSource": "This song is already using this source",
+        "failed": "Couldn't change source, please try again",
+        "a11y": {
+            "input": "Search a song or artist",
+            "result": "Change source: {fields}"
+        }
+    },
     "editLyric": {
         "title": "Edit lyrics",
         "lyricTab": "Lyrics",
@@ -571,6 +593,7 @@
             "viewComment": "View comments",
             "searchLyric": "Search lyrics",
             "editLyric": "Edit lyrics",
+            "changeSource": "Change source",
             "sleepTimer": "Sleep timer",
             "removeFromHistory": "Remove from history",
             "removeFromPlaylist": "Remove from playlist",

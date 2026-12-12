@@ -39,6 +39,7 @@ import type {
     PlayerDeps,
     PlayerError,
     PlayOptions,
+    ReplaceQueueItemResult,
 } from './types';
 import type { IConfig } from '@/core/config';
 import type { IPluginManager } from '@/core/plugin';
@@ -256,6 +257,34 @@ export class Player implements IPlayer {
         await this.setup();
         const canonical = this.#replaceQueueWith(item, queue);
         await this.#slots.play(canonical);
+    }
+
+    async replaceQueueItem(
+        from: MediaRef,
+        to: MusicItem,
+    ): Promise<ReplaceQueueItemResult> {
+        await this.setup();
+        if (!this.#queue.has(from)) {
+            return 'absent';
+        }
+        // 新身份已在队列其它位置：不写，否则索引表 / 会话里会出现两个同身份条目
+        if (this.#queue.has(to) && !isSameMediaRef(from, to)) {
+            return 'conflict';
+        }
+        const wasCurrent =
+            this.#currentMusic !== null &&
+            isSameMediaRef(this.#currentMusic, from);
+        if (!this.#queue.replaceItem(from, to)) {
+            return 'absent';
+        }
+        this.#commitQueue();
+        if (wasCurrent) {
+            // 当前曲换源：按新条目重装并从头播放（原音源可能本来就是坏的）
+            await this.#slots.play(to);
+        } else {
+            await this.#slots.refreshNext();
+        }
+        return 'replaced';
     }
 
     async loadForController(
@@ -913,6 +942,7 @@ export type {
     PlayerError,
     PlayerErrorCode,
     PlayOptions,
+    ReplaceQueueItemResult,
 } from './types';
 export {
     useCanSkipInQueue,

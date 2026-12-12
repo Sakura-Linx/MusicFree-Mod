@@ -156,6 +156,21 @@ export class PlayQueue {
         this.#reindex();
     }
 
+    /**
+     * 原位替换成员快照（手动换源用）：保留原位置与插入序，新身份为 to
+     * from 不在返 false；调用方负责先确认 to 不与其它成员撞身份
+     */
+    replaceItem(from: MediaRef, to: MusicItem): boolean {
+        const at = this.#index.get(mediaKey(from));
+        const entry = at === undefined ? undefined : this.#entries[at];
+        if (at === undefined || !entry) {
+            return false;
+        }
+        this.#entries[at] = { item: to, insertionOrder: entry.insertionOrder };
+        this.#reindex();
+        return true;
+    }
+
     /** 移除；返回被移除的下标（不在返 -1） */
     remove(ref: MediaRef): number {
         const at = this.#index.get(mediaKey(ref));

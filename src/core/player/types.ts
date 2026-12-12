@@ -46,6 +46,14 @@ export interface PlayOptions {
     preferredLocalPath?: string;
 }
 
+/**
+ * 队列原位替换结果
+ * - replaced：已换成新条目（当前曲会按新音源重装并从头播放）
+ * - absent：原条目不在队列，未改任何东西
+ * - conflict：新身份已落在队列其它位置，未改任何东西（保成员唯一）
+ */
+export type ReplaceQueueItemResult = 'replaced' | 'absent' | 'conflict';
+
 /** 外部控制器（车机等）的点播请求 */
 export interface ControllerLoadRequest {
     item: MusicItem;
@@ -111,6 +119,15 @@ export interface IPlayer {
         item: MusicItem,
         queue: readonly MusicItem[],
     ): Promise<void>;
+    /**
+     * 原位替换队列里的某首（手动换源）：保留位置与插入序
+     * from 不在队列返 absent；to 已是队列里另一首返 conflict（不写，避免重复项）；
+     * 命中的正是当前曲时按新音源从头播放，否则只刷新次曲
+     */
+    replaceQueueItem(
+        from: MediaRef,
+        to: MusicItem,
+    ): Promise<ReplaceQueueItemResult>;
     /**
      * 外部控制器点播：按请求改队列并以暂停意图装入当前槽，是否出声由控制器随后决定
      * 改队列、装槽与起播定位在同一个串行事务里，执行前核对请求有效性，失效则都不动

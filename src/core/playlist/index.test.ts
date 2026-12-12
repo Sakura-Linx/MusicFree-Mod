@@ -1362,6 +1362,34 @@ describe('歌单内音乐', () => {
         ).toBe(0);
     });
 
+    it('replaceMusicEverywhere：收藏与多个歌单一起原位换源，撞身份的歌单跳过', async () => {
+        seedIndex([favoriteSummary(), userSummary('a'), userSummary('b')]);
+        seedMusic('a', [entry(music('m1'), 100, 0)]);
+        // b 已有新身份 n1：替换会撞键，应保留原条目、不阻断其它歌单
+        seedMusic('b', [
+            entry(music('m1'), 100, 0),
+            entry(music('n1'), 100, 1),
+        ]);
+        const playlist = await setupFresh();
+        await playlist.toggleFavorite(music('m1'));
+
+        const replaced = await playlist.replaceMusicEverywhere(
+            music('m1'),
+            music('n1', { title: '夜曲' }),
+        );
+
+        expect(replaced).toBe(2);
+        expect((await playlist.loadLocalPlaylist('a'))!.musicList).toMatchObject(
+            [{ id: 'n1', title: '夜曲' }],
+        );
+        expect((await playlist.loadLocalPlaylist('b'))!.musicList).toMatchObject(
+            [{ id: 'm1' }, { id: 'n1' }],
+        );
+        expect(playlist.getFavoriteMusic()).toMatchObject([
+            { id: 'n1', title: '夜曲' },
+        ]);
+    });
+
     it('reorder：合法切 Manual；非法 → InvalidMusicOrder', async () => {
         const playlist = await withPlaylist();
         await playlist.addMusicToLocalPlaylist('a', [music('m1'), music('m2')]);

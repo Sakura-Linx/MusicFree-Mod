@@ -32,6 +32,7 @@ import {
 } from './playbackRatePicker';
 import { showSharePosterPanel } from './SharePosterPanel';
 import { showSleepTimerPanel } from './SleepTimerPanel';
+import { showSourceSearchPanel } from './SourceSearchPanel';
 
 import type { OverlayProps } from '@/components/overlay';
 import type { MusicItem } from '@/types';
@@ -160,6 +161,11 @@ function MusicItemOptionsPanelView({
     const searchLyric = () => {
         close();
         showLyricSearchPanel({ item });
+    };
+    // 手动换源：先关自己再开搜索面板（同一事件合批进一帧，避免两张面板叠着）
+    const changeSource = () => {
+        close();
+        showSourceSearchPanel({ item });
     };
     const editLyric = () => {
         close();
@@ -422,6 +428,16 @@ function MusicItemOptionsPanelView({
                         value={downloadRow.value}
                         disabled={isDownloaded}
                         onPress={isDownloaded ? undefined : startDownload}
+                    />
+                )}
+                {/* 本地文件的音源就是文件本身，没有可换的插件音源 */}
+                {isLocal ? null : (
+                    <PanelRow
+                        icon="refresh-cw"
+                        label={t(
+                            'musicItemOptionsPanel.actions.changeSource',
+                        )}
+                        onPress={changeSource}
                     />
                 )}
                 {/*
