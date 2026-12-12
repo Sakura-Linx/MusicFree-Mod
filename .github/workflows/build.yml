@@ -8,13 +8,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
       - name: Install dependencies
-        run: npm ci
+        run: npm install
+      - name: Grant execute permission for gradlew
+        run: chmod +x android/gradlew
       - name: Build APK
+        env:
+          CMAKE_VERSION: '3.22.1'
         run: cd android && ./gradlew assembleRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
