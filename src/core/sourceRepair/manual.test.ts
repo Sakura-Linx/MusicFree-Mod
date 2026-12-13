@@ -16,6 +16,12 @@ import type { MusicItem } from '@/types';
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
 }));
+// index 的 barrel 会带出 preferences → infra/storage；本文件不关心偏好读写
+jest.mock('@/infra/storage', () => ({
+    getOrCreateMMKV: () => ({}),
+    getObject: () => undefined,
+    setObject: () => true,
+}));
 jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));

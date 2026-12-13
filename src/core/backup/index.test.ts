@@ -1317,6 +1317,8 @@ describe('parseBackup', () => {
         'albumDesc',
         'addedAt',
         'addedAtDesc',
+        'pendingFirst',
+        'pendingLast',
     ])('canonical sortMode %s 原样通过', mode => {
         const result = parse({
             musicSheets: [

@@ -1,3 +1,5 @@
+import { PENDING_MEDIA_PLATFORM } from '@/utils/media';
+
 import { MusicCollection } from './musicCollection';
 import { PlaylistMusicSortMode } from './types';
 
@@ -41,6 +43,8 @@ const {
     ArtistDesc,
     Album,
     AlbumDesc,
+    PendingFirst,
+    PendingLast,
 } = PlaylistMusicSortMode;
 
 describe('构造与只读视图', () => {
@@ -305,6 +309,103 @@ describe('排序模式', () => {
     it('AddedAt 全等键（addedAt+batchRank 相同）落回 mediaKey 序（与数组位置无关）', () => {
         const same = [entry(music('b'), 200, 0), entry(music('a'), 200, 0)];
         expect(ids(MusicCollection.from(same, AddedAt))).toEqual(['a', 'b']);
+    });
+
+    it('PendingFirst 把未匹配歌曲放最前，组内保持 manual 序', () => {
+        const mixed = [
+            entry(music('n1', { title: 'a' }), 100, 0),
+            entry(
+                music('p1', {
+                    title: 'd',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                200,
+                0,
+            ),
+            entry(music('n2', { title: 'b' }), 300, 0),
+            entry(
+                music('p2', {
+                    title: 'c',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                400,
+                0,
+            ),
+        ];
+
+        expect(ids(MusicCollection.from(mixed, PendingFirst))).toEqual([
+            'p1',
+            'p2',
+            'n1',
+            'n2',
+        ]);
+    });
+
+    it('PendingLast 把未匹配歌曲放最后，组内保持 manual 序', () => {
+        const mixed = [
+            entry(music('n1', { title: 'a' }), 100, 0),
+            entry(
+                music('p1', {
+                    title: 'd',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                200,
+                0,
+            ),
+            entry(music('n2', { title: 'b' }), 300, 0),
+            entry(
+                music('p2', {
+                    title: 'c',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                400,
+                0,
+            ),
+        ];
+
+        expect(ids(MusicCollection.from(mixed, PendingLast))).toEqual([
+            'n1',
+            'n2',
+            'p1',
+            'p2',
+        ]);
+    });
+
+    it('切回其他排序恢复正常顺序，未匹配歌曲回到对应位置', () => {
+        const mixed = [
+            entry(music('n1', { title: 'a' }), 100, 0),
+            entry(
+                music('p1', {
+                    title: 'd',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                200,
+                0,
+            ),
+            entry(music('n2', { title: 'b' }), 300, 0),
+            entry(
+                music('p2', {
+                    title: 'c',
+                    platform: PENDING_MEDIA_PLATFORM,
+                }),
+                400,
+                0,
+            ),
+        ];
+        const collection = MusicCollection.from(mixed, PendingFirst);
+
+        expect(ids(collection.withSortMode(Manual))).toEqual([
+            'n1',
+            'p1',
+            'n2',
+            'p2',
+        ]);
+        expect(ids(collection.withSortMode(Title))).toEqual([
+            'n1',
+            'n2',
+            'p2',
+            'p1',
+        ]);
     });
 });
 

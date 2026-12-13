@@ -80,6 +80,8 @@
             "albumDesc": "依專輯 · 倒序",
             "addedAt": "依加入時間 · 最早在前",
             "addedAtDesc": "依加入時間 · 最新在前",
+            "pendingFirst": "未配對排在最上方",
+            "pendingLast": "未配對排在最下方",
             "duration": "依時長 · 由短到長",
             "durationDesc": "依時長 · 由長到短"
         },
@@ -417,9 +419,6 @@
         "deleteConfirm": "確定刪除歌單「{name}」嗎？",
         "repairSource": {
             "action": "修復歌曲來源",
-            "confirm": {
-                "other": "為歌單裡取不到播放位址的歌曲，在其他已啟用的外掛上重新比對並替換音源。共 {count} 首線上歌曲待檢查"
-            },
             "empty": "這個歌單裡沒有線上歌曲",
             "busy": "正在修復歌曲來源，請稍後再試",
             "failed": "修復歌曲來源失敗，請稍後再試",
@@ -429,6 +428,14 @@
             },
             "partial": "已修復 {repaired} 首，{failed} 首找不到可用音源"
         }
+    },
+    "repairSourcePanel": {
+        "title": "修復歌曲來源",
+        "message": {
+            "other": "為歌單裡取不到播放位址的歌曲重新比對音源。共 {count} 首線上歌曲待檢查"
+        },
+        "hint": "勾選的來源優先搜尋；都找不到時，再用其他已啟用的外掛兜底",
+        "local": "本地"
     },
     "musicSelection": {
         "selectedCount": {

@@ -80,6 +80,8 @@
             "albumDesc": "按专辑 · 倒序",
             "addedAt": "按加入时间 · 最早在前",
             "addedAtDesc": "按加入时间 · 最新在前",
+            "pendingFirst": "未匹配排在最上方",
+            "pendingLast": "未匹配排在最下方",
             "duration": "按时长 · 从短到长",
             "durationDesc": "按时长 · 从长到短"
         },
@@ -417,9 +419,6 @@
         "deleteConfirm": "确定删除歌单「{name}」吗？",
         "repairSource": {
             "action": "修复歌曲源",
-            "confirm": {
-                "other": "为歌单里取不到播放地址的歌曲，在其他已启用的插件上重新匹配并替换音源。共 {count} 首在线歌曲待检查"
-            },
             "empty": "这个歌单里没有在线歌曲",
             "busy": "正在修复歌曲源，请稍后再试",
             "failed": "修复歌曲源失败，稍后再试",
@@ -429,6 +428,14 @@
             },
             "partial": "已修复 {repaired} 首，{failed} 首未找到可用音源"
         }
+    },
+    "repairSourcePanel": {
+        "title": "修复歌曲源",
+        "message": {
+            "other": "为歌单里取不到播放地址的歌曲重新匹配音源。共 {count} 首在线歌曲待检查"
+        },
+        "hint": "勾选的来源优先搜索；都找不到时，再用其它已启用插件兜底",
+        "local": "本地"
     },
     "musicSelection": {
         "selectedCount": {

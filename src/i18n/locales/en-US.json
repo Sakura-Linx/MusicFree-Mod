@@ -80,6 +80,8 @@
             "albumDesc": "Album · Z–A",
             "addedAt": "Date added · Oldest first",
             "addedAtDesc": "Date added · Newest first",
+            "pendingFirst": "Unmatched first",
+            "pendingLast": "Unmatched last",
             "duration": "Duration · Shortest first",
             "durationDesc": "Duration · Longest first"
         },
@@ -438,10 +440,6 @@
         "deleteConfirm": "Delete the playlist “{name}”?",
         "repairSource": {
             "action": "Repair sources",
-            "confirm": {
-                "one": "Rematch songs in this playlist that have no playable source across other enabled plugins. {count} online song to check.",
-                "other": "Rematch songs in this playlist that have no playable source across other enabled plugins. {count} online songs to check."
-            },
             "empty": "This playlist has no online songs",
             "busy": "Source repair is already running. Try again later",
             "failed": "Failed to repair sources. Try again later",
@@ -452,6 +450,15 @@
             },
             "partial": "Repaired {repaired}; {failed} still have no playable source"
         }
+    },
+    "repairSourcePanel": {
+        "title": "Repair sources",
+        "message": {
+            "one": "Rematch songs in this playlist that have no playable source. {count} online song to check",
+            "other": "Rematch songs in this playlist that have no playable source. {count} online songs to check"
+        },
+        "hint": "Checked sources are searched first; other enabled plugins are used as a fallback",
+        "local": "Local"
     },
     "musicSelection": {
         "selectedCount": {

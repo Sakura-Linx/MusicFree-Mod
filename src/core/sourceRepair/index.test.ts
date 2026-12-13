@@ -12,6 +12,12 @@ import type { MusicItem, SearchResult } from '@/types';
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
 }));
+// index 的 barrel 会带出 preferences → infra/storage；本文件不关心偏好读写
+jest.mock('@/infra/storage', () => ({
+    getOrCreateMMKV: () => ({}),
+    getObject: () => undefined,
+    setObject: () => true,
+}));
 jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));
@@ -269,5 +275,168 @@ describe('SourceRepair', () => {
         expect(
             replaceLocalPlaylistMusic.mock.calls[0]?.[1],
         ).toHaveLength(1);
+    });
+});
+
+describe('优先来源', () => {
+    it('勾选插件优先于未勾选插件，命中后不再搜兜底', async () => {
+        probe.mockResolvedValue(true);
+        const preferred = pluginWith(
+            'preferred',
+            [music({ platform: 'preferred', id: 'p1', title: '夜曲' })],
+            'https://e.com/preferred.mp3',
+        );
+        const fallback = pluginWith(
+            'fallback',
+            [music({ platform: 'fallback', id: 'f1', title: '夜曲' })],
+            'https://e.com/fallback.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            plugins: [fallback, preferred],
+        });
+
+        await repair.repairLocalPlaylist('pl', ['preferred']);
+
+        expect(fallback.methods.search).not.toHaveBeenCalled();
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({
+            platform: 'preferred',
+            url: 'https://e.com/preferred.mp3',
+        });
+    });
+
+    it('勾选插件没有命中时才用未勾选插件兜底', async () => {
+        probe.mockResolvedValue(true);
+        const preferred = pluginWith('preferred', [], null);
+        const fallback = pluginWith(
+            'fallback',
+            [music({ platform: 'fallback', id: 'f1', title: '夜曲' })],
+            'https://e.com/fallback.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            plugins: [preferred, fallback],
+        });
+
+        await repair.repairLocalPlaylist('pl', ['preferred']);
+
+        expect(preferred.methods.search).toHaveBeenCalled();
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({
+            platform: 'fallback',
+            url: 'https://e.com/fallback.mp3',
+        });
+    });
+
+    it('勾选本地时直接填本地文件，不搜任何插件', async () => {
+        const local = music({
+            platform: '本地',
+            id: 'local-1',
+            title: '夜曲',
+            url: 'file:///music/夜曲.mp3',
+        });
+        const remote = pluginWith(
+            'remote',
+            [music({ platform: 'remote', id: 'r1', title: '夜曲' })],
+            'https://e.com/a.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            locals: [local],
+            plugins: [remote],
+        });
+
+        await repair.repairLocalPlaylist('pl', ['本地']);
+
+        expect(remote.methods.search).not.toHaveBeenCalled();
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({
+            platform: '本地',
+            url: 'file:///music/夜曲.mp3',
+        });
+    });
+
+    it('本地未勾选时仍会在兜底阶段命中本地，先于未勾选插件', async () => {
+        probe.mockResolvedValue(true);
+        const local = music({
+            platform: '本地',
+            id: 'local-1',
+            title: '夜曲',
+            url: 'file:///music/夜曲.mp3',
+        });
+        const preferred = pluginWith('preferred', [], null);
+        const fallback = pluginWith(
+            'fallback',
+            [music({ platform: 'fallback', id: 'f1', title: '夜曲' })],
+            'https://e.com/fallback.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            locals: [local],
+            plugins: [preferred, fallback],
+        });
+
+        await repair.repairLocalPlaylist('pl', ['preferred']);
+
+        expect(fallback.methods.search).not.toHaveBeenCalled();
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({ platform: '本地' });
+    });
+
+    it('优先来源里有已删除的平台 ID 时不报错，照常兜底', async () => {
+        probe.mockResolvedValue(true);
+        const fallback = pluginWith(
+            'fallback',
+            [music({ platform: 'fallback', id: 'f1', title: '夜曲' })],
+            'https://e.com/fallback.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            plugins: [fallback],
+        });
+
+        const result = await repair.repairLocalPlaylist('pl', [
+            'deleted-plugin',
+        ]);
+
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0 });
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({
+            platform: 'fallback',
+        });
+    });
+
+    it('多个勾选插件并行搜索，先命中先返回，不被慢插件拖住', async () => {
+        probe.mockResolvedValue(true);
+        const slow = pluginWith(
+            'slow',
+            [music({ platform: 'slow', id: 's1', title: '夜曲' })],
+            'https://e.com/slow.mp3',
+        );
+        // 慢插件永久挂起：若实现是串行，本用例会超时
+        (slow.methods.search as jest.Mock).mockImplementation(
+            () => new Promise(() => {}),
+        );
+        const fast = pluginWith(
+            'fast',
+            [music({ platform: 'fast', id: 'fast1', title: '夜曲' })],
+            'https://e.com/fast.mp3',
+        );
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [music()],
+            plugins: [slow, fast],
+        });
+
+        await repair.repairLocalPlaylist('pl', ['slow', 'fast']);
+
+        const replacements =
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(replacements[0]?.item).toMatchObject({ platform: 'fast' });
     });
 });

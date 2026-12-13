@@ -45,10 +45,16 @@ export type ManualSourceOutcome =
 /** 修复歌曲源端口：命令式一次性任务，UI 只关心结果与是否在跑 */
 export interface ISourceRepair {
     /**
-     * 修复某个本地歌单：先找本地音乐（含下载文件），再找其它已启用插件；
+     * 修复某个本地歌单：先按用户勾选的优先来源搜索（本地 / 插件），
+     * 都找不到时再在其余已启用插件里兜底；
      * 匹配成功后原位替换音源，保留原曲的歌名 / 歌手，专辑 / 封面 / 时长等改用命中曲的元数据
+     *
+     * @param preferredPlatforms 优先来源平台 ID（含本地 wire 值）；不传 / 传空数组时保持本地优先、插件顺序兜底
      */
-    repairLocalPlaylist(playlistId: string): Promise<SourceRepairResult>;
+    repairLocalPlaylist(
+        playlistId: string,
+        preferredPlatforms?: readonly string[],
+    ): Promise<SourceRepairResult>;
     /** 该歌单是否已有一轮修复在跑（防重复点击） */
     isRepairing(playlistId: string): boolean;
     /**

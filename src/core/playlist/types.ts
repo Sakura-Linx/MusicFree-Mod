@@ -37,6 +37,10 @@ export enum PlaylistMusicSortMode {
     AddedAt = 'addedAt',
     /** 按加入时间降序（最近加入在前） */
     AddedAtDesc = 'addedAtDesc',
+    /** 未匹配音源的歌曲排最前，其余保持手动顺序 */
+    PendingFirst = 'pendingFirst',
+    /** 未匹配音源的歌曲排最后，其余保持手动顺序 */
+    PendingLast = 'pendingLast',
 }
 
 /**

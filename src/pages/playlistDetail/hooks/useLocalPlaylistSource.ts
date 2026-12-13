@@ -10,10 +10,16 @@ import {
     useLoadedPlaylistDetail,
     usePlaylistStatus,
 } from '@/core/playlist';
-import { sourceRepair } from '@/core/sourceRepair';
+import { useSearchablePlugins } from '@/core/plugin';
+import {
+    getPreferredRepairSources,
+    setPreferredRepairSources,
+    sourceRepair,
+} from '@/core/sourceRepair';
 import { useT } from '@/i18n';
-import { isLocalPlatform } from '@/utils/media';
+import { isLocalPlatform, LOCAL_MEDIA_PLATFORM } from '@/utils/media';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
+import { showRepairSourcePanel } from '@/widgets/overlays/RepairSourcePanel';
 
 import type {
     CollectionHeader,
@@ -37,6 +43,8 @@ const SORT_MODES = [
     PlaylistMusicSortMode.AlbumDesc,
     PlaylistMusicSortMode.AddedAt,
     PlaylistMusicSortMode.AddedAtDesc,
+    PlaylistMusicSortMode.PendingFirst,
+    PlaylistMusicSortMode.PendingLast,
 ] as const;
 
 /**
@@ -56,6 +64,8 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
     });
     const [reloadToken, setReloadToken] = useState(0);
     const [repairing, setRepairing] = useState(false);
+    // 修复来源候选：已启用、能搜音乐、能取音源的插件；本地恒可用，排在插件前
+    const searchablePlugins = useSearchablePlugins('music');
 
     // 首屏异步加载：id 切换或重试都重跑，cancelled 守卫只认最后一次结果
     useEffect(() => {
@@ -107,7 +117,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
             : [],
     };
 
-    /** 排序：固定 9 模式、label 走共享排序词汇（枚举值即 i18n 叶子名）、当前项取快照 sortMode、选中落 core（失败给反馈） */
+    /** 排序：固定 11 模式、label 走共享排序词汇（枚举值即 i18n 叶子名）、当前项取快照 sortMode、选中落 core（失败给反馈） */
     const sortOptions: CollectionSortOption[] = SORT_MODES.map(mode => ({
         key: mode,
         label: t(`media.sortOption.${mode}`),
@@ -175,7 +185,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
             disabled: degraded,
             onPress: () => navigation.navigate('EditPlaylistInfo', { id }),
         });
-        // 修复歌曲源：只修在线曲目；确认框先报待检查数量，跑完按结果给 toast
+        // 修复歌曲源：只修在线曲目；面板先报待检查数量、收集优先来源，跑完按结果给 toast
         overflowActions.push({
             label: t('playlistDetail.repairSource.action'),
             icon: 'refresh-cw',
@@ -192,20 +202,37 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                     showToast(t('playlistDetail.repairSource.empty'));
                     return;
                 }
-                showConfirmDialog({
-                    title: t('playlistDetail.repairSource.action'),
-                    message: t('playlistDetail.repairSource.confirm', {
-                        count: onlineCount,
-                    }),
-                    confirmText: t('common.confirm'),
+                const sources = [
+                    {
+                        platform: LOCAL_MEDIA_PLATFORM,
+                        label: t('repairSourcePanel.local'),
+                    },
+                    ...searchablePlugins
+                        .filter(plugin =>
+                            plugin.supportedMethods.has('getMediaSource'),
+                        )
+                        .map(plugin => ({
+                            platform: plugin.platform,
+                            label: plugin.platform,
+                        })),
+                ];
+                // 读出来的偏好已按当前可用来源过滤；从未保存过则默认只勾本地
+                const preferred = getPreferredRepairSources(
+                    sources.map(source => source.platform),
+                );
+                showRepairSourcePanel({
+                    count: onlineCount,
+                    sources,
+                    selectedPlatforms: preferred ?? [LOCAL_MEDIA_PLATFORM],
                 })
-                    .then(ok => {
-                        if (!ok) {
+                    .then(selected => {
+                        if (!selected) {
                             return;
                         }
+                        setPreferredRepairSources(selected);
                         setRepairing(true);
                         sourceRepair
-                            .repairLocalPlaylist(id)
+                            .repairLocalPlaylist(id, selected)
                             .then(result => {
                                 if (
                                     result.repaired === 0 &&

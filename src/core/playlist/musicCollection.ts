@@ -3,7 +3,7 @@
  * 不可变：变更方法返回新实例，便于调用方在持久化成功后再发布新状态
  * entries 恒为 manual 顺序（持久化用）；addedAt/batchRank 是加入时的不可变事实，供加入时间排序与封面派生
  */
-import { coerceMusicItem, mediaKey } from '@/utils/media';
+import { coerceMusicItem, mediaKey, PENDING_MEDIA_PLATFORM } from '@/utils/media';
 
 import { PlaylistMusicSortMode } from './types';
 
@@ -337,7 +337,30 @@ function sortEntries(
             return sortByField(entries, 'album', false);
         case PlaylistMusicSortMode.AlbumDesc:
             return sortByField(entries, 'album', true);
+        case PlaylistMusicSortMode.PendingFirst:
+            return partitionPending(entries, true);
+        case PlaylistMusicSortMode.PendingLast:
+            return partitionPending(entries, false);
     }
+}
+
+/** 按是否未匹配音源分组；组内保持 manual 序，不改变普通歌曲之间的相对顺序 */
+function partitionPending(
+    entries: readonly PlaylistMusicEntry[],
+    pendingFirst: boolean,
+): MusicItem[] {
+    const pending: MusicItem[] = [];
+    const normal: MusicItem[] = [];
+    for (const entry of entries) {
+        if (entry.item.platform === PENDING_MEDIA_PLATFORM) {
+            pending.push(entry.item);
+        } else {
+            normal.push(entry.item);
+        }
+    }
+    return pendingFirst
+        ? [...pending, ...normal]
+        : [...normal, ...pending];
 }
 
 /** 加入全序：addedAt → batchRank → mediaKey；末键保证唯一且与数组位置无关，排序与封面共用此确定性顺序 */
