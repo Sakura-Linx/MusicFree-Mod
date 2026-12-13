@@ -247,12 +247,35 @@ object AudioEngine {
     /** 主动解绑标记：置真时 onDisconnected 不自动重绑，区分意外断连（自愈重绑）与主动释放（退出） */
     private var keepAliveReleasing = false
 
-    /** keep-alive controller 断连回调：清代际；非主动释放且引擎在世则重绑（EMUI 单杀 service 的自愈） */
+    /**
+     * 意外断连后的重绑退避：EMUI / 鸿蒙反复杀 service 时，立刻重连会形成主线程上的
+     * 「连上 → 被杀 → 立刻再连」风暴；按 1s/2s/4s… 递增，连上后归零
+     */
+    private var keepAliveRetryDelayMs = 0L
+    private var keepAliveRebindScheduled = false
+    private val keepAliveRebindRunnable = Runnable {
+        keepAliveRebindScheduled = false
+        if (!keepAliveReleasing && player != null) ensureServiceBound()
+    }
+
+    /** keep-alive controller 断连回调：清代际；非主动释放且引擎在世则退避重绑（EMUI 单杀 service 的自愈） */
     private val keepAliveControllerListener: MediaController.Listener = object : MediaController.Listener {
         override fun onDisconnected(controller: MediaController) {
             keepAliveController = null
-            if (!keepAliveReleasing && player != null) ensureServiceBound()
+            if (!keepAliveReleasing && player != null) scheduleKeepAliveRebind()
         }
+    }
+
+    /** 排一次重绑；已在排队则不再叠加。须在主线程调用 */
+    private fun scheduleKeepAliveRebind() {
+        if (keepAliveRebindScheduled) return
+        keepAliveRebindScheduled = true
+        keepAliveRetryDelayMs = if (keepAliveRetryDelayMs <= 0L) {
+            KEEP_ALIVE_RETRY_MIN_MS
+        } else {
+            (keepAliveRetryDelayMs * 2).coerceAtMost(KEEP_ALIVE_RETRY_MAX_MS)
+        }
+        mainHandler.postDelayed(keepAliveRebindRunnable, keepAliveRetryDelayMs)
     }
 
     fun setListener(l: Listener?) = runOnMain {
@@ -416,6 +439,7 @@ object AudioEngine {
         future.addListener({
             try {
                 future.get() // 连接成功；controller 由 future 持有保活，无需额外操作
+                keepAliveRetryDelayMs = 0L // 连上即归零，下次意外断连重新从 1s 起退避
             } catch (e: Exception) {
                 // 被拒/取消/失败：清代际，允许下次 ensureServiceBound 重试
                 if (keepAliveController === future) keepAliveController = null
@@ -426,6 +450,9 @@ object AudioEngine {
     /** 释放 keep-alive 绑定（不动 player/session）：onTaskRemoved 暂停态退出用，让 bound service 能被 stopSelf 真正销毁 */
     fun releaseKeepAliveController() = runOnMain {
         keepAliveReleasing = true
+        mainHandler.removeCallbacks(keepAliveRebindRunnable)
+        keepAliveRebindScheduled = false
+        keepAliveRetryDelayMs = 0L
         keepAliveController?.let { MediaController.releaseFuture(it) }
         keepAliveController = null
     }
@@ -493,7 +520,8 @@ object AudioEngine {
         return if (cacheable && cache != null) {
             RoutingDataSource.Factory(appCtx, cache, http) { cacheEnabled }
         } else {
-            DefaultDataSource.Factory(appCtx, http)
+            // 无缓存直连同样要兜 RuntimeException（见 GuardedDataSourceFactory）
+            GuardedDataSourceFactory(DefaultDataSource.Factory(appCtx, http))
         }
     }
 
@@ -714,8 +742,21 @@ object AudioEngine {
     fun provideSource(requestId: Int, url: String?, headers: Map<String, String>, cacheByKey: Boolean = true) {
         val handle = pending[requestId] ?: return
         if (!handle.completed.compareAndSet(false, true)) return
-        if (url != null) handle.result = ResolvedSource(url, headers.toMap(), cacheByKey) // 不可变快照，供后续分片安全复用
+        val safeUrl = sanitizeSourceUrl(url)
+        if (safeUrl != null) handle.result = ResolvedSource(safeUrl, headers.toMap(), cacheByKey) // 不可变快照，供后续分片安全复用
         handle.latch.countDown()
+    }
+
+    /** 空串 / 无 scheme / 未知 scheme 一律归一成 null（按解析失败处理，最终报 E_RESOLVE），别把非法地址交给 Media3 */
+    private fun sanitizeSourceUrl(raw: String?): String? {
+        val url = raw?.trim().orEmpty()
+        if (url.isEmpty()) return null
+        val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return null
+        val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return null
+        if (scheme !in SUPPORTED_SOURCE_SCHEMES) return null
+        // http(s) 缺 host 会在 OkHttp 构造请求时抛 IllegalArgumentException（open 阶段，resolver 兜不到）
+        if ((scheme == "http" || scheme == "https") && parsed.host.isNullOrEmpty()) return null
+        return url
     }
 
     /** 只改当前 item 的展示 metadata（title/artist/artwork），不动身份。 */
@@ -748,6 +789,9 @@ object AudioEngine {
         slots = emptyList()
         cancelStalePending()
         keepAliveReleasing = true
+        mainHandler.removeCallbacks(keepAliveRebindRunnable)
+        keepAliveRebindScheduled = false
+        keepAliveRetryDelayMs = 0L
         keepAliveController?.let { MediaController.releaseFuture(it) }
         keepAliveController = null
         SessionLyric.detach()
@@ -1260,39 +1304,52 @@ object AudioEngine {
     private fun buildResolver(cacheKey: String, slotId: Long): ResolvingDataSource.Resolver {
         val scopedHeaders = AtomicReference<Pair<String?, Map<String, String>>?>(null)
         return ResolvingDataSource.Resolver { dataSpec ->
-            if (dataSpec.uri.scheme != PLACEHOLDER_SCHEME) {
-                val scope = scopedHeaders.get()
-                // host 大小写不敏感：存/比都归一到小写，免得 CDN.x.com 与 cdn.x.com 误判跨 host
-                val segHost = dataSpec.uri.host?.lowercase(Locale.ROOT)
-                val base = if (scope?.first != null && scope.first == segHost) {
-                    scope.second // 同 host 分片：套本源 headers
-                } else {
-                    emptyMap() // 跨 host / 未解析：裸放行，不外泄凭证
-                }
-                return@Resolver if (base.isEmpty()) {
-                    dataSpec
-                } else {
-                    dataSpec.buildUpon()
-                        .setHttpRequestHeaders(mergeHeaders(base, dataSpec.httpRequestHeaders))
-                        .build()
-                }
-            }
-            val resolved = resolvePlaceholder(cacheKey, slotId)
-            val resolvedUri = Uri.parse(resolved.url)
-            // 记清单 host(小写)+headers，供同 host 分片复用
-            scopedHeaders.set(resolvedUri.host?.lowercase(Locale.ROOT) to resolved.headers)
-            dataSpec.buildUpon()
-                .setUri(resolvedUri)
-                .setHttpRequestHeaders(mergeHeaders(resolved.headers, dataSpec.httpRequestHeaders))
-                // 精确的资源按 cacheKey + 链接分桶；不精确的（音质回退 / 相似歌）绕过字节缓存
-                .apply {
-                    if (resolved.cacheByKey) {
-                        setKey(byteCacheKey(cacheKey, resolved.url))
+            try {
+                if (dataSpec.uri.scheme != PLACEHOLDER_SCHEME) {
+                    val segScheme = dataSpec.uri.scheme?.lowercase(Locale.ROOT)
+                    // HLS/DASH 清单里可能带插件给的非 http(s) 分片地址，同样不能落到 UnsupportedSchemeDataSource
+                    if (segScheme !in SUPPORTED_SOURCE_SCHEMES) {
+                        throw IOException("unsupported segment scheme: $segScheme")
+                    }
+                    val scope = scopedHeaders.get()
+                    // host 大小写不敏感：存/比都归一到小写，免得 CDN.x.com 与 cdn.x.com 误判跨 host
+                    val segHost = dataSpec.uri.host?.lowercase(Locale.ROOT)
+                    val base = if (scope?.first != null && scope.first == segHost) {
+                        scope.second // 同 host 分片：套本源 headers
                     } else {
-                        setCustomData(RoutingDataSource.BYPASS_CACHE)
+                        emptyMap() // 跨 host / 未解析：裸放行，不外泄凭证
+                    }
+                    return@Resolver if (base.isEmpty()) {
+                        dataSpec
+                    } else {
+                        dataSpec.buildUpon()
+                            .setHttpRequestHeaders(mergeHeaders(base, dataSpec.httpRequestHeaders))
+                            .build()
                     }
                 }
-                .build()
+                val resolved = resolvePlaceholder(cacheKey, slotId)
+                val resolvedUri = Uri.parse(resolved.url)
+                // 记清单 host(小写)+headers，供同 host 分片复用
+                scopedHeaders.set(resolvedUri.host?.lowercase(Locale.ROOT) to resolved.headers)
+                dataSpec.buildUpon()
+                    .setUri(resolvedUri)
+                    .setHttpRequestHeaders(mergeHeaders(resolved.headers, dataSpec.httpRequestHeaders))
+                    // 精确的资源按 cacheKey + 链接分桶；不精确的（音质回退 / 相似歌）绕过字节缓存
+                    .apply {
+                        if (resolved.cacheByKey) {
+                            setKey(byteCacheKey(cacheKey, resolved.url))
+                        } else {
+                            setCustomData(RoutingDataSource.BYPASS_CACHE)
+                        }
+                    }
+                    .build()
+            } catch (e: IOException) {
+                throw e
+            } catch (e: RuntimeException) {
+                // Uri 解析 / Media3 内部对畸形地址抛的是 RuntimeException，loader 只把 IOException 转成可上报的播放错误，
+                // 其余会掀掉加载线程直接杀进程。这里统一降级成普通源错误，走 E_RESOLVE / E_SOURCE 而不是闪退。
+                throw IOException("bad source request: ${e.message}", e)
+            }
         }
     }
 
@@ -1346,7 +1403,12 @@ object AudioEngine {
         if (slots.none { it.cacheKey == cacheKey }) {
             throw CancelledResolveException("resolve cancelled: $cacheKey")
         }
-        return handle.result ?: throw ResolveException("resolve failed: $cacheKey", item)
+        val resolved = handle.result ?: throw ResolveException("resolve failed: $cacheKey", item)
+        // 回填地址统一过白名单（provideSource 已校验，这里兜直接塞结果的路径），非法按解析失败上报
+        if (sanitizeSourceUrl(resolved.url) == null) {
+            throw ResolveException("unsupported url scheme: $cacheKey", item)
+        }
+        return resolved
     }
 
     /** 唤醒并移除「cacheKey 已不在任何槽」的在途解析（换歌/清空后）；同 cacheKey 仍有效的保留，别误取消。精确 remove(id,handle) 避免删掉有效句柄。 */
@@ -1449,6 +1511,18 @@ object AudioEngine {
     private const val MIN_PROGRESS_MS = 100L
     private const val PROGRESS_TAIL_MS = 1000L
     private const val RESOLVE_TIMEOUT_MS = 25_000L
+    /** keep-alive 断连重绑退避：首次 1s，逐次翻倍到 30s 封顶（防系统反复杀 service 时形成重绑风暴） */
+    private const val KEEP_ALIVE_RETRY_MIN_MS = 1_000L
+    private const val KEEP_ALIVE_RETRY_MAX_MS = 30_000L
+    /**
+     * 只放行本工程数据源栈真能打开的 scheme：http(s) 走 OkHttp / 字节缓存，其余走 DefaultDataSource 的本地实现
+     * （file/content/asset/rawresource/android.resource/data）或多播（udp）。
+     * 未知 scheme（rtmp/rtsp 等未引入扩展）会在 open 阶段抛 RuntimeException（UnsupportedOperationException 等），
+     * loader 只兜 IOException → 进程闪退且 JS 无日志
+     */
+    private val SUPPORTED_SOURCE_SCHEMES = setOf(
+        "http", "https", "file", "content", "asset", "rawresource", "android.resource", "data", "udp",
+    )
     /** 播放字节缓存目录（cacheDir 下）；改名即让旧缓存整体失效，旧名记进 LEGACY_AUDIO_CACHE_DIR 以便清理 */
     private const val AUDIO_CACHE_DIR = "audio-v2"
     private const val LEGACY_AUDIO_CACHE_DIR = "audio"

@@ -1,6 +1,7 @@
 package `fun`.upup.musicfree.mod.audio
 
 import android.content.Intent
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaLibraryService
@@ -38,7 +39,15 @@ class MusicFreeAudioService : MediaLibraryService() {
     // 服务销毁前解除本实例对进程级 session 的托管（移除通知 controller + 清 session listener），
     // 避免已销毁实例迟到的 listener 携旧 UID 重启服务被判 stale；不释放 AudioEngine（进程级单例，销毁不应毁播放内核），重绑时新 service 会再 addSession
     override fun onDestroy() {
+        // 播放中被销毁：进程仍在、service 被系统回收（EMUI/鸿蒙省电策略常见），留下 logcat 依据便于区分「服务被杀」与「整进程被杀」
+        if (AudioEngine.isPlaybackActive()) {
+            Log.w(TAG, "audio service destroyed while playback active (likely system reclaim)")
+        }
         AudioEngine.mediaSession?.let { if (isSessionAdded(it)) removeSession(it) }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "MusicFreeAudioService"
     }
 }

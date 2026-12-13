@@ -11,12 +11,15 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
+import java.io.IOException
 
 /**
  * 按 scheme 分流的上游 DataSource：
  * - http(s)：cacheEnabled 且未标记 BYPASS_CACHE 时走 CacheDataSource（边下边播缓存），否则直连 OkHttp；
  * - file/content/asset/rawresource 等本地：走 DefaultDataSource，不进缓存。
  * open() 时按 dataSpec.uri.scheme 选 delegate（此时 URI 已被 ResolvingDataSource 改写成真实地址）。
+ * 另把上游的 RuntimeException 降级成 IOException：loader 只认 IOException，异常 scheme / 畸形 URL 抛出的
+ * 运行时异常会直接掀掉加载线程、无日志闪退（见 AudioEngine.sanitizeSourceUrl 的第一层校验）。
  */
 @OptIn(UnstableApi::class)
 class RoutingDataSource private constructor(
@@ -41,11 +44,35 @@ class RoutingDataSource private constructor(
             else -> local
         }
         delegate = d
-        return d.open(dataSpec)
+        return try {
+            d.open(dataSpec)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            delegate = null
+            closeQuietly(d)
+            throw IOException("unexpected source failure: ${e.message}", e)
+        }
     }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        (delegate ?: throw IllegalStateException("read before open")).read(buffer, offset, length)
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val d = delegate ?: throw IllegalStateException("read before open")
+        return try {
+            d.read(buffer, offset, length)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException("unexpected read failure: ${e.message}", e)
+        }
+    }
+
+    private fun closeQuietly(d: DataSource) {
+        try {
+            d.close()
+        } catch (_: Exception) {
+            // 打开已失败，关闭异常没有额外信息，不能让它在 catch 里再抛一次
+        }
+    }
 
     override fun getUri(): Uri? = delegate?.uri
 
@@ -53,10 +80,14 @@ class RoutingDataSource private constructor(
         delegate?.responseHeaders ?: emptyMap()
 
     override fun close() {
+        val d = delegate ?: return
+        delegate = null
         try {
-            delegate?.close()
-        } finally {
-            delegate = null
+            d.close()
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException("unexpected close failure: ${e.message}", e)
         }
     }
 
@@ -85,6 +116,44 @@ class RoutingDataSource private constructor(
             val directHttp = httpFactory.createDataSource()
             val local = DefaultDataSource.Factory(appContext).createDataSource()
             return RoutingDataSource(cacheHttp, directHttp, local, cacheEnabled)
+        }
+    }
+}
+
+/**
+ * 不进缓存的上游（HLS/DASH、缓存关闭）也要同样兜 RuntimeException：
+ * 上游对畸形地址抛 IllegalArgumentException / UnsupportedOperationException，loader 只认 IOException，
+ * 不降级就会掀掉加载线程、无日志闪退
+ */
+internal class GuardedDataSourceFactory(private val delegate: DataSource.Factory) : DataSource.Factory {
+    override fun createDataSource(): DataSource = GuardedDataSource(delegate.createDataSource())
+}
+
+@OptIn(UnstableApi::class)
+private class GuardedDataSource(private val delegate: DataSource) : DataSource by delegate {
+    override fun open(dataSpec: DataSpec): Long = try {
+        delegate.open(dataSpec)
+    } catch (e: IOException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException("unexpected source failure: ${e.message}", e)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = try {
+        delegate.read(buffer, offset, length)
+    } catch (e: IOException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException("unexpected read failure: ${e.message}", e)
+    }
+
+    override fun close() {
+        try {
+            delegate.close()
+        } catch (e: IOException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException("unexpected close failure: ${e.message}", e)
         }
     }
 }
