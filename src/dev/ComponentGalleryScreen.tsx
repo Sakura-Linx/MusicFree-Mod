@@ -50,7 +50,6 @@ import { MusicCollectionDetail } from '@/widgets/musicCollectionDetail/MusicColl
 import { MusicRow } from '@/widgets/MusicRow';
 import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 import { showAlertDialog } from '@/widgets/overlays/AlertDialog';
-import { showAppUpdateDialog } from '@/widgets/overlays/AppUpdateDialog';
 import { showColorPickerPanel } from '@/widgets/overlays/ColorPickerPanel';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { showEqualizerPanel } from '@/widgets/overlays/EqualizerPanel';
@@ -67,32 +66,6 @@ import type {
     CollectionMenuAction,
     MusicCollectionSource,
 } from '@/widgets/musicCollectionDetail/types';
-
-const APP_UPDATE_DEMO_RELEASE = {
-    version: '1.2.0',
-    changeLog: [
-        '【新增】歌词支持逐字高亮',
-        '【新增】可显示插件提供的音译，默认关闭',
-        '【新增】支持通过链接或 .js 文件安装插件',
-        '【优化】更新提示按界面语言显示中文或英文',
-        '【修复】部分旧版下载的歌曲无法播放',
-        '【修复】插件说明里的表格显示错乱',
-        '旧清单里不带类型前缀的条目照常显示',
-    ],
-    changeLogEn: [
-        '[New] Word-by-word lyric highlighting',
-        '[New] Show plugin-provided transliterations (off by default)',
-        '[New] Install plugins from a link or a .js file',
-        '[Improved] Release notes follow the interface language',
-        '[Fixed] Some songs downloaded in 0.x failed to play',
-        '[Fixed] Tables in plugin usage guides displayed incorrectly',
-    ],
-    downloadUrls: [
-        'https://example.com/download',
-        'https://example.com/mirror-1',
-        'https://example.com/mirror-2',
-    ],
-} as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -1179,8 +1152,7 @@ function MediaRowDemo() {
                         id: 'al-1',
                         title: '晚潮',
                         artist: '林栋',
-                        artwork:
-                            'https://raw.githubusercontent.com/maotoumao/MusicFree/43d0e9801b7626f280d56347b994ac64828c69e2/src/assets/images/app-icon.png',
+                        artwork: 'https://example.com/covers/album.png',
                         worksNum: 10,
                     }}
                     onPress={() => showToast('专辑：晚潮')}
@@ -1517,37 +1489,6 @@ function PluginAlternativePanelSection() {
 export default function ComponentGalleryScreen() {
     const back = useBackAction();
     const [preview, setPreview] = useState<ReactNode | null>(null);
-    const [skippedUpdateVersion, setSkippedUpdateVersion] = useState<
-        string | null
-    >(null);
-
-    const showUpdateDemo = async () => {
-        const release = APP_UPDATE_DEMO_RELEASE;
-        const openDownload = (addressNumber: number) => {
-            setSkippedUpdateVersion(null);
-            showToast(`模拟打开下载地址 ${addressNumber}`, {
-                type: 'success',
-            });
-        };
-        const action = await showAppUpdateDialog({
-            release,
-            initialSkipVersion: skippedUpdateVersion === release.version,
-            onSkipVersionChange: skipped => {
-                setSkippedUpdateVersion(skipped ? release.version : null);
-            },
-        });
-        if (action === 'otherDownloads') {
-            showActionSheetPanel({
-                title: '备用地址',
-                items: release.downloadUrls.slice(1).map((_, index) => ({
-                    label: `下载地址 ${index + 2}`,
-                    onPress: () => openDownload(index + 2),
-                })),
-            });
-        } else if (action === 'download') {
-            openDownload(1);
-        }
-    };
 
     if (preview) {
         return preview;
@@ -1794,9 +1735,6 @@ export default function ComponentGalleryScreen() {
                     </Button>
                 </Section>
                 <Section title="Dialog">
-                    <Button size="sm" onPress={showUpdateDemo}>
-                        系统更新
-                    </Button>
                     <Button
                         size="sm"
                         onPress={async () => {

@@ -3,7 +3,6 @@
  * 唯一知道各 core 具体实现的地方；只装配、不含业务；随各轮增量补
  */
 
-import { AppUpdate, provideAppUpdate } from '@/core/appUpdate';
 import { AppWidget, provideAppWidget } from '@/core/appWidget';
 import { AudioEffect, provideAudioEffect } from '@/core/audioEffect';
 import { Backup, provideBackup } from '@/core/backup';
@@ -146,7 +145,4 @@ export function assembleContainer(): void {
         config,
     });
     provideBackup(backup);
-
-    // —— 更新检查：无依赖，只取远端清单与本机版本比对 ——
-    provideAppUpdate(new AppUpdate());
 }

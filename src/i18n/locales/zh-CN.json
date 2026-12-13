@@ -1249,27 +1249,6 @@
         "invalidUrl": "请输入有效的订阅地址（http 或 https 开头）",
         "duplicateUrl": "该订阅地址已存在"
     },
-    "officialAccountPanel": {
-        "title": "一只猫头猫",
-        "scanHint": "在微信里扫一扫关注",
-        "a11y": {
-            "qr": "一只猫头猫 公众号二维码"
-        }
-    },
-    "developerWordsPanel": {
-        "title": "开发者的话",
-        "scanHint": "扫码关注「一只猫头猫」",
-        "a11y": {
-            "qr": "一只猫头猫 公众号二维码",
-            "linkHint": "将在其他应用中打开"
-        }
-    },
-    "redistributionTermsPanel": {
-        "title": "二次开发约定",
-        "a11y": {
-            "linkHint": "将在其他应用中打开"
-        }
-    },
     "thirdPartyLicensesPanel": {
         "title": "第三方开源许可",
         "platform": {
@@ -1278,48 +1257,15 @@
             "native": "原生库"
         }
     },
-    "appUpdateDialog": {
-        "title": "发现新版本 {version}",
-        "noDetails": "本次更新暂无详细说明",
-        "skipVersion": "跳过此版本",
-        "otherDownloads": "备用地址",
-        "downloadAddress": "下载地址 {number}"
-    },
     "about": {
-        "versionCopied": "已复制版本信息",
+        "versionLine": "当前版本：MusicFree 魔改版 ({version})",
         "section": {
-            "author": "作者",
-            "feedback": "反馈",
-            "channels": "官方渠道",
             "terms": "开源与条款"
         },
-        "author": {
-            "name": "猫头猫",
-            "developerWords": "开发者的话"
-        },
-        "channel": {
-            "officialAccount": "公众号",
-            "officialAccountName": "一只猫头猫",
-            "bilibili": "B 站",
-            "xiaohongshu": "小红书"
-        },
-        "issue": "提交问题",
-        "issueChannel": "GitHub Issue",
-        "update": {
-            "check": "检查更新",
-            "upToDate": "已是最新版本",
-            "checkFailed": "检查更新失败，稍后再试"
-        },
-        "website": "官方网站",
-        "repository": "代码仓库",
         "license": "开源许可",
-        "redistributionTerms": "二次开发约定",
         "thirdPartyLicenses": "第三方开源许可",
         "a11y": {
-            "version": "版本 {version}",
-            "versionHint": "点按两次复制版本信息",
             "externalLinkHint": "将在其他应用中打开",
-            "qrCodeHint": "点按两次查看二维码",
             "detailHint": "点按两次查看详细内容"
         }
     },
@@ -1697,6 +1643,10 @@
             "storageHint": "扫描设备中本地音乐时需要此权限",
             "overlay": "显示在其他应用上层",
             "overlayHint": "显示悬浮歌词需要此权限"
+        },
+        "diagnostic": {
+            "section": "诊断",
+            "errorLogHint": "查看最近的崩溃与异常记录"
         }
     }
 }

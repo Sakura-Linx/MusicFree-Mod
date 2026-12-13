@@ -1249,27 +1249,6 @@
         "invalidUrl": "請輸入有效的訂閱地址（http 或 https 開頭）",
         "duplicateUrl": "該訂閱地址已存在"
     },
-    "officialAccountPanel": {
-        "title": "一只猫头猫",
-        "scanHint": "在微信裡掃一掃關注",
-        "a11y": {
-            "qr": "一只猫头猫 公眾號 QR Code"
-        }
-    },
-    "developerWordsPanel": {
-        "title": "開發者的話",
-        "scanHint": "掃碼關注「一只猫头猫」",
-        "a11y": {
-            "qr": "一只猫头猫 公眾號 QR Code",
-            "linkHint": "將在其他應用中開啟"
-        }
-    },
-    "redistributionTermsPanel": {
-        "title": "二次開發約定",
-        "a11y": {
-            "linkHint": "將在其他應用中開啟"
-        }
-    },
     "thirdPartyLicensesPanel": {
         "title": "第三方開源授權",
         "platform": {
@@ -1278,48 +1257,15 @@
             "native": "原生程式庫"
         }
     },
-    "appUpdateDialog": {
-        "title": "發現新版本 {version}",
-        "noDetails": "本次更新暫無詳細說明",
-        "skipVersion": "跳過此版本",
-        "otherDownloads": "備用地址",
-        "downloadAddress": "下載地址 {number}"
-    },
     "about": {
-        "versionCopied": "已複製版本資訊",
+        "versionLine": "目前版本：MusicFree 魔改版 ({version})",
         "section": {
-            "author": "作者",
-            "feedback": "回饋",
-            "channels": "官方渠道",
             "terms": "開源與條款"
         },
-        "author": {
-            "name": "貓頭貓",
-            "developerWords": "開發者的話"
-        },
-        "channel": {
-            "officialAccount": "公眾號",
-            "officialAccountName": "一只猫头猫",
-            "bilibili": "B 站",
-            "xiaohongshu": "小紅書"
-        },
-        "issue": "提交問題",
-        "issueChannel": "GitHub Issue",
-        "update": {
-            "check": "檢查更新",
-            "upToDate": "已是最新版本",
-            "checkFailed": "檢查更新失敗，稍後再試"
-        },
-        "website": "官方網站",
-        "repository": "程式碼倉庫",
         "license": "開源授權",
-        "redistributionTerms": "二次開發約定",
         "thirdPartyLicenses": "第三方開源授權",
         "a11y": {
-            "version": "版本 {version}",
-            "versionHint": "點兩下即可複製版本資訊",
             "externalLinkHint": "將在其他應用中開啟",
-            "qrCodeHint": "點兩下即可查看 QR Code",
             "detailHint": "點兩下即可查看詳細內容"
         }
     },
@@ -1697,6 +1643,10 @@
             "storageHint": "掃描裝置中本機音樂時需要此權限",
             "overlay": "顯示在其他應用程式上層",
             "overlayHint": "顯示懸浮歌詞需要此權限"
+        },
+        "diagnostic": {
+            "section": "診斷",
+            "errorLogHint": "查看最近的當機與異常紀錄"
         }
     }
 }

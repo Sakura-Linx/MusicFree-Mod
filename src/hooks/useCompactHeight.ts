@@ -15,7 +15,7 @@ import { breakpoints } from '@/design';
  * 这是有意的——付不起 chrome 的是矮，不是横。
  *
  * 消费方只有两类，别扩散：
- * - chrome 换矮档（AppBar / MusicBar 行高、AppUpdateDialog 的紧凑排布）
+ * - chrome 换矮档（AppBar / MusicBar 行高、弹窗的紧凑排布）
  * - 内容列取消限宽（见 ui/mediaListLayout 与 pages/home/lib/entryGrid 里各自的理由）
  */
 export function isCompactHeight(height: number): boolean {

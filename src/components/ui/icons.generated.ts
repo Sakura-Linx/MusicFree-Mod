@@ -7,9 +7,6 @@ import ArrowUpDownIcon from '@/assets/icons/arrow-up-down.svg';
 import ArrowUpToLineIcon from '@/assets/icons/arrow-up-to-line.svg';
 import AudioLinesIcon from '@/assets/icons/audio-lines.svg';
 import BookOpenIcon from '@/assets/icons/book-open.svg';
-import BrandBilibiliIcon from '@/assets/icons/brand-bilibili.svg';
-import BrandWechatIcon from '@/assets/icons/brand-wechat.svg';
-import BrandXiaohongshuIcon from '@/assets/icons/brand-xiaohongshu.svg';
 import CaptionsIcon from '@/assets/icons/captions.svg';
 import CarIcon from '@/assets/icons/car.svg';
 import CheckIcon from '@/assets/icons/check.svg';
@@ -62,7 +59,6 @@ import PencilIcon from '@/assets/icons/pencil.svg';
 import PlayIcon from '@/assets/icons/play.svg';
 import PlusIcon from '@/assets/icons/plus.svg';
 import PuzzleIcon from '@/assets/icons/puzzle.svg';
-import QrCodeIcon from '@/assets/icons/qr-code.svg';
 import RefreshCwIcon from '@/assets/icons/refresh-cw.svg';
 import RepeatIcon from '@/assets/icons/repeat.svg';
 import Repeat1Icon from '@/assets/icons/repeat-1.svg';
@@ -91,9 +87,6 @@ export type IconName =
     | 'arrow-up-to-line'
     | 'audio-lines'
     | 'book-open'
-    | 'brand-bilibili'
-    | 'brand-wechat'
-    | 'brand-xiaohongshu'
     | 'captions'
     | 'car'
     | 'check'
@@ -146,7 +139,6 @@ export type IconName =
     | 'play'
     | 'plus'
     | 'puzzle'
-    | 'qr-code'
     | 'refresh-cw'
     | 'repeat'
     | 'repeat-1'
@@ -175,12 +167,9 @@ export const iconMap: Record<IconName, FC<SvgProps>> = {
     'arrow-up-to-line': ArrowUpToLineIcon,
     'audio-lines': AudioLinesIcon,
     'book-open': BookOpenIcon,
-    'brand-bilibili': BrandBilibiliIcon,
-    'brand-wechat': BrandWechatIcon,
-    'brand-xiaohongshu': BrandXiaohongshuIcon,
-    captions: CaptionsIcon,
-    car: CarIcon,
-    check: CheckIcon,
+    'captions': CaptionsIcon,
+    'car': CarIcon,
+    'check': CheckIcon,
     'chevron-down': ChevronDownIcon,
     'chevron-left': ChevronLeftIcon,
     'chevron-right': ChevronRightIcon,
@@ -188,32 +177,32 @@ export const iconMap: Record<IconName, FC<SvgProps>> = {
     'circle-check': CircleCheckIcon,
     'circle-help': CircleHelpIcon,
     'circle-x': CircleXIcon,
-    clock: ClockIcon,
+    'clock': ClockIcon,
     'cloud-download': CloudDownloadIcon,
-    code: CodeIcon,
-    copy: CopyIcon,
+    'code': CodeIcon,
+    'copy': CopyIcon,
     'corner-down-right': CornerDownRightIcon,
-    database: DatabaseIcon,
+    'database': DatabaseIcon,
     'disc-3': Disc3Icon,
-    download: DownloadIcon,
+    'download': DownloadIcon,
     'ellipsis-vertical': EllipsisVerticalIcon,
     'external-link': ExternalLinkIcon,
-    flame: FlameIcon,
+    'flame': FlameIcon,
     'folder-open': FolderOpenIcon,
     'folder-plus': FolderPlusIcon,
-    gauge: GaugeIcon,
+    'gauge': GaugeIcon,
     'grip-vertical': GripVerticalIcon,
-    heart: HeartIcon,
+    'heart': HeartIcon,
     'heart-filled': HeartFilledIcon,
-    history: HistoryIcon,
-    house: HouseIcon,
+    'history': HistoryIcon,
+    'house': HouseIcon,
     'id-card': IdCardIcon,
-    image: ImageIcon,
-    import: ImportIcon,
-    inbox: InboxIcon,
-    info: InfoIcon,
-    languages: LanguagesIcon,
-    link: LinkIcon,
+    'image': ImageIcon,
+    'import': ImportIcon,
+    'inbox': InboxIcon,
+    'info': InfoIcon,
+    'languages': LanguagesIcon,
+    'link': LinkIcon,
     'list-checks': ListChecksIcon,
     'list-end': ListEndIcon,
     'list-music': ListMusicIcon,
@@ -221,35 +210,34 @@ export const iconMap: Record<IconName, FC<SvgProps>> = {
     'loader-circle': LoaderCircleIcon,
     'locate-fixed': LocateFixedIcon,
     'log-out': LogOutIcon,
-    menu: MenuIcon,
+    'menu': MenuIcon,
     'message-circle': MessageCircleIcon,
-    moon: MoonIcon,
-    palette: PaletteIcon,
-    pause: PauseIcon,
-    pencil: PencilIcon,
-    play: PlayIcon,
-    plus: PlusIcon,
-    puzzle: PuzzleIcon,
-    'qr-code': QrCodeIcon,
+    'moon': MoonIcon,
+    'palette': PaletteIcon,
+    'pause': PauseIcon,
+    'pencil': PencilIcon,
+    'play': PlayIcon,
+    'plus': PlusIcon,
+    'puzzle': PuzzleIcon,
     'refresh-cw': RefreshCwIcon,
-    repeat: RepeatIcon,
+    'repeat': RepeatIcon,
     'repeat-1': Repeat1Icon,
-    route: RouteIcon,
-    rss: RssIcon,
-    search: SearchIcon,
-    settings: SettingsIcon,
+    'route': RouteIcon,
+    'rss': RssIcon,
+    'search': SearchIcon,
+    'settings': SettingsIcon,
     'share-2': Share2Icon,
-    shuffle: ShuffleIcon,
+    'shuffle': ShuffleIcon,
     'skip-back': SkipBackIcon,
     'skip-forward': SkipForwardIcon,
     'sliders-vertical': SlidersVerticalIcon,
-    speech: SpeechIcon,
-    sun: SunIcon,
+    'speech': SpeechIcon,
+    'sun': SunIcon,
     'sun-moon': SunMoonIcon,
     'trash-2': Trash2Icon,
     'triangle-alert': TriangleAlertIcon,
-    trophy: TrophyIcon,
+    'trophy': TrophyIcon,
     'user-round': UserRoundIcon,
-    variable: VariableIcon,
-    x: XIcon,
+    'variable': VariableIcon,
+    'x': XIcon,
 };

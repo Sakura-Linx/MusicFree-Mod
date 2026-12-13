@@ -27,7 +27,6 @@ import { t } from '@/i18n';
 import { navigationRef } from '@/infra/navigation';
 import { colord } from '@/utils/color';
 
-import { DeferredInit } from './deferredInit';
 import { createFocusChangeFilter } from './navigation/focusChange';
 import { installQueryCacheLimit } from './queryCacheLimit';
 
@@ -145,7 +144,6 @@ export function Providers({ children }: { children: ReactNode }) {
                                 </ScreenReaderShield>
                             </ThemedBackground>
                         </BlurTargetView>
-                        <DeferredInit />
                         {/* overlay 渲染根宿主：在 Query/SafeArea/Gesture 内、绝对定位盖住导航 */}
                         <OverlayHost
                             blurTarget={blurTarget}

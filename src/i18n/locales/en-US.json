@@ -1306,27 +1306,6 @@
         "invalidUrl": "Enter a valid subscription URL (http or https)",
         "duplicateUrl": "This subscription URL already exists"
     },
-    "officialAccountPanel": {
-        "title": "一只猫头猫",
-        "scanHint": "Scan in WeChat to follow",
-        "a11y": {
-            "qr": "一只猫头猫 WeChat official account QR code"
-        }
-    },
-    "developerWordsPanel": {
-        "title": "A word from the developer",
-        "scanHint": "Scan to follow “一只猫头猫”",
-        "a11y": {
-            "qr": "一只猫头猫 WeChat official account QR code",
-            "linkHint": "Opens in another app"
-        }
-    },
-    "redistributionTermsPanel": {
-        "title": "Redistribution terms",
-        "a11y": {
-            "linkHint": "Opens in another app"
-        }
-    },
     "thirdPartyLicensesPanel": {
         "title": "Third-party licenses",
         "platform": {
@@ -1335,48 +1314,15 @@
             "native": "Native library"
         }
     },
-    "appUpdateDialog": {
-        "title": "Version {version} is available",
-        "noDetails": "No release notes are available for this update",
-        "skipVersion": "Skip this version",
-        "otherDownloads": "Other links",
-        "downloadAddress": "Download link {number}"
-    },
     "about": {
-        "versionCopied": "Version info copied",
+        "versionLine": "Version: MusicFree Mod ({version})",
         "section": {
-            "author": "Author",
-            "feedback": "Feedback",
-            "channels": "Official channels",
             "terms": "Open source & terms"
         },
-        "author": {
-            "name": "maotoumao",
-            "developerWords": "A word from the developer"
-        },
-        "channel": {
-            "officialAccount": "WeChat Official Account",
-            "officialAccountName": "一只猫头猫",
-            "bilibili": "Bilibili",
-            "xiaohongshu": "Xiaohongshu"
-        },
-        "issue": "Report an issue",
-        "issueChannel": "GitHub Issue",
-        "update": {
-            "check": "Check for updates",
-            "upToDate": "You're on the latest version",
-            "checkFailed": "Update check failed, try again later"
-        },
-        "website": "Website",
-        "repository": "Source code",
         "license": "License",
-        "redistributionTerms": "Redistribution terms",
         "thirdPartyLicenses": "Third-party licenses",
         "a11y": {
-            "version": "Version {version}",
-            "versionHint": "Double tap to copy version info",
             "externalLinkHint": "Opens in another app",
-            "qrCodeHint": "Double tap to show the QR code",
             "detailHint": "Double tap to read the full text"
         }
     },
@@ -1834,6 +1780,10 @@
             "storageHint": "Needed to scan local music on this device",
             "overlay": "Display over other apps",
             "overlayHint": "Needed to show floating lyrics"
+        },
+        "diagnostic": {
+            "section": "Diagnostics",
+            "errorLogHint": "View recent crashes and error records"
         }
     }
 }

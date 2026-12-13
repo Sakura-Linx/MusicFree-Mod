@@ -19,6 +19,8 @@
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 - 导入精简备份后，待匹配歌曲的音源标签显示「待匹配」。
 - 调整了桌面歌词卡的字号上限，歌词可以调得更大了（#750）
+- 精简「关于」页，移除更新检查、作者与官方渠道入口。
+- 错误日志入口移到设置页的「诊断」分区。
 
 ### 修复
 
@@ -37,6 +39,7 @@
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
 - 云端 Debug 包改为内置 JS 并关闭 dev support，不再依赖 Metro。
+- 移除应用更新检查模块与启动自动检查，不再请求更新清单。
 
 ### Added
 
@@ -51,6 +54,8 @@
 - Update notes show category tags on the left and leave more space between entries.
 - Songs awaiting a source after compact backup import now show Pending instead of an internal ID.
 - The desktop lyrics card now has larger font size options (#750)
+- The About page is slimmer, with no update check, author info, or official channels.
+- The error log entry now lives in Settings under Diagnostics.
 
 ### Fixed
 
@@ -69,6 +74,7 @@
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
 - CI debug APKs now bundle JS with dev support disabled, so they no longer need Metro.
+- Removed the in-app update checker and its startup check, so no update manifest is requested.
 
 ## [1.0.1] - 2026-12-06
 

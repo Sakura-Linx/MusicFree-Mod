@@ -29,8 +29,8 @@ import {
     useHasBackgroundLayer,
 } from '@/design';
 import { localeAtom, LOCALE_NAMES, t, useT } from '@/i18n';
-import { appVersion } from '@/infra/device';
 import systemGates from '@/infra/systemGates';
+import { MOD_VERSION } from '@/utils/modVersion';
 import { useSleepTimerSummary } from '@/widgets/hooks/useSleepTimerSummary';
 import { showLanguagePicker } from '@/widgets/overlays/languagePicker';
 import { showSleepTimerPanel } from '@/widgets/overlays/SleepTimerPanel';
@@ -285,7 +285,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                     <DrawerRow
                         icon="info"
                         label={t('common.about')}
-                        value={appVersion}
+                        value={MOD_VERSION}
                         onPress={() => go('About')}
                     />
 

@@ -6,6 +6,7 @@ import { isDownloadSupported } from '@/core/download';
 import { AppWidgetSection } from '../components/AppWidgetSection';
 import { CacheSection } from '../components/CacheSection';
 import { CarSection } from '../components/CarSection';
+import { DiagnosticSection } from '../components/DiagnosticSection';
 import { DownloadSection } from '../components/DownloadSection';
 import { InterfaceSection } from '../components/InterfaceSection';
 import { LyricSection } from '../components/LyricSection';
@@ -28,7 +29,8 @@ export type SettingsSectionKey =
     | 'appWidget'
     | 'plugin'
     | 'cache'
-    | 'permission';
+    | 'permission'
+    | 'diagnostic';
 
 export interface SettingsSection {
     key: SettingsSectionKey;
@@ -125,6 +127,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         Component: PermissionSection,
         // PermissionSection：全是 Android 概念，iOS 整块不渲染
         visible: Platform.OS === 'android',
+    },
+    {
+        key: 'diagnostic',
+        titleKey: 'settings.diagnostic.section',
+        icon: 'info',
+        Component: DiagnosticSection,
+        visible: true,
     },
 ];
 
