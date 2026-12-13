@@ -1328,6 +1328,37 @@ describe('loadLocalPlaylist', () => {
         await playlist.loadLocalPlaylist('a');
         expect(atomStore.get(loadedDetailsAtom).has('a')).toBe(true);
     });
+
+    it('懒加载集合最多缓存 5 份，最旧的重新打开时读盘', async () => {
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+        seedIndex([favoriteSummary(), ...ids.map(id => userSummary(id))]);
+        for (const id of ids) {
+            seedMusic(id, []);
+        }
+        const playlist = await setupFresh();
+        for (const id of ids) {
+            await playlist.loadLocalPlaylist(id);
+        }
+
+        // a 被第 6 个歌单挤出缓存：再次打开必须回读存储
+        const dataReads = jest.spyOn(
+            getOrCreateMMKV(playlistStoreId('a')),
+            'getString',
+        );
+        await playlist.loadLocalPlaylist('a');
+        expect(dataReads).toHaveBeenCalledWith('data');
+
+        // f 仍在缓存：重新打开不读盘（会因 refreshSummary 等方式读到排序键，只认曲目数据）
+        dataReads.mockClear();
+        const fReads = jest.spyOn(
+            getOrCreateMMKV(playlistStoreId('f')),
+            'getString',
+        );
+        await playlist.loadLocalPlaylist('f');
+        expect(fReads).not.toHaveBeenCalledWith('data');
+        fReads.mockRestore();
+        dataReads.mockRestore();
+    });
 });
 
 describe('歌单内音乐', () => {

@@ -29,8 +29,12 @@ import { colord } from '@/utils/color';
 
 import { DeferredInit } from './deferredInit';
 import { createFocusChangeFilter } from './navigation/focusChange';
+import { installQueryCacheLimit } from './queryCacheLimit';
 
 import type { ViewInstance } from 'react-native';
+
+/** 查询缓存条数上限：翻阅大量歌单 / 搜索词后仍不无限膨胀（只淘汰 inactive 的最旧查询） */
+const MAX_QUERY_CACHE_ENTRIES = 50;
 
 /** server state 默认策略基线；具体查询按需覆盖——易变结果（推荐/榜单）在自己的 useQuery 写 staleTime:0 */
 const queryClient = new QueryClient({
@@ -45,6 +49,7 @@ const queryClient = new QueryClient({
         },
     },
 });
+installQueryCacheLimit(queryClient, MAX_QUERY_CACHE_ENTRIES);
 
 /**
  * overlay 内容渲染抛错的善后：出错实例已被宿主关掉，这里只上报 + 提示

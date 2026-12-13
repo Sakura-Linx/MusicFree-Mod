@@ -103,6 +103,9 @@ function detach(task: Promise<unknown>): void {
     task.catch(noop);
 }
 
+/** 懒加载曲目集合的常驻上限：超出按最近使用淘汰，favorite 另存不算在内 */
+const LOADED_COLLECTION_LIMIT = 5;
+
 /** 新歌单 id 的进程内计数器，配合时钟保证唯一 */
 let idCounter = 0;
 
@@ -1126,7 +1129,7 @@ export class Playlist
             this.#loaded.clear();
         }
         for (const entry of created) {
-            this.#loaded.set(entry.summary.id, entry.collection);
+            this.#cacheCollection(entry.summary.id, entry.collection);
         }
         removeLoadedDetails(removedIds);
         this.#publishFavorite(favCollection);
@@ -1303,11 +1306,27 @@ export class Playlist
         }
         const cached = this.#loaded.get(id);
         if (cached) {
+            // 命中即提到队尾：Map 的插入顺序就是最近使用顺序
+            this.#loaded.delete(id);
+            this.#loaded.set(id, cached);
             return cached;
         }
         const collection = this.#readCollection(id);
-        this.#loaded.set(id, collection);
+        this.#cacheCollection(id, collection);
         return collection;
+    }
+
+    /** 写入懒加载缓存并维持 LRU：最近访问的移到队尾，超出上限淘汰最久未用的 */
+    #cacheCollection(id: string, collection: MusicCollection): void {
+        this.#loaded.delete(id);
+        this.#loaded.set(id, collection);
+        while (this.#loaded.size > LOADED_COLLECTION_LIMIT) {
+            const oldest = this.#loaded.keys().next().value;
+            if (oldest === undefined) {
+                break;
+            }
+            this.#loaded.delete(oldest);
+        }
     }
 
     #readCollection(id: string): MusicCollection {
@@ -1353,7 +1372,7 @@ export class Playlist
             this.#favorite = collection;
             this.#publishFavorite(collection);
         } else {
-            this.#loaded.set(id, collection);
+            this.#cacheCollection(id, collection);
         }
     }
 

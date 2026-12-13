@@ -8,11 +8,16 @@ import {
 const mockClearStreamingCache = jest.fn<Promise<number>, []>();
 const mockClearMemoryCache = jest.fn<Promise<boolean>, []>();
 const mockClearDiskCache = jest.fn<Promise<boolean>, []>();
+const mockClearLocalCovers = jest.fn<Promise<void>, []>();
 
 jest.mock('@/core/player', () => ({
     player: {
         clearStreamingCache: () => mockClearStreamingCache(),
     },
+}));
+
+jest.mock('@/infra/audioTags', () => ({
+    clearLocalCoverCache: () => mockClearLocalCovers(),
 }));
 
 jest.mock('expo-image', () => ({
@@ -29,6 +34,7 @@ beforeEach(() => {
     mockClearStreamingCache.mockResolvedValue(0);
     mockClearMemoryCache.mockResolvedValue(true);
     mockClearDiskCache.mockResolvedValue(true);
+    mockClearLocalCovers.mockResolvedValue(undefined);
 });
 
 describe('clearStreamingCacheAndUpdate', () => {
@@ -58,6 +64,18 @@ describe('clearStreamingCacheAndUpdate', () => {
 });
 
 describe('clearExpoImageCache', () => {
+    it('清理时同时清掉本地封面缓存', async () => {
+        await clearExpoImageCache();
+
+        expect(mockClearLocalCovers).toHaveBeenCalledTimes(1);
+    });
+
+    it('本地封面清理失败不影响图片缓存结果', async () => {
+        mockClearLocalCovers.mockRejectedValue(new Error('covers failed'));
+
+        await expect(clearExpoImageCache()).resolves.toBeUndefined();
+    });
+
     it('内存或磁盘任一返回 false 时失败', async () => {
         mockClearDiskCache.mockResolvedValue(false);
 

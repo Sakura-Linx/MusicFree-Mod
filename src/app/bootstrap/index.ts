@@ -18,6 +18,7 @@ import { pluginManager } from '@/core/plugin';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { t } from '@/i18n';
+import { pruneLocalCoverCache } from '@/infra/audioTags';
 import { isLocalPlatform } from '@/utils/media';
 
 import { assembleContainer } from '../container';
@@ -143,6 +144,8 @@ export async function bootstrap(): Promise<void> {
         hasPluginPlatform: platform =>
             pluginManager.getByPlatform(platform) !== undefined,
     }).catch(() => undefined);
+    // 本地封面缓存：后台按年龄 / 体积修剪，不 await，不拖慢启动
+    pruneLocalCoverCache().catch(() => undefined);
 
     // 插件自动更新：开关开且距上次满一天才跑，全程静默；不 await，纯后台（内部恒 resolve）
     pluginManager.autoUpdate();

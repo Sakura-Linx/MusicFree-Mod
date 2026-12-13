@@ -3,7 +3,7 @@
  */
 import { useAtomValue } from 'jotai';
 import { selectAtom } from 'jotai/utils';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { mediaKey } from '@/utils/media';
 
@@ -12,6 +12,7 @@ import {
     loadedDetailsAtom,
     localPlaylistsAtom,
     playlistStatusAtom,
+    retainLoadedDetail,
     starredKeysAtom,
     starredPlaylistsAtom,
 } from './store';
@@ -42,6 +43,8 @@ export function useLoadedPlaylistDetail(
         () => selectAtom(loadedDetailsAtom, details => details.get(id)),
         [id],
     );
+    // 页面在用的详情不参与 LRU 淘汰；卸载（或 id 变化）后释放
+    useEffect(() => retainLoadedDetail(id), [id]);
     return useAtomValue(selector);
 }
 

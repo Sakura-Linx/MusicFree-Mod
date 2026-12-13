@@ -1,6 +1,7 @@
 import { Image as ExpoImage } from 'expo-image';
 
 import { player } from '@/core/player';
+import { clearLocalCoverCache } from '@/infra/audioTags';
 
 import { streamingCacheSizeQueryKey } from '../hooks/useStreamingCacheSize';
 
@@ -24,6 +25,8 @@ export async function clearExpoImageCache(): Promise<void> {
         ExpoImage.clearMemoryCache(),
         ExpoImage.clearDiskCache(),
     ]);
+    // 本地封面也在缓存目录：一并清掉；best-effort，不把图片缓存清理判成失败
+    await clearLocalCoverCache().catch(() => undefined);
     const failed = results.some(
         result => result.status === 'rejected' || result.value !== true,
     );

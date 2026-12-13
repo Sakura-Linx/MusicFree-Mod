@@ -1,4 +1,11 @@
-import { CachesDirectoryPath, exists } from '@dr.pogodin/react-native-fs';
+import {
+    CachesDirectoryPath,
+    exists,
+    readDir,
+    touch,
+    unlink,
+    type ReadDirResItemT,
+} from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 
 import Native, {
@@ -217,6 +224,13 @@ function localCoverPath(cacheKey: string): string {
 /** 同 destPath 在途 extract 的去重表（settle 即删）：防重复原生提取 + 同一 destPath 并发写竞争 */
 const inflightCovers = new Map<string, Promise<string | null>>();
 
+/** 本地封面缓存总量上限：与原生内嵌封面同口径，超出按最后使用时间淘汰 */
+const LOCAL_COVER_MAX_BYTES = 32 * 1024 * 1024;
+/** 超过这个年龄的封面启动时删掉；可重新提取，常听的靠命中 touch 保住 */
+const LOCAL_COVER_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** 只认本模块写出的文件名，缓存目录里的其它内容一律不碰 */
+const LOCAL_COVER_NAME = /^localCover_[0-9a-f]{32}\.jpg$/;
+
 /**
  * 惰性解析本地音频封面 → 可显示 uri（无封面 / 失败 → null）
  * 缓存约定路径 + exists 为单一真相源：系统清缓存后自愈重提；不缓存结果、不在文件系统外造第二真相源
@@ -242,6 +256,7 @@ export function resolveCover(
     const task = (async (): Promise<string | null> => {
         try {
             if (await exists(destPath)) {
+                await touchCachedCover(destPath);
                 return localPathToUri(destPath);
             }
             const cover = await extractCover(fileLocation, destPath);
@@ -257,11 +272,79 @@ export function resolveCover(
     return task;
 }
 
+/**
+ * 命中即刷新 mtime：启动修剪按最后使用时间淘汰，
+ * 常听的歌封面不会因为文件写得早就被当成最冷的删掉
+ */
+async function touchCachedCover(destPath: string): Promise<void> {
+    await touch(destPath).catch(() => undefined);
+}
+
 /** 只读缓存封面、不提取（hasCoverArt=false 的弱提示路径） */
 async function readCachedCover(destPath: string): Promise<string | null> {
     try {
-        return (await exists(destPath)) ? localPathToUri(destPath) : null;
+        if (!(await exists(destPath))) {
+            return null;
+        }
+        await touchCachedCover(destPath);
+        return localPathToUri(destPath);
     } catch {
         return null;
     }
+}
+
+/** 缓存目录里由本模块写出的封面；读不了目录按没有处理 */
+async function listLocalCovers(): Promise<ReadDirResItemT[]> {
+    try {
+        const entries = await readDir(CachesDirectoryPath);
+        return entries.filter(
+            entry => entry.isFile() && LOCAL_COVER_NAME.test(entry.name),
+        );
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * 修剪本地封面缓存：先删超过保留期的，再按最后使用时间从旧到新删到总量上限内
+ * 启动时 fire-and-forget 调即可；单文件删除失败不影响其它文件
+ */
+export async function pruneLocalCoverCache(): Promise<void> {
+    const files = await listLocalCovers();
+    if (files.length === 0) {
+        return;
+    }
+    const staleBefore = Date.now() - LOCAL_COVER_MAX_AGE_MS;
+    const fresh: ReadDirResItemT[] = [];
+    const victims: ReadDirResItemT[] = [];
+    for (const file of files) {
+        if ((file.mtime?.getTime() ?? 0) < staleBefore) {
+            victims.push(file);
+        } else {
+            fresh.push(file);
+        }
+    }
+    // 新到旧累计；加上某一条就超上限时，它和比它更旧的都删
+    fresh.sort(
+        (a, b) => (b.mtime?.getTime() ?? 0) - (a.mtime?.getTime() ?? 0),
+    );
+    let bytes = 0;
+    for (const file of fresh) {
+        bytes += Number(file.size) || 0;
+        if (bytes > LOCAL_COVER_MAX_BYTES) {
+            victims.push(file);
+        }
+    }
+    for (const file of victims) {
+        // 条目刚从 readDir 拿到，直接删不必再 exists 一次
+        await unlink(file.path).catch(() => undefined);
+    }
+}
+
+/** 清空全部本地封面（用户点「清空图片缓存」时用）；同样只碰本模块的文件 */
+export async function clearLocalCoverCache(): Promise<void> {
+    const files = await listLocalCovers();
+    await Promise.all(
+        files.map(file => unlink(file.path).catch(() => undefined)),
+    );
 }
