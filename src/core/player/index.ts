@@ -12,7 +12,12 @@ import {
     isPlaybackActive,
     PlaybackState,
 } from '@/native/audioEngine';
-import { isLocalPlatform, isSameMediaRef, mediaKey } from '@/utils/media';
+import {
+    hasPlayableIdentity,
+    isLocalPlatform,
+    isSameMediaRef,
+    mediaKey,
+} from '@/utils/media';
 
 import { PlayQueue } from './queue';
 import { PlayerSession } from './session';
@@ -199,6 +204,11 @@ export class Player implements IPlayer {
         // 所有命令先执行幂等的 setup，确保引擎就绪且会话恢复完成，避免用户命令与恢复过程竞态
         await this.setup();
         if (item) {
+            if (!hasPlayableIdentity(item)) {
+                // 缺身份不进队列：否则假 mediaKey 会污染去重、会话恢复与 next 计算
+                this.#handleError({ code: 'invalidItem', item });
+                return;
+            }
             if (!this.#queue.has(item)) {
                 this.#queue.append([item]);
                 this.#commitQueue();
@@ -264,6 +274,11 @@ export class Player implements IPlayer {
         to: MusicItem,
     ): Promise<ReplaceQueueItemResult> {
         await this.setup();
+        if (!hasPlayableIdentity(to)) {
+            // 新身份不可播：不写队列，按未替换处理
+            this.#handleError({ code: 'invalidItem', item: to });
+            return 'absent';
+        }
         if (!this.#queue.has(from)) {
             return 'absent';
         }
@@ -316,8 +331,9 @@ export class Player implements IPlayer {
     /** 以整张列表替换队列并提交，返回队列里对应 item 的那一项 */
     #replaceQueueWith(item: MusicItem, queue: readonly MusicItem[]): MusicItem {
         this.#queue.replace(queue, item);
-        // item 不在列表内也保证可播且 current ∈ queue（否则 session 恢复会丢弃、next 也算不出）
-        if (!this.#queue.has(item)) {
+        // item 不在列表内也保证可播且 current ∈ queue（否则 session 恢复会丢弃、next 也算不出）；
+        // 缺身份的不入队，交给槽层报 invalidItem
+        if (hasPlayableIdentity(item) && !this.#queue.has(item)) {
             this.#queue.append([item]);
         }
         // 随机模式下重洗牌（须在 replace 收缩之后）；点中的曲目按 identity 起播，不受下标变化影响

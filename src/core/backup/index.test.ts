@@ -636,6 +636,36 @@ describe('v3 精简备份', () => {
         ]);
         expect(result.invalidEntries).toMatchObject({ playlists: 1 });
     });
+
+    it('精简备份缺 createdAt 时，两次解析生成不同占位身份', () => {
+        const text = JSON.stringify({
+            format: 'musicfree-backup',
+            version: 3,
+            sections: {
+                musicSheets: [
+                    {
+                        title: '我的歌单',
+                        platform: '本地',
+                        musicList: [{ title: '甲' }],
+                    },
+                ],
+            },
+        });
+        const idsOf = (result: ReturnType<Backup['parseBackup']>) =>
+            result.ok
+                ? result.sections.musicSheets?.map(sheet => ({
+                      id: sheet.id,
+                      musicIds: sheet.musicList.map(item => item.id),
+                  }))
+                : null;
+
+        const first = idsOf(makeBackup().parseBackup(text));
+        const second = idsOf(makeBackup().parseBackup(text));
+
+        expect(first).not.toBeNull();
+        expect(second).not.toBeNull();
+        expect(first).not.toEqual(second);
+    });
 });
 
 describe('parseBackupFile', () => {

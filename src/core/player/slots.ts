@@ -1,5 +1,5 @@
 import { os } from '@/infra/device';
-import { delay } from '@/infra/timer';
+import { delay, withTimeout } from '@/infra/timer';
 import {
     audioEngine,
     AudioErrorCode,
@@ -33,6 +33,15 @@ import type { MusicItem, QualityKey } from '@/types';
 const ERROR_SKIP_DELAY_MS = 500;
 
 const MAX_ERROR_SKIP_DELAY_MS = 4000;
+
+/**
+ * 原生只读查询（getState / getPlayWhenReady）的超时：回调丢失时按查询失败处理，保持现有意图
+ * 走 JS 计时器（runInBackground: false）：卡住的桥调用会占住原生模块队列
+ */
+const NATIVE_STATE_TIMEOUT_MS = 3000;
+
+/** keepIntent 重建（setAudio）的超时：超时按下发失败回滚账本，迟到的生效结果由 slotId 当 stale 丢弃 */
+const NATIVE_REBUILD_TIMEOUT_MS = 15000;
 
 /**
  * 播放意图（JS 侧记账）：由 JS 命令维护，远程控制后按原生实际意图校正（见 #syncIntentFromNative），
@@ -526,9 +535,11 @@ export class SlotController {
             return;
         }
         this.#reconcile(async () => {
-            const state = await audioEngine
-                .getState()
-                .catch(() => PlaybackState.Stopped);
+            const state = await withTimeout(
+                audioEngine.getState(),
+                NATIVE_STATE_TIMEOUT_MS,
+                { runInBackground: false },
+            ).catch(() => PlaybackState.Stopped);
             if (state !== PlaybackState.Stopped) {
                 return;
             }
@@ -549,8 +560,13 @@ export class SlotController {
         }
         let playing: boolean;
         try {
-            playing = await audioEngine.getPlayWhenReady();
+            playing = await withTimeout(
+                audioEngine.getPlayWhenReady(),
+                NATIVE_STATE_TIMEOUT_MS,
+                { runInBackground: false },
+            );
         } catch {
+            // 查询失败 / 超时：不改意图，等下一次命令或事件再校正
             return;
         }
         if (playing) {
@@ -571,11 +587,15 @@ export class SlotController {
         this.#current = rebuilt;
         this.#next = next;
         try {
-            await audioEngine.setAudio(
-                rebuilt.audioItem,
-                this.#intent === 'playing',
-                this.#nextForNative(),
-                true,
+            await withTimeout(
+                audioEngine.setAudio(
+                    rebuilt.audioItem,
+                    this.#intent === 'playing',
+                    this.#nextForNative(),
+                    true,
+                ),
+                NATIVE_REBUILD_TIMEOUT_MS,
+                { runInBackground: false },
             );
         } catch (e) {
             // 回滚账本：否则旧槽事件因 slotId 不匹配被丢、新槽又从未生效
@@ -637,12 +657,19 @@ export class SlotController {
         this.#next = next;
         this.#intent = intent;
         try {
-            await audioEngine.setAudio(
+            const dispatch = audioEngine.setAudio(
                 current.audioItem,
                 intent === 'playing',
                 this.#nextForNative(),
                 keepNativeIntent,
             );
+            // 仅重建走超时：普通切歌由用户命令驱动，迟到生效也必须算成功；
+            // 重建是后台动作，回调丢了会把整条 reconcile 链堵死
+            await (keepNativeIntent
+                ? withTimeout(dispatch, NATIVE_REBUILD_TIMEOUT_MS, {
+                      runInBackground: false,
+                  })
+                : dispatch);
         } catch (e) {
             // 桥 reject（malformed 等）→ 回滚账本，UI / native 仍指旧曲
             this.#current = prevCurrent;

@@ -100,6 +100,8 @@ const mockPendingDelays: Array<{
     signal?: AbortSignal;
 }> = [];
 jest.mock('@/infra/timer', () => ({
+    // 用例里的原生调用都立即结算，超时分支不在这里覆盖（见 infra/timer 单测）
+    withTimeout: <T>(promise: Promise<T>): Promise<T> => promise,
     delay: (ms: number, options?: { signal?: AbortSignal }) => {
         mockDelays.push(ms);
         return new Promise<void>((resolve, reject) => {

@@ -47,3 +47,40 @@ describe('PlayQueue.replaceItem', () => {
         expect(queue.items.map(item => item.id)).toEqual(['a', 'b2', 'c']);
     });
 });
+
+describe('PlayQueue 身份守卫', () => {
+    it('append / insertAfter 丢弃缺 platform 或 id 的条目', () => {
+        const queue = new PlayQueue();
+        queue.append([
+            music('a'),
+            music('', { id: '' }),
+            { ...music('b'), platform: '' },
+        ]);
+        queue.insertAfter(music('a'), [
+            music('c'),
+            { ...music('d'), id: '' },
+        ]);
+
+        expect(queue.items.map(item => item.id)).toEqual(['a', 'c']);
+    });
+
+    it('replace 丢弃缺身份的条目', () => {
+        const queue = new PlayQueue();
+        queue.replace([
+            music('a'),
+            { ...music('b'), platform: '' },
+            music(''),
+            music('c'),
+        ]);
+
+        expect(queue.items.map(item => item.id)).toEqual(['a', 'c']);
+    });
+
+    it('replaceItem 拒绝缺身份的新曲', () => {
+        const queue = new PlayQueue();
+        queue.append([music('a')]);
+
+        expect(queue.replaceItem(music('a'), music(''))).toBe(false);
+        expect(queue.items.map(item => item.id)).toEqual(['a']);
+    });
+});

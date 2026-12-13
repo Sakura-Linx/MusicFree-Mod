@@ -42,6 +42,9 @@ const GET_SOURCE_TIMEOUT_MS = 10000;
 /** 每个插件最多尝试的匹配候选数（严格匹配后通常只有一两条） */
 const MAX_CANDIDATES = 3;
 
+/** 每批写回的替换数：整张歌单攒着会把全部替换快照同时留在内存 */
+const REPLACE_BATCH_SIZE = 100;
+
 /** 本地文件候选：文件对应的曲目快照 + 可直接播放的 url */
 interface LocalCandidate {
     item: MusicItem;
@@ -146,44 +149,70 @@ export class SourceRepair implements ISourceRepair {
             item => !isLocalPlatform(item.platform),
         );
         const localIndex = this.#buildLocalIndex();
-        const replacements: SourceReplacement[] = [];
+        let batch: SourceReplacement[] = [];
+        let repaired = 0;
         let failed = 0;
 
+        // 写盘在调用方的 try 之外：替换本身失败必须向上抛，不能被当成单首匹配失败吞掉
+        const flush = async (): Promise<void> => {
+            if (batch.length === 0) {
+                return;
+            }
+            const current = batch;
+            batch = [];
+            const written = await this.#playlist.replaceLocalPlaylistMusic(
+                playlistId,
+                current,
+            );
+            repaired += written;
+            // 撞身份被跳过的那部分也算没修成，不能谎报成功
+            failed += current.length - written;
+        };
+
         for (const item of online) {
-            if (await this.#isCurrentlyPlayable(item)) {
+            let playable = false;
+            let replacement: SourceReplacement | null = null;
+            try {
+                playable = await this.#isCurrentlyPlayable(item);
+                if (!playable) {
+                    const local = findLocalMatch(item, localIndex);
+                    if (local) {
+                        replacement = {
+                            from: item,
+                            item: withLocalSource(item, local),
+                        };
+                    } else {
+                        const match = await this.#searchOnOtherPlugins(item);
+                        replacement = match
+                            ? {
+                                  from: item,
+                                  item: withNetworkSource(item, match),
+                              }
+                            : null;
+                    }
+                }
+            } catch {
+                // 单首匹配异常只算这一首没修成，不中断整张歌单
+                replacement = null;
+            }
+            if (playable) {
                 continue;
             }
-            const local = findLocalMatch(item, localIndex);
-            if (local) {
-                replacements.push({
-                    from: item,
-                    item: withLocalSource(item, local),
-                });
-                continue;
-            }
-            const match = await this.#searchOnOtherPlugins(item);
-            if (!match) {
+            if (!replacement) {
                 failed += 1;
                 continue;
             }
-            replacements.push({
-                from: item,
-                item: withNetworkSource(item, match),
-            });
+            batch.push(replacement);
+            if (batch.length >= REPLACE_BATCH_SIZE) {
+                await flush();
+            }
         }
+        await flush();
 
-        const replaced =
-            replacements.length === 0
-                ? 0
-                : await this.#playlist.replaceLocalPlaylistMusic(
-                      playlistId,
-                      replacements,
-                  );
         return {
             checked: online.length,
-            repaired: replaced,
-            // 撞身份被跳过的那部分也算没修成，不能谎报成功
-            failed: failed + (replacements.length - replaced),
+            repaired,
+            failed,
         };
     }
 

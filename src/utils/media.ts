@@ -98,6 +98,20 @@ export function isSameMediaRef(a: MediaRef, b: MediaRef): boolean {
 }
 
 /**
+ * 引用是否具备可播身份：platform / id 均为非空字符串
+ * 运行时条目可能来自插件或旧备份，类型声明保证不了；缺身份会生成假 mediaKey，
+ * 既不进队列，也不该下发原生
+ */
+export function hasPlayableIdentity(ref: MediaRef): boolean {
+    return (
+        typeof ref.platform === 'string' &&
+        ref.platform.length > 0 &&
+        typeof ref.id === 'string' &&
+        ref.id.length > 0
+    );
+}
+
+/**
  * 媒体身份的定长十六进制摘要，用作按歌存文件时的文件名
  * 不能直接拿 id 当文件名：它的字符集由插件决定，可能含 `/`、超长或含控制字符
  * 输入取 mediaKey 而非拼接，沿用它「字段含分隔符也不撞键」的编码

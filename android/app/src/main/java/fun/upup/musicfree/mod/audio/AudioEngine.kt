@@ -794,7 +794,8 @@ object AudioEngine {
             } catch (_: Exception) {
                 0L
             }
-            cb(size.toDouble())
+            // 回主线程再交结果：后台线程直接 resolve 会把桥调用排在其它主线程工作之后
+            mainHandler.post { cb(size.toDouble()) }
         }
     }
 
@@ -804,7 +805,8 @@ object AudioEngine {
         cacheExecutor.execute {
             try {
                 simpleCache?.let { c ->
-                    HashSet(c.keys).forEach { k ->
+                    // c.keys 本身就是快照，别再 HashSet 复制一份：大缓存下峰值内存会翻倍
+                    c.keys.forEach { k ->
                         try {
                             c.removeResource(k)
                         } catch (_: Exception) {
@@ -816,7 +818,8 @@ object AudioEngine {
                 ctx?.let { embeddedArtworkDir(it).listFiles()?.forEach { f -> f.delete() } }
             } catch (_: Exception) {
             } finally {
-                cb()
+                // 回主线程再交结果，避免后台线程直接 resolve 桥调用
+                mainHandler.post { cb() }
             }
         }
     }
@@ -831,16 +834,20 @@ object AudioEngine {
             try {
                 simpleCache?.let { c ->
                     val prefix = cacheKey + BYTE_CACHE_KEY_SEPARATOR
-                    HashSet(c.keys).filter { it == cacheKey || it.startsWith(prefix) }.forEach { k ->
-                        try {
-                            c.removeResource(k)
-                        } catch (_: Exception) {
+                    // 直接遍历 c.keys 的快照，别再用 HashSet 复制：单次移除最多碰整份缓存索引
+                    c.keys.forEach { k ->
+                        if (k == cacheKey || k.startsWith(prefix)) {
+                            try {
+                                c.removeResource(k)
+                            } catch (_: Exception) {
+                            }
                         }
                     }
                 }
             } catch (_: Exception) {
             } finally {
-                cb()
+                // 回主线程再交结果，避免后台线程直接 resolve 桥调用
+                mainHandler.post { cb() }
             }
         }
     }

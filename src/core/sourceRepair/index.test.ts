@@ -217,4 +217,57 @@ describe('SourceRepair', () => {
         expect(result).toEqual({ checked: 0, repaired: 0, failed: 0 });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
+
+    it('替换按 100 首分批写回，不把整张歌单的替换快照同时留在内存', async () => {
+        const items = Array.from({ length: 250 }, (_, i) =>
+            music({ id: `t${i}`, title: `歌曲${i}` }),
+        );
+        const locals = items.map(item => ({
+            ...item,
+            platform: '本地',
+            id: `local-${item.id}`,
+            url: `file:///music/${item.id}.mp3`,
+        }));
+        const { repair, replaceLocalPlaylistMusic } = setup({ items, locals });
+
+        const result = await repair.repairLocalPlaylist('pl');
+
+        expect(result).toEqual({ checked: 250, repaired: 250, failed: 0 });
+        expect(
+            replaceLocalPlaylistMusic.mock.calls.map(
+                ([, replacements]) => replacements.length,
+            ),
+        ).toEqual([100, 100, 50]);
+    });
+
+    it('单首匹配抛错只计该首失败，其余照常修复', async () => {
+        const { repair, replaceLocalPlaylistMusic } = setup({
+            items: [
+                music({ id: 'ok', title: '夜曲' }),
+                music({ id: 'bad', title: '晴天' }),
+            ],
+            locals: [
+                music({
+                    platform: '本地',
+                    id: 'local-ok',
+                    title: '夜曲',
+                    url: 'file:///music/夜曲.mp3',
+                }),
+            ],
+            sourcePlugin: item => {
+                if (item.id === 'bad') {
+                    throw new Error('plugin boom');
+                }
+                return undefined;
+            },
+        });
+
+        const result = await repair.repairLocalPlaylist('pl');
+
+        expect(result).toEqual({ checked: 2, repaired: 1, failed: 1 });
+        expect(replaceLocalPlaylistMusic).toHaveBeenCalledTimes(1);
+        expect(
+            replaceLocalPlaylistMusic.mock.calls[0]?.[1],
+        ).toHaveLength(1);
+    });
 });

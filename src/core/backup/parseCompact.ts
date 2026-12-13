@@ -13,6 +13,19 @@ import type { LocalPlaylistTransferItem } from '@/core/playlist';
 import type { DeepReadonly, MusicItem } from '@/types';
 
 /**
+ * 缺 createdAt 时给占位 id 用的种子：固定值会让两次解析生成同一批身份，
+ * append 恢复时不同备份的曲目 / 歌单会被误判为重复；同一进程内连续解析也要互不相同
+ */
+let fallbackSeedSeq = 0;
+function compactSeed(createdAt: number | undefined): number | string {
+    if (createdAt !== undefined) {
+        return createdAt;
+    }
+    fallbackSeedSeq += 1;
+    return `${Date.now()}-${fallbackSeedSeq}`;
+}
+
+/**
  * 归一精简备份里的单曲：只认 title / artist / interval（兼容旧称 duration）
  * 生成占位 platform + id 后交给歌单端口，等待后续匹配音源；缺标题的条目视为无效
  */
@@ -58,7 +71,7 @@ function normalizeCompactMusicSheets(
     if (!Array.isArray(raw)) {
         return undefined;
     }
-    const seed = createdAt ?? 0;
+    const seed = compactSeed(createdAt);
     let invalidPlaylists = 0;
     let invalidMusic = 0;
     let favorite: LocalPlaylistTransferItem | undefined;

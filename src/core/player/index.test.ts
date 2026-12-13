@@ -184,6 +184,23 @@ describe('单次播放来源', () => {
         expect(player.getQueue()).toEqual([item]);
         expect(player.getQueue()[0]).not.toHaveProperty('preferredLocalPath');
     });
+
+    it('缺 platform / id 的曲目不进队列，直接上报 invalidItem', async () => {
+        const item = {
+            platform: '',
+            id: 'song-1',
+            title: '标题',
+        } as MusicItem;
+        const { player } = makePlayer();
+        const errors: unknown[] = [];
+        player.subscribeError(error => errors.push(error));
+
+        await player.play(item);
+
+        expect(player.getQueue()).toEqual([]);
+        expect(mockSlotPlay).not.toHaveBeenCalled();
+        expect(errors).toEqual([{ code: 'invalidItem', item }]);
+    });
 });
 
 describe('同时播放', () => {

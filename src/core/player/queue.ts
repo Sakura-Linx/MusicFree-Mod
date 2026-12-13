@@ -1,4 +1,4 @@
-import { mediaKey } from '@/utils/media';
+import { hasPlayableIdentity, mediaKey } from '@/utils/media';
 
 import type { MediaRef, MusicItem } from '@/types';
 
@@ -13,11 +13,14 @@ interface QueueEntry {
     insertionOrder: number;
 }
 
-/** 批内按身份去重，保留先出现的 */
+/** 批内按身份去重，保留先出现的；缺身份的直接丢弃 */
 function dedupeBatch(items: readonly MusicItem[]): MusicItem[] {
     const seen = new Set<string>();
     const out: MusicItem[] = [];
     for (const item of items) {
+        if (!hasPlayableIdentity(item)) {
+            continue;
+        }
         const key = mediaKey(item);
         if (!seen.has(key)) {
             seen.add(key);
@@ -161,6 +164,9 @@ export class PlayQueue {
      * from 不在返 false；调用方负责先确认 to 不与其它成员撞身份
      */
     replaceItem(from: MediaRef, to: MusicItem): boolean {
+        if (!hasPlayableIdentity(to)) {
+            return false;
+        }
         const at = this.#index.get(mediaKey(from));
         const entry = at === undefined ? undefined : this.#entries[at];
         if (at === undefined || !entry) {
@@ -200,6 +206,9 @@ export class PlayQueue {
         const seen = new Set<string>();
         const entries: QueueEntry[] = [];
         items.forEach((item, i) => {
+            if (!hasPlayableIdentity(item)) {
+                return;
+            }
             const key = mediaKey(item);
             if (seen.has(key)) {
                 return;
