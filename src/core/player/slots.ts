@@ -59,6 +59,8 @@ interface Slot {
     quality: QualityKey;
     /** 本次 load occurrence 的首选文件；运行时态，不下发原生、不持久化 */
     preferredLocalPath?: string;
+    /** 本源地址播放出错后的重发：只走相似歌兜底；运行时态，同 preferredLocalPath */
+    similarOnly?: boolean;
 }
 
 /** SlotController 回读 Player 态 + 上报状态的回调 */
@@ -438,6 +440,7 @@ export class SlotController {
             {
                 allowSimilarFallback: true,
                 preferredLocalPath: match.slot.preferredLocalPath,
+                similarOnly: match.slot.similarOnly,
             },
         );
         if (this.#disposed) {
@@ -794,7 +797,7 @@ export class SlotController {
         this.#hooks.onCurrentChange(promoted.item);
     }
 
-    /** 当前曲失败恢复：按错误码最多重解析一次，否则读策略停 / 跳 */
+    /** 当前曲失败恢复：按错误码最多重解析一次，开了换源再走一次相似歌，否则读策略停 / 跳 */
     async #recoverCurrent(slot: Slot, code: AudioErrorCode): Promise<void> {
         await this.#syncIntentFromNative();
         if (
@@ -823,15 +826,27 @@ export class SlotController {
         if (retryable && !this.#retried.has(cacheKey)) {
             this.#retried.add(cacheKey);
             this.#cache.invalidate(cacheKey); // 失效源 → 重解析拿新鲜结果
-            await this.#reloadCurrent(slot);
+            await this.#reloadCurrent(slot, slot.similarOnly);
             return;
         }
-        // 不可重试（E_DECODE / E_RESOLVE / E_UNKNOWN）或已重试过 → 停 / 跳
+        // 本插件给的地址仍播不了（同插件重解析多半还是那个坏地址）：开了换源就跳过本插件、只走相似歌再发一次
+        // E_RESOLVE 时解析阶段已试过相似歌；这一发本身就是相似歌时不再重复；本地歌不换（会绕过流量闸联网）
+        if (
+            code !== AudioErrorCode.Resolve &&
+            !slot.similarOnly &&
+            !isLocalPlatform(slot.item.platform) &&
+            this.#resolver.similarFallbackEnabled()
+        ) {
+            this.#cache.invalidate(cacheKey);
+            await this.#reloadCurrent(slot, true);
+            return;
+        }
+        // 不可重试或已重试过，且不换源 / 已换过 → 停 / 跳
         await this.#applyErrorPolicy(slot);
     }
 
     /** 重发当前槽（新 slotId + 重解析；顺带拾取新学到 / 已忘记的 streamType） */
-    async #reloadCurrent(slot: Slot): Promise<void> {
+    async #reloadCurrent(slot: Slot, similarOnly?: boolean): Promise<void> {
         if (this.#current !== slot || this.#intent === 'stopped') {
             return;
         }
@@ -839,6 +854,7 @@ export class SlotController {
             slot.item,
             slot.quality,
             slot.preferredLocalPath,
+            similarOnly,
         );
         await this.#commitRebuild(rebuilt, this.#renewedNext());
     }
@@ -994,6 +1010,7 @@ export class SlotController {
                     this.#current.item,
                     this.#current.quality,
                     this.#current.preferredLocalPath,
+                    this.#current.similarOnly,
                 );
                 await this.#commitRebuild(rebuilt, this.#renewedNext());
             } else if (which === 'next' && this.#next?.slotId === slotId) {
@@ -1076,6 +1093,7 @@ export class SlotController {
         item: MusicItem,
         quality: QualityKey,
         preferredLocalPath?: string,
+        similarOnly?: boolean,
     ): Slot {
         const slotId = ++this.#slotSeq;
         const cacheKey = sourceCacheKey(item, quality);
@@ -1096,6 +1114,7 @@ export class SlotController {
             item,
             quality,
             preferredLocalPath,
+            similarOnly,
         };
     }
 

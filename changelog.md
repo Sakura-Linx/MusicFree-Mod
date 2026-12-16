@@ -42,6 +42,7 @@
 - 修复长时间使用后偶发卡住或崩溃的问题
 - 修复异常播放地址导致应用闪退的问题
 - 修复窄屏手机上英文界面部分文字显示不全或挤在一起的问题
+- 修复开启「播放失败时尝试更换音源」后，遇到播不了的链接仍会停播或切歌的问题
 
 ### 开发者
 
@@ -87,6 +88,7 @@
 - Some songs only played a 30-second preview or skipped to the next track early on replay
 - Occasional freezes or crashes after long sessions
 - Some text in the English UI was cut off or crowded together on phones with narrow screens
+- Playback stopped or skipped on unplayable links with “Try another source when playback fails” on
 
 ### Developers
 
