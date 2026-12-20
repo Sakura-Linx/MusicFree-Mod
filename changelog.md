@@ -24,6 +24,7 @@
 - 修复歌曲源时显示进度，退出时可选择停止或继续在后台匹配。
 - 优化后台播放稳定性，华为 / 荣耀设备可在权限设置里直达后台运行管理。
 - 播放被系统中断后，下次打开应用会提示并可前往设置。
+- 优化了安装包体积。
 
 ### 修复
 
@@ -42,7 +43,7 @@
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
-- 云端 Debug 包改为内置 JS 并关闭 dev support，不再依赖 Metro。
+- 云端构建改为单 arm64 的 Release 包，开启 R8 裁剪、资源裁剪与 Hermes `-O`，无正式签名密钥时使用 debug 签名。
 - 移除应用更新检查模块与启动自动检查，不再请求更新清单。
 
 ### Added
@@ -63,6 +64,7 @@
 - Source repair shows progress and lets you stop or keep matching in the background when leaving.
 - More stable background playback; Huawei/Honor users get a background run settings shortcut.
 - After system reclaim interrupts playback, next launch shows a one-time settings prompt.
+- Smaller install package.
 
 ### Fixed
 
@@ -80,7 +82,7 @@
 - Tag every entry, dedupe type words, and drop trailing issue refs from in-app notes.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
-- CI debug APKs now bundle JS with dev support disabled, so they no longer need Metro.
+- Cloud builds now produce a single-arch arm64 release APK with R8 shrinking, resource shrinking, and Hermes `-O`, signed with the debug key when no release key is configured.
 - Removed the in-app update checker and its startup check, so no update manifest is requested.
 
 ## [1.0.1] - 2026-12-06

@@ -60,8 +60,8 @@ react {
     //   The hermes compiler command to run. By default it is 'hermesc'
     // hermesCommand = "$rootDir/my-custom-hermesc/bin/hermesc"
     //
-    //   The list of flags to pass to the Hermes compiler. By default is "-O", "-output-source-map"
-    // hermesFlags = ["-O", "-output-source-map"]
+    //   只保留 -O 优化字节码，不再生成 source map，减少 release 包体积
+    hermesFlags = ['-O']
 
     /* Autolinking */
     autolinkLibrariesWithApp()
@@ -70,7 +70,7 @@ react {
 /**
  * release 是否走 R8 裁剪：同时控制字节码裁剪混淆与资源裁剪，两者必须同开同关
  */
-def enableReleaseShrinking = true
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -119,6 +119,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode
         versionName appVersion
+        // 只打 64 位真机包：与 gradle.properties 的 reactNativeArchitectures 保持一致
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
         // 供 MainApplication 判断：true 时关闭 dev support，直接加载内置 bundle
         buildConfigField "boolean", "STANDALONE_DEBUG", standaloneDebug.toString()
     }
@@ -138,25 +142,14 @@ android {
             }
         }
     }
+    // 没有正式签名密钥（如自用云端构建）时回退 debug 签名，保证 release APK 可安装
+    def releaseSigningConfig = keystoreProperties['RELEASE_STORE_FILE']
+        ? signingConfigs.release
+        : signingConfigs.debug
     // native 库压缩打包、安装时解压（原 manifest 的 extractNativeLibs="true"；AGP 9 禁止在 manifest 显式声明）
     packaging {
         jniLibs {
             useLegacyPackaging true
-        }
-    }
-    def enabledAbis = (findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
-        .toString()
-        .split(',')
-        .collect { it.trim() }
-        .findAll { !it.isEmpty() }
-
-    splits {
-        abi {
-            reset()
-            enable true
-            // 仅多 ABI 构建时生成 universal APK，单 ABI 构建避免产出两份相同包
-            universalApk enabledAbis.size() > 1
-            include(*enabledAbis)
         }
     }
     buildTypes {
@@ -166,10 +159,10 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.release
-            minifyEnabled enableReleaseShrinking
+            signingConfig releaseSigningConfig
+            minifyEnabled enableProguardInReleaseBuilds
             // 资源裁剪依赖 R8 的可达性分析，只在 minify 开启时生效
-            shrinkResources enableReleaseShrinking
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
