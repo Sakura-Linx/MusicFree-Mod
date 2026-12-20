@@ -147,6 +147,8 @@ typedef void (^MFResolveCompletion)(NSString *_Nullable url,
 - (void)cacheSize:(void (^)(long long bytes))completion;
 - (void)clearCache:(void (^)(void))completion;
 - (void)removeCacheKey:(NSString *)cacheKey completion:(void (^)(void))completion;
+/// 查找按 cacheKey 落盘的完整音频文件绝对路径；未命中 / 缓存关闭返 nil
+- (void)cachedAudioPathForCacheKey:(NSString *)cacheKey completion:(void (^)(NSString *_Nullable path))completion;
 
 @end
 

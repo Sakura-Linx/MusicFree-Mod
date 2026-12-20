@@ -75,6 +75,10 @@ function createResolver(over: {
     cachedUrl?: string;
     plugin?: Plugin;
     localFiles?: ReturnType<IMediaMeta['getLocalFiles']>;
+    /** 完整音频缓存命中的本地路径 */
+    cachedLocalPath?: string;
+    /** 完整缓存查询抛错（模拟桥失败） */
+    localCacheError?: Error;
     /** 相似歌兜底可用的其它插件（给了即打开兜底开关） */
     similarPlugins?: Plugin[];
 }) {
@@ -118,6 +122,14 @@ function createResolver(over: {
         rememberStreamType,
         resolveWith,
     } as unknown as SourceCache;
+    const findPath = jest.fn(async () => {
+        if (over.localCacheError) {
+            throw over.localCacheError;
+        }
+        return over.cachedLocalPath ?? null;
+    });
+    const remove = jest.fn(async () => undefined);
+    const localCache = { findPath, remove };
     const plugins = {
         getAlternative: () => null,
         getByPlatform: () => undefined,
@@ -130,8 +142,9 @@ function createResolver(over: {
         mediaMeta,
         config,
         cache,
+        localCache,
     });
-    return { resolver, resolveWith, rememberStreamType };
+    return { resolver, resolveWith, rememberStreamType, findPath, remove };
 }
 
 /** 把订阅推到某个网络归类（模拟 netinfo 首报） */
@@ -401,6 +414,93 @@ describe('本地文件候选', () => {
             JSON.stringify([item.platform, item.id, 'high']),
             'progressive',
         );
+    });
+});
+
+describe('完整音频文件缓存', () => {
+    it('命中：在流量闸与在线解析前直接返回本地文件，不查网络、不调插件', async () => {
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource: jest.fn() },
+            definition: {},
+        } as unknown as Plugin;
+        const { resolver, resolveWith, findPath, rememberStreamType } =
+            createResolver({
+                cachedLocalPath: '/cache/完整 音频.mp3',
+                plugin,
+            });
+        reportNetwork('cellular');
+
+        const outcome = await resolver.resolve(item, 'super');
+
+        expect(outcome).toEqual({
+            ok: true,
+            source: {
+                source: {
+                    url: 'file:///cache/%E5%AE%8C%E6%95%B4%20%E9%9F%B3%E9%A2%91.mp3',
+                },
+                streamType: 'progressive',
+                quality: 'super',
+                fromLocalCache: true,
+            },
+        });
+        expect(findPath).toHaveBeenCalledWith(
+            JSON.stringify([item.platform, item.id, 'super']),
+        );
+        expect(resolveWith).not.toHaveBeenCalled();
+        expect(fetchNetwork).not.toHaveBeenCalled();
+        expect(rememberStreamType).toHaveBeenCalledWith(
+            JSON.stringify([item.platform, item.id, 'super']),
+            'progressive',
+        );
+    });
+
+    it('本地路径候选优先于完整缓存（即使完整缓存也存在）', async () => {
+        const { resolver, findPath } = createResolver({
+            localPath: '/download/a.mp3',
+            cachedLocalPath: '/cache/a.mp3',
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'file:///download/a.mp3' } },
+        });
+        expect(findPath).not.toHaveBeenCalled();
+    });
+
+    it('完整缓存未命中时继续原有在线路径', async () => {
+        const { resolver, resolveWith, findPath } = createResolver({
+            cachedUrl: 'https://cdn/online.mp3',
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/online.mp3' } },
+        });
+        expect(findPath).toHaveBeenCalledTimes(1);
+        expect(resolveWith).toHaveBeenCalledTimes(1);
+    });
+
+    it('完整缓存查询抛错按未命中处理，不阻断在线解析', async () => {
+        const { resolver, resolveWith } = createResolver({
+            cachedUrl: 'https://cdn/online.mp3',
+            localCacheError: new Error('bridge down'),
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/online.mp3' } },
+        });
+        expect(resolveWith).toHaveBeenCalledTimes(1);
     });
 });
 

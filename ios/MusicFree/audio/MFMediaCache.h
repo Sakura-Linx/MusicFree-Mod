@@ -28,6 +28,17 @@ NS_ASSUME_NONNULL_BEGIN
 /// 某 offset 起的数据入盘 + 合并 range 元数据；触发 LRU 淘汰
 - (void)storeData:(NSData *)data forKey:(NSString *)key atOffset:(long long)offset;
 
+/// 完整音频文件缓存（仅精确 progressive HTTP 源）：查询完整文件绝对路径（未命中返 nil）
+- (nullable NSString *)completePathForCacheKey:(NSString *)cacheKey;
+
+/// 记录抓到的 [offset, offset+data.length) 字节到按 cacheKey 命名的 `.part`；
+/// 累计覆盖 [0,totalLength) 后原子改名成最终文件，残片永不作为完整文件命中
+- (void)storeCompleteData:(NSData *)data
+               forCacheKey:(NSString *)cacheKey
+                  byteKey:(NSString *)byteKey
+                 atOffset:(long long)offset
+              totalLength:(long long)totalLength;
+
 /// 字节缓存键 = cacheKey + 换行 + 链接的 SHA-256（与 Android 的 byteCacheKey 一致）。只按 cacheKey 存时，
 /// 插件换了链接（试听版换成完整版、换了来源）也会读到旧文件的字节；带上链接后换链接即换桶，旧桶交给 LRU 淘汰。
 /// 链接只存摘要，免得带签名的完整链接写进 .meta

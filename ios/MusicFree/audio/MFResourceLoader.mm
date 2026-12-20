@@ -41,6 +41,8 @@ NSString *const MFPlaceholderPrefix = @"musicfree://resolve/";
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToWriteOffset;
 /// taskIdentifier → 该响应是否可缓存（经 206/Content-Range 校验后置）
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToCacheable;
+/// taskIdentifier → 响应总长度（Content-Range total 或 200 Content-Length），完整文件录制用
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *taskToTotalLength;
 @end
 
 /// 请求已被系统取消或已结算：之后排队到达的解析 / 数据 / 结算回调一律跳过
@@ -68,6 +70,7 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
         _requestToTask = [NSMapTable strongToStrongObjectsMapTable];
         _taskToWriteOffset = [NSMutableDictionary dictionary];
         _taskToCacheable = [NSMutableDictionary dictionary];
+        _taskToTotalLength = [NSMutableDictionary dictionary];
         // URLSession：delegate 回调到后台并发队列，内部再 hop 到 self.queue 保状态串行
         NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration defaultSessionConfiguration];
         cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalAndRemoteCacheData;  // 自管缓存，绕系统 URL cache
@@ -94,6 +97,7 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
         [self.requestToTask removeAllObjects];
         [self.taskToWriteOffset removeAllObjects];
         [self.taskToCacheable removeAllObjects];
+        [self.taskToTotalLength removeAllObjects];
         [self.session invalidateAndCancel];
     });
 }
@@ -134,6 +138,7 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
         [self.taskToRequest removeObjectForKey:@(task.taskIdentifier)];
         [self.taskToWriteOffset removeObjectForKey:@(task.taskIdentifier)];
         [self.taskToCacheable removeObjectForKey:@(task.taskIdentifier)];
+        [self.taskToTotalLength removeObjectForKey:@(task.taskIdentifier)];
         [task cancel];
     }
 }
@@ -178,6 +183,17 @@ static BOOL MFIsSettled(AVAssetResourceLoadingRequest *_Nullable request) {
 - (BOOL)isHLS { return [self.streamType isEqualToString:@"hls"]; }
 
 - (BOOL)cacheUsable { return self.cache && self.resolvedCacheByKey && [self.engine cacheEnabledNow]; }
+
+/// 完整文件只录制精确 progressive HTTP 源：本地文件 / 其它 scheme / 非 progressive 一律跳过
+- (BOOL)canRecordCompleteFile {
+    if (self.resolvedURL.isFileURL) return NO;
+    NSString *scheme = self.resolvedURL.scheme.lowercaseString;
+    if (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]) return NO;
+    if (self.streamType.length > 0 && ![self.streamType isEqualToString:@"progressive"]) return NO;
+    NSString *ext = self.resolvedURL.pathExtension.lowercaseString;
+    if ([ext isEqualToString:@"m3u8"] || [ext isEqualToString:@"mpd"]) return NO;
+    return YES;
+}
 
 /// 解析后按类型分发：本地文件→按偏移读文件；hls→重定向真清单交原生 HLS；progressive→自抓字节
 - (void)routeRequest:(AVAssetResourceLoadingRequest *)request {
@@ -473,6 +489,13 @@ didReceiveResponse:(NSURLResponse *)response
         }
         BOOL canCache = cacheable && [self cacheUsable];
         self.taskToCacheable[@(dataTask.taskIdentifier)] = @(canCache);
+        // 完整文件额外要求精确 progressive HTTP 源；不满足时仅保留既有 range 缓存行为
+        if (canCache && [self canRecordCompleteFile]) {
+            long long totalLength = crTotal > 0
+                ? crTotal
+                : (status == 200 ? (long long)response.expectedContentLength : -1);
+            if (totalLength > 0) self.taskToTotalLength[@(dataTask.taskIdentifier)] = @(totalLength);
+        }
         if (request.contentInformationRequest) {
             [self fillContentInfo:request.contentInformationRequest fromResponse:response];
             if (canCache) {
@@ -498,8 +521,17 @@ didReceiveResponse:(NSURLResponse *)response
         if ([self.taskToCacheable[@(dataTask.taskIdentifier)] boolValue] && self.cache) {
             NSNumber *off = self.taskToWriteOffset[@(dataTask.taskIdentifier)];
             if (off) {
-                [self.cache storeData:data forKey:self.byteCacheKey atOffset:off.longLongValue];
-                self.taskToWriteOffset[@(dataTask.taskIdentifier)] = @(off.longLongValue + (long long)data.length);
+                long long base = off.longLongValue;
+                [self.cache storeData:data forKey:self.byteCacheKey atOffset:base];
+                long long totalLength = [self.taskToTotalLength[@(dataTask.taskIdentifier)] longLongValue];
+                if (totalLength > 0) {
+                    [self.cache storeCompleteData:data
+                                      forCacheKey:self.cacheKey
+                                         byteKey:self.byteCacheKey
+                                        atOffset:base
+                                     totalLength:totalLength];
+                }
+                self.taskToWriteOffset[@(dataTask.taskIdentifier)] = @(base + (long long)data.length);
             }
         }
         // 喂给 AVPlayer：有限区间裁剪到请求范围内（防服务器返 200 全量/206 超长喂溢出）
@@ -529,6 +561,7 @@ didCompleteWithError:(nullable NSError *)error {
         [self.requestToTask removeObjectForKey:request];
         [self.taskToWriteOffset removeObjectForKey:@(task.taskIdentifier)];
         [self.taskToCacheable removeObjectForKey:@(task.taskIdentifier)];
+        [self.taskToTotalLength removeObjectForKey:@(task.taskIdentifier)];
         if (MFIsSettled(request)) return;
         if (error) {
             if (error.code == NSURLErrorCancelled) return;  // 主动取消/已满足，忽略

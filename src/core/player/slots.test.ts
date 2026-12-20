@@ -69,6 +69,8 @@ jest.mock('@/native/audioEngine', () => ({
         onRemote: jest.fn(() => () => undefined),
         onStateChange: jest.fn(() => () => undefined),
         onProgress: jest.fn(() => () => undefined),
+        getCachedAudioPath: jest.fn(async () => null),
+        removeCache: jest.fn(async () => undefined),
     },
     AudioErrorCode: {
         Source: 'E_SOURCE',
@@ -171,16 +173,17 @@ function makeController(
         onPauseAfterCurrentChange: jest.fn(),
         onError: jest.fn(),
     };
+    const cache = {
+        getStreamType: () => undefined,
+        invalidate: jest.fn(),
+    };
     const controller = new SlotController({
         resolver: resolver as SourceResolver,
-        cache: {
-            getStreamType: () => undefined,
-            invalidate: jest.fn(),
-        } as never,
+        cache: cache as never,
         queue,
         hooks,
     });
-    return { controller, hooks };
+    return { controller, hooks, cache };
 }
 
 /** setup 时注册的曲终回调（用它模拟原生「本曲播完」） */
@@ -1999,6 +2002,113 @@ describe('SlotController · 当前曲不在队列时切歌', () => {
         capturedRemote()({ command: 'next' });
         await flush();
         expect(lastSetAudio().item.id).toBe(A.id);
+    });
+});
+
+describe('SlotController · 完整音频缓存命中后的失败恢复', () => {
+    it('当前曲命中完整缓存后解码失败：删除该曲缓存并在线重解析一次', async () => {
+        const resolve = jest
+            .fn()
+            .mockResolvedValueOnce({
+                ok: true as const,
+                source: {
+                    source: { url: 'file:///cache/a.mp3' },
+                    streamType: StreamType.Progressive,
+                    quality: 'standard' as const,
+                    fromLocalCache: true,
+                },
+            })
+            .mockResolvedValueOnce({
+                ok: true as const,
+                source: {
+                    source: { url: 'https://cdn/a.mp3' },
+                    streamType: StreamType.Progressive,
+                    quality: 'standard' as const,
+                },
+            });
+        const { controller, cache } = makeController(RepeatMode.Queue, {
+            resolve,
+        });
+        await controller.setup();
+        await controller.play(A);
+        const item = lastSetAudio().item;
+
+        expect(await capturedResolveSource()(item)).toEqual({
+            url: 'file:///cache/a.mp3',
+        });
+        engine.removeCache.mockClear();
+        capturedError()({ code: 'E_DECODE', item });
+        await flush();
+
+        expect(engine.removeCache).toHaveBeenCalledTimes(1);
+        expect(engine.removeCache).toHaveBeenCalledWith(
+            expect.objectContaining({ platform: A.platform, id: A.id }),
+        );
+        expect(cache.invalidate).toHaveBeenCalledWith(item.cacheKey);
+        expect(engine.setAudio).toHaveBeenCalledTimes(2);
+        expect(engine.stop).not.toHaveBeenCalled();
+
+        const reloaded = lastSetAudio().item;
+        expect(reloaded.slotId).not.toBe(item.slotId);
+        expect(await capturedResolveSource()(reloaded)).toEqual({
+            url: 'https://cdn/a.mp3',
+        });
+        expect(resolve).toHaveBeenCalledTimes(2);
+    });
+
+    it('次曲预取命中完整缓存失败：删除该曲缓存并失效源，不直接停播', async () => {
+        const resolve = jest.fn(async () => ({
+            ok: true as const,
+            source: {
+                source: { url: 'file:///cache/b.mp3' },
+                streamType: StreamType.Progressive,
+                quality: 'standard' as const,
+                fromLocalCache: true,
+            },
+        }));
+        const { controller, cache } = makeController(RepeatMode.Queue, {
+            resolve,
+        });
+        await controller.setup();
+        await controller.play(A);
+        const next = lastSetAudio().next;
+        expect(next).toBeTruthy();
+        expect(await capturedResolveSource()(next!)).toEqual({
+            url: 'file:///cache/b.mp3',
+        });
+        engine.removeCache.mockClear();
+        capturedError()({ code: 'E_SOURCE', item: next! });
+        await flush();
+
+        expect(engine.removeCache).toHaveBeenCalledTimes(1);
+        expect(engine.removeCache).toHaveBeenCalledWith(
+            expect.objectContaining({ platform: B.platform, id: B.id }),
+        );
+        expect(cache.invalidate).toHaveBeenCalledWith(next!.cacheKey);
+        expect(engine.setAudio).toHaveBeenCalledTimes(1);
+        expect(engine.stop).not.toHaveBeenCalled();
+    });
+
+    it('在线来源失败时不误删完整缓存', async () => {
+        const resolve = jest.fn(async () => ({
+            ok: true as const,
+            source: {
+                source: { url: 'https://cdn/a.mp3' },
+                streamType: StreamType.Progressive,
+                quality: 'standard' as const,
+            },
+        }));
+        const { controller } = makeController(RepeatMode.Queue, { resolve });
+        await controller.setup();
+        await controller.play(A);
+        const item = lastSetAudio().item;
+        await capturedResolveSource()(item);
+        engine.removeCache.mockClear();
+        capturedError()({ code: 'E_SOURCE', item });
+        await flush();
+
+        expect(engine.removeCache).not.toHaveBeenCalled();
+        expect(engine.setAudio).toHaveBeenCalledTimes(2);
     });
 });
 

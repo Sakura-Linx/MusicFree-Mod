@@ -17,6 +17,11 @@ export interface ResolvedSource {
      * 否则不同文件的字节会拼进同一缓存桶。缺省=精确
      */
     approximate?: boolean;
+    /**
+     * 本次命中完整音频缓存（原生按 cacheKey 落盘的整首文件）：播放失败时应删掉该缓存再在线重解析。
+     * 仅运行时标记，不进入 SourceCache 持久化
+     */
+    fromLocalCache?: boolean;
 }
 
 /**

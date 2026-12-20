@@ -8,6 +8,7 @@
 
 ### 新增
 
+- 新增播放缓存，完整播放过的歌曲下次播放不联网、不耗流量。
 - 支持导出精简备份，只保留歌单和歌曲名、歌手、时长。
 - 歌单菜单新增「修复歌曲源」，重新匹配音源并更新歌曲信息（需要插件支持）。
 - 单曲菜单可更换音源，匹配后更新歌曲信息并同步队列、歌单和历史（需要插件支持）。
@@ -48,6 +49,7 @@
 
 ### Added
 
+- Played songs are cached locally so replaying them needs no network or data.
 - Compact backups that keep only playlists, song titles, artists, and durations.
 - Repair sources in playlist menus to rematch songs and refresh their details (plugins required).
 - Change a song's source, refreshing its details in queue, playlists, and history (plugins required).

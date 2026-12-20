@@ -290,6 +290,8 @@ export interface Spec extends TurboModule {
     getCacheSize(): Promise<number>;
     clearCache(): Promise<void>;
     removeCache(item: AudioItem): Promise<void>;
+    /** 查找按 cacheKey 落盘的完整音频文件；返回本地绝对路径，未命中或缓存未开启时 null */
+    getCachedAudioPath(cacheKey: string): Promise<string | null>;
 
     eqGetBands(): Promise<EqBand[]>;
     /**

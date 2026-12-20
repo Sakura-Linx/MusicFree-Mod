@@ -203,6 +203,11 @@ RCT_EXPORT_MODULE()
     if (!slot) { reject(kErrBadItem, @"item requires platform + id", nil); return; }
     [[self engine] removeCacheKey:slot.cacheKey completion:^{ resolve(nil); }];
 }
+- (void)getCachedAudioPath:(NSString *)cacheKey
+                   resolve:(RCTPromiseResolveBlock)resolve
+                    reject:(RCTPromiseRejectBlock)reject {
+    [[self engine] cachedAudioPathForCacheKey:cacheKey completion:^(NSString *_Nullable path) { resolve(path); }];
+}
 
 #pragma mark - EQ（未实现：返空 / no-op，JS 侧按无频段处理）
 

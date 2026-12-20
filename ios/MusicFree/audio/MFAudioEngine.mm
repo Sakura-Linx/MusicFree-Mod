@@ -530,6 +530,18 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
         else completion();
     }];
 }
+- (void)cachedAudioPathForCacheKey:(NSString *)cacheKey completion:(void (^)(NSString *_Nullable path))completion {
+    [self runOnMain:^{
+        if (!self.cache || !self.cacheEnabled) {
+            completion(nil);
+            return;
+        }
+        MFMediaCache *cache = self.cache;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            completion([cache completePathForCacheKey:cacheKey]);
+        });
+    }];
+}
 
 #pragma mark - 观察与状态
 

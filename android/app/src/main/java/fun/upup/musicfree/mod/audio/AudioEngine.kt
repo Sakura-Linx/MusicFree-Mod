@@ -216,6 +216,8 @@ object AudioEngine {
     @Volatile private var appContext: Context? = null
     @Volatile private var httpFactory: DataSource.Factory? = null
     @Volatile private var simpleCache: SimpleCache? = null
+    /** progressive 精确源的整首完整文件缓存；与 SimpleCache 桶一起计入容量 / 清理 / 按曲删除 */
+    @Volatile private var completeCache: CompleteAudioCache? = null
     @Volatile private var cacheEnabled = false
     /** release() 会关掉执行器；再次 init 时重建，避免后续缓存任务落在已关闭的池上 */
     private var cacheExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -557,6 +559,35 @@ object AudioEngine {
                 null // 创建抛异常(如同目录已有实例/DB 不可用) → 退化为不缓存
             }
         }
+        if (enabled && completeCache == null && maxBytes > 0) {
+            completeCache = try {
+                CompleteAudioCache(
+                    File(appCtx.cacheDir, CompleteAudioCache.DIR_NAME),
+                    maxBytes,
+                    otherBytes = { simpleCache?.cacheSpace ?: 0L },
+                    trimOther = { need -> trimSimpleCache(need) },
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /** 完整缓存与 SimpleCache 共享 maxBytes 预算：完整缓存需要空间时按 keys 快照逐桶移除 SimpleCache（best-effort） */
+    private fun trimSimpleCache(neededBytes: Long) {
+        if (neededBytes <= 0L) return
+        val c = simpleCache ?: return
+        try {
+            val before = c.cacheSpace
+            for (k in c.keys) {
+                try {
+                    c.removeResource(k)
+                } catch (_: Exception) {
+                }
+                if (before - c.cacheSpace >= neededBytes) return
+            }
+        } catch (_: Exception) {
+        }
     }
 
     /** 缓存索引数据库：新缓存与旧目录清理共用同一实例，免得两个连接争同一个库 */
@@ -880,6 +911,8 @@ object AudioEngine {
         equalizer = null
         simpleCache?.release()
         simpleCache = null
+        completeCache?.close()
+        completeCache = null
         releaseRemoteSkipWakeLock()
         // 清理进程级资源，避免再次 init 沿用已关闭的缓存/执行器；下次启动会重新建
         persistPlaybackActive(false)
@@ -924,7 +957,7 @@ object AudioEngine {
     fun getCacheSize(cb: (Double) -> Unit) = runOnMain {
         cacheExecutor.execute {
             val size = try {
-                simpleCache?.cacheSpace ?: 0L
+                (simpleCache?.cacheSpace ?: 0L) + (completeCache?.totalBytes() ?: 0L)
             } catch (_: Exception) {
                 0L
             }
@@ -938,6 +971,7 @@ object AudioEngine {
         val ctx = appContext
         cacheExecutor.execute {
             try {
+                completeCache?.clear()
                 simpleCache?.let { c ->
                     // c.keys 本身就是快照，别再 HashSet 复制一份：大缓存下峰值内存会翻倍
                     c.keys.forEach { k ->
@@ -959,13 +993,14 @@ object AudioEngine {
     }
 
     /**
-     * 移除某 cacheKey 的缓存（progressive-only）：该 cacheKey 下各链接的桶（见 byteCacheKey），连同旧版只按 cacheKey 存的桶。
-     * 先 runOnMain 串在 configureCache 之后，再后台线程删(best-effort)；无论如何 cb 必回。
+     * 移除某 cacheKey 的缓存（progressive-only）：完整文件 / 残片 + 该 cacheKey 下各链接的字节桶（见 byteCacheKey），
+     * 连同旧版只按 cacheKey 存的桶。先 runOnMain 串在 configureCache 之后，再后台线程删(best-effort)；无论如何 cb 必回。
      * 注意：HLS/DASH 不落盘缓存（见 upstreamFor），无需清理。
      */
     fun removeCache(cacheKey: String, cb: () -> Unit) = runOnMain {
         cacheExecutor.execute {
             try {
+                completeCache?.remove(cacheKey)
                 simpleCache?.let { c ->
                     val prefix = cacheKey + BYTE_CACHE_KEY_SEPARATOR
                     // 直接遍历 c.keys 的快照，别再用 HashSet 复制：单次移除最多碰整份缓存索引
@@ -984,6 +1019,16 @@ object AudioEngine {
                 mainHandler.post { cb() }
             }
         }
+    }
+
+    /** 查找按 cacheKey 落盘的完整音频文件；命中返本地绝对路径并刷新 LRU，未命中 / 缓存关闭返 null。 */
+    fun getCachedAudioPath(cacheKey: String, cb: (String?) -> Unit) = runOnMain {
+        val path = try {
+            if (!cacheEnabled) null else completeCache?.cachedPath(cacheKey)
+        } catch (_: Exception) {
+            null
+        }
+        cb(path)
     }
 
     /** 均衡器频段快照(对应 JS EqBand)：centerFreq 已转 Hz，增益单位 millibel。 */
@@ -1384,7 +1429,13 @@ object AudioEngine {
         val cacheable = item.streamType == null || item.streamType == "progressive"
         // 每个 item 造自己的 resolving 工厂：per-item resolver 记住本源解析出的 headers，供其 HLS/DASH 分片同 host 复用
         val upstream = upstreamFor(cacheable) ?: return null
-        val resolving = ResolvingDataSource.Factory(upstream, buildResolver(item.cacheKey, item.slotId))
+        // progressive 上游外再包一层完整缓存录制：ResolvingDataSource 改写出的真实 http(s) + 精确 key 才写 `.part`
+        val recordable = if (cacheable) {
+            CompleteCacheDataSourceFactory(upstream, item.cacheKey, { completeCache }) { cacheEnabled }
+        } else {
+            upstream
+        }
+        val resolving = ResolvingDataSource.Factory(recordable, buildResolver(item.cacheKey, item.slotId))
         val placeholder = MediaItem.Builder()
             .setUri("$PLACEHOLDER_PREFIX${Uri.encode(item.cacheKey)}")
             .setTag(item.slotId) // 绑定 load occurrence 号，onError/currentMediaItem 按它精确归属

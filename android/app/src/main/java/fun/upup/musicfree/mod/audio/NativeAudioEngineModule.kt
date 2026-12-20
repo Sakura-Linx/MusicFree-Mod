@@ -215,6 +215,10 @@ class NativeAudioEngineModule(private val reactContext: ReactApplicationContext)
         AudioEngine.removeCache(slot.cacheKey) { promise.resolve(null) }
     }
 
+    override fun getCachedAudioPath(cacheKey: String, promise: Promise) {
+        AudioEngine.getCachedAudioPath(cacheKey) { path -> promise.resolve(path) }
+    }
+
     override fun eqGetBands(promise: Promise) {
         AudioEngine.eqGetBands { bands ->
             val arr = Arguments.createArray()

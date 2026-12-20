@@ -16,6 +16,7 @@ import {
 } from '@/native/audioEngine';
 import { isLocalPlatform, isSameMediaRef, mediaKey } from '@/utils/media';
 
+import { localAudioFileCache } from './localAudioCache';
 import { nativeDisplayFields } from './nativeDisplay';
 import { sourceCacheKey, type SourceCache } from './sourceCache';
 import {
@@ -113,6 +114,8 @@ export class SlotController {
     readonly #retried = new Set<string>();
     /** 作为次曲被流量闸拦下的 load（slotId）；见 #onCellularBlocked */
     readonly #cellularBlockedSlots = new Set<number>();
+    /** 最近一次由完整音频缓存命中供源的 cacheKey：该槽播放失败时先删缓存再在线重解析 */
+    readonly #localCacheHits = new Set<string>();
     /** 预取拉源失败的次曲 load（slotId）：原生切过去会复用这次失败、不再拉源，故切歌换新身份、晋升后的 E_RESOLVE 重拉一次 */
     readonly #prefetchFailedSlots = new Set<number>();
     /** 出错延迟跳的取消句柄（可取消：用户命令 / 暂停 / seek / dispose 时取消） */
@@ -459,6 +462,11 @@ export class SlotController {
             this.#reissueStreamType(match.which, match.slot.slotId);
             return null;
         }
+        if (resolved.fromLocalCache) {
+            this.#localCacheHits.add(match.slot.cacheKey);
+        } else {
+            this.#localCacheHits.delete(match.slot.cacheKey);
+        }
         // 实际资源与槽的 cacheKey 不精确对应：告诉原生别按 cacheKey 分桶，免得不同文件的字节拼进同一桶
         return resolved.approximate
             ? { ...resolved.source, cacheByKey: false }
@@ -797,6 +805,11 @@ export class SlotController {
             return;
         }
         const cacheKey = slot.cacheKey;
+        // 完整缓存命中的源播放失败：先删掉这份缓存，避免重解析又命中同一坏文件
+        const fromLocalCache = this.#localCacheHits.delete(cacheKey);
+        if (fromLocalCache) {
+            await localAudioFileCache.remove(slot.audioItem);
+        }
         if (code === AudioErrorCode.Unsupported) {
             // 类型不支持（如 iOS DASH）：忘记类型（否则 get 命中会回种旧类型），重建按 progressive / local
             this.#cache.forgetStreamType(cacheKey);
@@ -805,7 +818,8 @@ export class SlotController {
             code === AudioErrorCode.Source ||
             code === AudioErrorCode.Unsupported ||
             (code === AudioErrorCode.Resolve &&
-                this.#prefetchFailedSlots.delete(slot.slotId));
+                this.#prefetchFailedSlots.delete(slot.slotId)) ||
+            fromLocalCache;
         if (retryable && !this.#retried.has(cacheKey)) {
             this.#retried.add(cacheKey);
             this.#cache.invalidate(cacheKey); // 失效源 → 重解析拿新鲜结果
@@ -1150,6 +1164,9 @@ export class SlotController {
             // 次曲预取失败：只失效其源（best-effort）。真正恢复在它成为 current 时由原生补发的 onError(current) 驱动
             // （契约：失败槽晋升为 current 必发 onError(current)——Android 上媒体项的加载错只在它成为正在播的那一项时才抛出
             // （media3 1.10.1 实测：次曲播完前一直静默），iOS 在自然播完后补发）
+            if (this.#localCacheHits.delete(match.slot.cacheKey)) {
+                await localAudioFileCache.remove(match.slot.audioItem);
+            }
             this.#cache.invalidate(match.slot.cacheKey);
             return;
         }

@@ -14,6 +14,10 @@ import {
 } from '@/utils/media';
 
 import {
+    localAudioFileCache,
+    type LocalAudioFileCache,
+} from './localAudioCache';
+import {
     SourceCache,
     sourceCacheKey,
     type ResolvedSource,
@@ -183,6 +187,8 @@ export interface SourceResolverDeps {
     mediaMeta: IMediaMeta;
     config: IConfig;
     cache: SourceCache;
+    /** 完整音频文件缓存查询口；缺省用原生桥实现 */
+    localCache?: LocalAudioFileCache;
 }
 
 export interface ResolveOptions {
@@ -220,6 +226,7 @@ export class SourceResolver {
     readonly #mediaMeta: IMediaMeta;
     readonly #config: IConfig;
     readonly #cache: SourceCache;
+    readonly #localCache: LocalAudioFileCache;
     /** 当前网络归类；订阅首报到达前是 unknown，届时按需现查一次 */
     #network: NetworkClass = 'unknown';
 
@@ -228,6 +235,7 @@ export class SourceResolver {
         this.#mediaMeta = deps.mediaMeta;
         this.#config = deps.config;
         this.#cache = deps.cache;
+        this.#localCache = deps.localCache ?? localAudioFileCache;
         // 单例常驻，退订函数不保留
         onNetworkClassChange(next => {
             this.#network = next;
@@ -270,6 +278,25 @@ export class SourceResolver {
                     streamType: StreamType.Progressive,
                     // 本地文件的实际音质；扫描来的文件无音质档概念，此时回显请求档
                     quality: local.quality ?? quality,
+                },
+            };
+        }
+        // 完整音频缓存优先于联网与流量闸：文件已在 app 私有缓存目录，播放不再花流量
+        let cachedPath: string | null = null;
+        try {
+            cachedPath = await this.#localCache.findPath(cacheKey);
+        } catch {
+            cachedPath = null;
+        }
+        if (cachedPath) {
+            this.#cache.rememberStreamType(cacheKey, StreamType.Progressive);
+            return {
+                ok: true,
+                source: {
+                    source: { url: localAnchorToUri(cachedPath) },
+                    streamType: StreamType.Progressive,
+                    quality,
+                    fromLocalCache: true,
                 },
             };
         }

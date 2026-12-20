@@ -243,6 +243,8 @@ export const audioEngine = {
     getCacheSize: (): Promise<number> => Native.getCacheSize(),
     clearCache: (): Promise<void> => Native.clearCache(),
     removeCache: (item: AudioItem): Promise<void> => Native.removeCache(item),
+    getCachedAudioPath: (cacheKey: string): Promise<string | null> =>
+        Native.getCachedAudioPath(cacheKey),
 
     eqGetBands: (): Promise<EqBand[]> => Native.eqGetBands(),
     eqSetBandGain: (index: number, millibel: number): Promise<void> =>
