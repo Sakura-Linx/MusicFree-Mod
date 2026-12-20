@@ -39,6 +39,7 @@ export function PlayerCoverArt({
                 size={size}
                 radius={radius['2xl']}
                 transition={0}
+                cachePolicy="disk"
             />
         </View>
     );

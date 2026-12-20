@@ -108,6 +108,7 @@ export function CollectionSidePane({
             fallbackIcon={fallbackIcon}
             size={coverSize}
             radius={inline ? radius.lg : radius.xl}
+            cachePolicy="disk"
         />
     );
     const starButton = star ? <StarButton star={star} /> : null;

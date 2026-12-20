@@ -58,6 +58,7 @@ export function ArtistSidePane({ profile }: { profile: ArtistProfile }) {
                             key={avatar}
                             source={avatar}
                             contentFit="cover"
+                            cachePolicy="disk"
                             style={StyleSheet.absoluteFill}
                             onError={() => setFailedAvatar(avatar)}
                         />

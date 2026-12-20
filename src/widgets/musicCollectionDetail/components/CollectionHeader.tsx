@@ -111,6 +111,7 @@ export function CollectionHeader({
                         key={artworkUri}
                         source={artworkUri}
                         style={StyleSheet.absoluteFill}
+                        cachePolicy="disk"
                         onError={() => setFailedArtwork(artworkUri)}
                     />
                 ) : (

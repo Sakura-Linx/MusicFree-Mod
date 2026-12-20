@@ -179,6 +179,7 @@ function SharePosterPanelView({ payload }: OverlayProps<SharePosterPayload>) {
             <Image
                 source={sharePosterImage}
                 style={[styles.poster, posterSize]}
+                cachePolicy="disk"
             />
             <View
                 testID="share-poster-actions"

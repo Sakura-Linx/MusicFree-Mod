@@ -31,6 +31,10 @@ import {
     syncFloatingLyricLabels,
 } from './floatingLyricHandlers';
 import { restoreLocale } from './locale';
+import {
+    promptIfPlaybackReclaimed,
+    subscribeBackgroundImageCacheRelease,
+} from './playbackRecovery';
 import { activateTheme } from './theme';
 
 import type { PlayerErrorCode } from '@/core/player';
@@ -73,6 +77,7 @@ export async function bootstrap(): Promise<void> {
         }
     });
     player.subscribePlaybackStarted(item => history.add(item));
+    subscribeBackgroundImageCacheRelease();
 
     try {
         // 歌单启动迁移：读 legacy LocalSheet.* → 写干净 Playlist.*（setup 恒 resolve、独立于插件/播放器）
@@ -91,6 +96,8 @@ export async function bootstrap(): Promise<void> {
     } catch {
         // player setup 失败不阻塞启动；会话恢复失败时保持空播放态
     }
+    // 引擎 setup 后消费回收标记：有则一次性提示去允许后台运行，不 await 阻塞后续初始化
+    promptIfPlaybackReclaimed().catch(() => undefined);
     activateDeepLinkHandling();
     try {
         // 音效：EQ 需引擎 audioSessionId 就绪（player.setup 内建），故放其后；探测可用性 + 重放持久 EQ 配置

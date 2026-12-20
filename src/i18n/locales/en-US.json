@@ -343,6 +343,12 @@
         "backgroundHint": "Overlay permission required. Open MusicFree and try again.",
         "openSettingsFailed": "Couldn't open system settings. Please grant \"Display over other apps\" manually."
     },
+    "playbackReclaimedDialog": {
+        "title": "Playback was interrupted",
+        "message": "The system stopped your last playback. Allow background running in settings to reduce interruptions.",
+        "confirm": "Open settings",
+        "cancel": "Later"
+    },
     "equalizerPanel": {
         "title": "Sound Effects",
         "scope": "Global audio effect",
@@ -448,7 +454,17 @@
                 "one": "Matched a new source for {count} song",
                 "other": "Matched new sources for {count} songs"
             },
-            "partial": "Repaired {repaired}; {failed} still have no playable source"
+            "partial": "Repaired {repaired}; {failed} still have no playable source",
+            "preparing": "Preparing playlist…",
+            "progress": "Repairing {current} of {total}…",
+            "leaveTitle": "Repair still running",
+            "leaveMessage": "Keep matching in the background?",
+            "leaveStop": "Stop matching",
+            "leaveContinue": "Keep matching",
+            "stopped": {
+                "one": "Stopped matching; {count} song repaired",
+                "other": "Stopped matching; {count} songs repaired"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1776,6 +1792,8 @@
             "notGranted": "Not granted",
             "battery": "Ignore battery optimization",
             "batteryHint": "Without it the system may stop playback in the background",
+            "backgroundRun": "Background run management",
+            "backgroundRunHint": "Allow MusicFree to run in the background on Huawei and Honor devices",
             "storage": "Storage access",
             "storageHint": "Needed to scan local music on this device",
             "overlay": "Display over other apps",

@@ -26,6 +26,11 @@ RCT_EXPORT_MODULE()
     resolve(nil);
 }
 
+- (void)openBackgroundRunSettings:(RCTPromiseResolveBlock)resolve
+                           reject:(RCTPromiseRejectBlock)reject {
+    resolve(nil);
+}
+
 - (void)isAllFilesAccessGranted:(RCTPromiseResolveBlock)resolve
                         reject:(RCTPromiseRejectBlock)reject {
     resolve(@YES);

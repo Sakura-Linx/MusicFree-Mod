@@ -12,6 +12,12 @@ export const HTTP_PROBE_TIMEOUT_MS = 8000;
 /** 这些状态码说明链接指向的内容存在；3xx 由 fetch 自动跟随，最终状态照此判断 */
 const REACHABLE_STATUS = new Set([200, 206, 416]);
 
+/** 探测选项：超时时长与外部取消信号（取消时真正 abort fetch） */
+export interface ProbeHttpSourceOptions {
+    timeoutMs?: number;
+    signal?: AbortSignal;
+}
+
 /**
  * URL 是否可访问；网络错误、超时、非 2xx/206/416 一律 false
  * headers 原样带上（Referer / UA 等防盗链参数来自插件，探测必须与播放时一致）
@@ -19,9 +25,14 @@ const REACHABLE_STATUS = new Set([200, 206, 416]);
 export async function probeHttpSource(
     url: string,
     headers: Record<string, string> | undefined,
-    timeoutMs: number = HTTP_PROBE_TIMEOUT_MS,
+    { timeoutMs = HTTP_PROBE_TIMEOUT_MS, signal }: ProbeHttpSourceOptions = {},
 ): Promise<boolean> {
+    if (signal?.aborted) {
+        return false;
+    }
     const controller = new AbortController();
+    const onAbort = (): void => controller.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
         const requestHeaders: Record<string, string> = { ...(headers ?? {}) };
@@ -40,6 +51,7 @@ export async function probeHttpSource(
     } catch {
         return false;
     } finally {
+        signal?.removeEventListener('abort', onAbort);
         if (timer !== undefined) {
             clearTimeout(timer);
         }

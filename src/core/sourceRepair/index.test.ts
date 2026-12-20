@@ -134,7 +134,7 @@ describe('SourceRepair', () => {
         const result = await repair.repairLocalPlaylist('pl');
 
         expect(search).not.toHaveBeenCalled();
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0 });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements).toHaveLength(1);
@@ -168,7 +168,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0 });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements[0]?.item).toMatchObject({
@@ -194,7 +194,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 0, failed: 1 });
+        expect(result).toEqual({ checked: 1, repaired: 0, failed: 1, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -207,7 +207,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 0, failed: 0 });
+        expect(result).toEqual({ checked: 1, repaired: 0, failed: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -220,7 +220,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 0, repaired: 0, failed: 0 });
+        expect(result).toEqual({ checked: 0, repaired: 0, failed: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -238,7 +238,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 250, repaired: 250, failed: 0 });
+        expect(result).toEqual({ checked: 250, repaired: 250, failed: 0, aborted: false });
         expect(
             replaceLocalPlaylistMusic.mock.calls.map(
                 ([, replacements]) => replacements.length,
@@ -270,11 +270,101 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 2, repaired: 1, failed: 1 });
+        expect(result).toEqual({ checked: 2, repaired: 1, failed: 1, aborted: false });
         expect(replaceLocalPlaylistMusic).toHaveBeenCalledTimes(1);
         expect(
             replaceLocalPlaylistMusic.mock.calls[0]?.[1],
         ).toHaveLength(1);
+    });
+
+    it('逐首上报进度：读取歌单时总数未知，之后每处理完一首加一', async () => {
+        const { repair } = setup({
+            items: [
+                music({ id: 'a', title: '夜曲' }),
+                music({ id: 'b', title: '晴天' }),
+            ],
+            locals: [
+                music({
+                    platform: '本地',
+                    id: 'local-1',
+                    title: '夜曲',
+                    url: 'file:///music/夜曲.mp3',
+                }),
+            ],
+        });
+        const progress: Array<{
+            processed: number;
+            total: number | null;
+        }> = [];
+
+        const result = await repair.repairLocalPlaylist('pl', undefined, {
+            onProgress: next => progress.push(next),
+        });
+
+        expect(result).toEqual({
+            checked: 2,
+            repaired: 1,
+            failed: 1,
+            aborted: false,
+        });
+        expect(progress).toEqual([
+            { processed: 0, total: null },
+            { processed: 0, total: 2 },
+            { processed: 1, total: 2 },
+            { processed: 2, total: 2 },
+        ]);
+    });
+
+    it('取消后不再处理后续歌曲，已匹配的批次仍写回并标记 aborted', async () => {
+        let repair!: SourceRepair;
+        const search = jest.fn(async () => {
+            repair.cancelRepair('pl');
+            return { data: [], isEnd: true } as SearchResult<'music'>;
+        });
+        const remote = {
+            platform: 'remote',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search,
+                getMediaSource: jest.fn(async () => null),
+            },
+        } as unknown as Plugin;
+        const setupResult = setup({
+            items: [
+                music({ id: 'a', title: '夜曲' }),
+                music({ id: 'b', title: '晴天' }),
+                music({ id: 'c', title: '稻香' }),
+            ],
+            locals: [
+                music({
+                    platform: '本地',
+                    id: 'local-1',
+                    title: '夜曲',
+                    url: 'file:///music/夜曲.mp3',
+                }),
+            ],
+            plugins: [remote],
+        });
+        repair = setupResult.repair;
+
+        const result = await repair.repairLocalPlaylist(
+            'pl',
+            ['本地', 'remote'],
+        );
+
+        expect(result).toEqual({
+            checked: 1,
+            repaired: 1,
+            failed: 0,
+            aborted: true,
+        });
+        // 只搜到取消时那一首，后面的歌曲不再触发搜索
+        expect(search).toHaveBeenCalledTimes(1);
+        const written =
+            setupResult.replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect(written).toHaveLength(1);
+        expect(written[0]?.item).toMatchObject({ platform: '本地' });
+        expect(repair.isRepairing('pl')).toBe(false);
     });
 });
 
@@ -404,7 +494,7 @@ describe('优先来源', () => {
             'deleted-plugin',
         ]);
 
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0 });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements[0]?.item).toMatchObject({

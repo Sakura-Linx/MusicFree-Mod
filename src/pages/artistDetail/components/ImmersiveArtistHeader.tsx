@@ -66,6 +66,7 @@ export function ImmersiveArtistHeader({ profile }: { profile: ArtistProfile }) {
                     key={avatar}
                     source={avatar}
                     contentFit="cover"
+                    cachePolicy="disk"
                     // transition=0：切 tab 时封面随列表重挂，命中缓存即时显示、不走淡入（免闪）
                     transition={0}
                     // 封面盖在列表上，滚动手势透传到下方列表（收起封面）

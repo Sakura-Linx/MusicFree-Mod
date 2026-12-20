@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.LruCache
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
@@ -34,6 +36,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -44,6 +47,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -209,13 +213,19 @@ object AudioEngine {
     private val requestSeq = AtomicInteger(0)
 
     /** appContext / OkHttp http 工厂 / 缓存单例 / 边下边播开关；缓存维护在后台线程。 */
-    private var appContext: Context? = null
-    private var httpFactory: DataSource.Factory? = null
+    @Volatile private var appContext: Context? = null
+    @Volatile private var httpFactory: DataSource.Factory? = null
     @Volatile private var simpleCache: SimpleCache? = null
     @Volatile private var cacheEnabled = false
-    private val cacheExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    /** release() 会关掉执行器；再次 init 时重建，避免后续缓存任务落在已关闭的池上 */
+    private var cacheExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cacheDatabaseProvider: StandaloneDatabaseProvider? = null
     private var legacyCachePurgeScheduled = false
+
+    /** 通知封面位图缓存：按 Bitmap.byteCount 计量，封顶 8 MiB，淘汰时只丢引用（可能在通知栏仍被使用，不主动 recycle） */
+    private val coverBitmapCache = object : LruCache<String, Bitmap>(COVER_BITMAP_CACHE_MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
 
     /**
      * 均衡器：绑到 init 时定死的 audioSessionId，单实例；建失败则 sticky 降级(eqUnavailable)。
@@ -310,6 +320,52 @@ object AudioEngine {
     fun isControllable(): Boolean = player != null && listener != null
 
     /**
+     * 播放态持久化：独立 prefs 记录「上次是否正在播放」与「是否被系统回收过」。
+     * was_playing 每次状态变化同步（apply）；reclaimed 由空进程重启 / 新引擎 setup 标记，
+     * JS 一次性消费后清除，避免反复提示。
+     */
+    fun markReclaimedIfWasPlaying(ctx: Context) = runOnMain {
+        if (isPlaybackActive()) return@runOnMain
+        markPlaybackReclaimed(ctx)
+    }
+
+    /** 若持久化标记为「上次正在播放」，转为回收标记并清掉 was_playing；返回是否发生了转换 */
+    fun markPlaybackReclaimed(ctx: Context): Boolean {
+        val prefs = playbackStatePrefs(ctx)
+        if (!prefs.getBoolean(KEY_WAS_PLAYING, false)) return false
+        prefs.edit()
+            .putBoolean(KEY_WAS_PLAYING, false)
+            .putBoolean(KEY_PLAYBACK_RECLAIMED, true)
+            .apply()
+        return true
+    }
+
+    fun consumePlaybackReclaimed(cb: (Boolean) -> Unit) = runOnMain {
+        val ctx = appContext
+        if (ctx == null) {
+            cb(false)
+            return@runOnMain
+        }
+        val prefs = playbackStatePrefs(ctx)
+        val reclaimed = prefs.getBoolean(KEY_PLAYBACK_RECLAIMED, false)
+        if (reclaimed) prefs.edit().putBoolean(KEY_PLAYBACK_RECLAIMED, false).apply()
+        cb(reclaimed)
+    }
+
+    private fun playbackStatePrefs(ctx: Context): SharedPreferences =
+        ctx.getSharedPreferences(PLAYBACK_STATE_PREFS, Context.MODE_PRIVATE)
+
+    private fun persistPlaybackActive(active: Boolean) {
+        val ctx = appContext ?: return
+        val prefs = playbackStatePrefs(ctx)
+        if (prefs.getBoolean(KEY_WAS_PLAYING, false) != active) {
+            prefs.edit().putBoolean(KEY_WAS_PLAYING, active).apply()
+        }
+        // 新的播放已在当前进程跑起来：旧的回收标记不再适用
+        if (active) prefs.edit().putBoolean(KEY_PLAYBACK_RECLAIMED, false).apply()
+    }
+
+    /**
      * 播放器当前项对应的槽（身份、专辑、是否会回传内嵌封面）；当前项与槽对不上（过渡中）时为 null
      * 专辑不放进 MediaMetadata，免得改变系统媒体控件的显示；须在主线程调用
      */
@@ -349,6 +405,9 @@ object AudioEngine {
     fun init(context: Context) = runOnMain {
         if (player != null) return@runOnMain
         val appCtx = context.applicationContext
+        // 先挂 appContext：占位图 / 缓存 / 释放清理都可能在这之后用到
+        appContext = appCtx
+        if (cacheExecutor.isShutdown) cacheExecutor = Executors.newSingleThreadExecutor()
         val attrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -357,6 +416,12 @@ object AudioEngine {
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // 缩短缓冲上限，减少系统回收 / 切后台时的内存压力：min / max / 起播 / 重缓冲后起播
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(20_000, 40_000, 2_500, 5_000)
+                    .build(),
+            )
             .build()
         p.addListener(playerListener)
         player = p
@@ -387,7 +452,16 @@ object AudioEngine {
             .setSessionActivity(openApp)
             .setBitmapLoader(
                 FallbackBitmapLoader(
-                    CacheBitmapLoader(DataSourceBitmapLoader.Builder(appCtx).build()),
+                    BoundedBitmapCacheLoader(
+                        CacheBitmapLoader(
+                            DataSourceBitmapLoader.Builder(appCtx)
+                                // 按系统通知 / 锁屏需要的最长边解码，避免大图按原尺寸展开
+                                .setMaximumOutputDimension(MediaSession.getBitmapDimensionLimit(appCtx))
+                                .setMakeShared(true)
+                                .build(),
+                        ),
+                        coverBitmapCache,
+                    ),
                 ) { placeholderBitmap(appCtx) },
             )
             .build()
@@ -401,7 +475,6 @@ object AudioEngine {
             audioSessionId = sid
             p.setAudioSessionId(sid)
         }
-        appContext = appCtx
         httpFactory = OkHttpDataSource.Factory(
             OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
@@ -592,6 +665,7 @@ object AudioEngine {
         p.setMediaSources(sources)
         p.prepare()
         p.playWhenReady = play
+        if (play) MusicFreeAudioService.promoteForeground()
         onDone(true)
     }
 
@@ -645,6 +719,7 @@ object AudioEngine {
             loading = p.playbackState != Player.STATE_READY
         }
         p.playWhenReady = autoPlay
+        if (autoPlay) MusicFreeAudioService.promoteForeground()
         emitState()
     }
 
@@ -686,6 +761,7 @@ object AudioEngine {
             }
             else -> p.play()
         }
+        if (currentPlayIntent(p)) MusicFreeAudioService.promoteForeground()
     }
 
     fun pause() = runOnMain { player?.pause() }
@@ -805,6 +881,19 @@ object AudioEngine {
         simpleCache?.release()
         simpleCache = null
         releaseRemoteSkipWakeLock()
+        // 清理进程级资源，避免再次 init 沿用已关闭的缓存/执行器；下次启动会重新建
+        persistPlaybackActive(false)
+        clearPlaceholderCache()
+        coverBitmapCache.evictAll()
+        try {
+            cacheExecutor.shutdownNow()
+        } catch (_: RuntimeException) {
+        }
+        cacheDatabaseProvider?.let { db -> runCatching { db.close() } }
+        cacheDatabaseProvider = null
+        httpFactory = null
+        legacyCachePurgeScheduled = false
+        appContext = null
     }
 
     /**
@@ -821,6 +910,7 @@ object AudioEngine {
         }
         emitState()
         SessionLyric.refresh()
+        if (isPlaybackActive()) MusicFreeAudioService.promoteForeground()
     }
 
     private fun releaseRemoteSkipWakeLock() {
@@ -1060,6 +1150,7 @@ object AudioEngine {
             // 提前落闩（而不是写盘成功后）：updateMeta 换 MediaItem 元数据会同步再触发本回调，晚落闩就会排进第二个写任务；
             // 代价是写盘失败时本次 load 不再重试，下一次 load 重来
             embeddedArtworkSlotId = cur.slotId
+            if (data.size.toLong() > EMBEDDED_ARTWORK_MAX_IMAGE_BYTES) return
             cacheExecutor.execute {
                 // best-effort 的封面缓存不能有杀掉播放进程的能力：任务体整体兜住，与本文件其它 executor 任务一致
                 val uri = try {
@@ -1139,9 +1230,9 @@ object AudioEngine {
         }
     }
 
-    // 无封面占位（通知/锁屏）：色值对齐 app 内 surfaceVariant / textSecondary，随系统深浅
-    private val placeholderSize = 512
-    private val placeholderGlyph = 236 // 居中约 46%
+    // 无封面占位（通知/锁屏）：色值对齐 app 内 surfaceVariant / textSecondary，随系统深浅；256² 足够通知需要
+    private const val PLACEHOLDER_SIZE = 256
+    private const val PLACEHOLDER_GLYPH = 118 // 居中约 46%
     private val placeholderBgLight = 0xFFF2F2F2.toInt()
     private val placeholderBgDark = 0xFF303030.toInt()
     private val placeholderFgLight = 0xFF666666.toInt()
@@ -1155,20 +1246,25 @@ object AudioEngine {
             .apply { if (!artwork.isNullOrBlank()) setArtworkUri(Uri.parse(artwork)) }
             .build()
 
-    /** 无封面 / 封面加载失败时的通知占位：中性底 + 居中 disc-3，随系统深浅；512² Bitmap，按主题缓存 */
+    /** 无封面 / 封面加载失败时的通知占位：中性底 + 居中 disc-3，随系统深浅；256² Bitmap，按主题缓存 */
     @Synchronized
     private fun placeholderBitmap(ctx: Context): Bitmap {
         val night = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        placeholderCache?.let { if (it.first == night) return it.second }
+        placeholderCache?.let { old ->
+            if (old.first == night) return old.second
+            // 主题翻转：旧占位图不再需要，主动回收（新图马上重建）
+            if (!old.second.isRecycled) old.second.recycle()
+            placeholderCache = null
+        }
         val bg = if (night) placeholderBgDark else placeholderBgLight
         val fg = if (night) placeholderFgDark else placeholderFgLight
-        val bitmap = Bitmap.createBitmap(placeholderSize, placeholderSize, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(PLACEHOLDER_SIZE, PLACEHOLDER_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(bg)
         ContextCompat.getDrawable(ctx, R.drawable.ic_media_placeholder)?.let { glyph ->
-            val inset = (placeholderSize - placeholderGlyph) / 2
-            glyph.setBounds(inset, inset, placeholderSize - inset, placeholderSize - inset)
+            val inset = (PLACEHOLDER_SIZE - PLACEHOLDER_GLYPH) / 2
+            glyph.setBounds(inset, inset, PLACEHOLDER_SIZE - inset, PLACEHOLDER_SIZE - inset)
             glyph.setTint(fg)
             glyph.draw(canvas)
         }
@@ -1176,11 +1272,30 @@ object AudioEngine {
         return bitmap
     }
 
+    @Synchronized
+    private fun clearPlaceholderCache() {
+        placeholderCache?.let { if (!it.second.isRecycled) it.second.recycle() }
+        placeholderCache = null
+    }
+
+    /** 系统内存回收信号：只清非必要位图缓存，不碰正在播放的解码缓冲 */
+    fun onTrimMemory(@Suppress("UNUSED_PARAMETER") level: Int) {
+        coverBitmapCache.evictAll()
+        // 占位图可能仍被通知栏引用：只丢缓存引用让 GC 决定，不主动 recycle；下次需要会按主题重建
+        dropPlaceholderCache()
+    }
+
+    @Synchronized
+    private fun dropPlaceholderCache() {
+        placeholderCache = null
+    }
+
     /**
      * 把内嵌封面字节写进 cacheDir/embeddedArtwork，按内容哈希命名（同一张封面多首歌共用一份）；返回 file:// 地址，失败返 null
      * 目录按字节封顶、删最久未用的：内嵌封面一首一张、几十 KB 到几 MB，不能无限攒；命中时刷 mtime，淘汰才是真 LRU
      */
     private fun writeEmbeddedArtwork(ctx: Context, data: ByteArray): String? {
+        if (data.size.toLong() > EMBEDDED_ARTWORK_MAX_IMAGE_BYTES) return null
         val dir = embeddedArtworkDir(ctx).apply { mkdirs() }
         val digest = MessageDigest.getInstance("MD5").digest(data)
         val name = digest.joinToString("") { "%02x".format(it) } + artworkExtension(data)
@@ -1430,6 +1545,8 @@ object AudioEngine {
     }
 
     private fun emitState() {
+        // 无论状态文本是否变化都落盘播放意图：系统回收进程后据此判断是否需要提示恢复
+        persistPlaybackActive(isPlaybackActive() && !errored)
         val s = currentState()
         if (s == lastState) return
         lastState = s
@@ -1542,7 +1659,15 @@ object AudioEngine {
     /** 内嵌封面缓存目录（cacheDir 下，与第三方库共用 cacheDir 故名字要具体）、字节上限、残片视为过期的时限 */
     private const val EMBEDDED_ARTWORK_DIR = "embeddedArtwork"
     private const val EMBEDDED_ARTWORK_MAX_BYTES = 32L * 1024 * 1024
+    /** 单张内嵌封面字节上限：极端大图不落盘，避免缓存目录与解码内存被拖垮 */
+    private const val EMBEDDED_ARTWORK_MAX_IMAGE_BYTES = 6L * 1024 * 1024
     private const val EMBEDDED_ARTWORK_PART_TTL_MS = 60_000L
+    /** 通知封面位图缓存上限，按 Bitmap.byteCount 计量 */
+    private const val COVER_BITMAP_CACHE_MAX_BYTES = 8 * 1024 * 1024
+    /** 播放态跨进程持久化（独立于 MMKV，服务空进程重启时可直接读） */
+    private const val PLAYBACK_STATE_PREFS = "musicfree_audio_state"
+    private const val KEY_WAS_PLAYING = "was_playing"
+    private const val KEY_PLAYBACK_RECLAIMED = "playback_reclaimed"
 
     private const val SLOT_CURRENT = "current"
     private const val SLOT_NEXT = "next"
@@ -1580,5 +1705,50 @@ private class FallbackBitmapLoader(
             },
             MoreExecutors.directExecutor(),
         )
+    }
+}
+
+/**
+ * 有界通知封面缓存：按 Bitmap.byteCount 计到固定上限，命中时直接复用不可变位图；
+ * 淘汰只丢引用（系统通知栏可能仍持旧图，不主动 recycle）
+ */
+@OptIn(UnstableApi::class)
+private class BoundedBitmapCacheLoader(
+    private val delegate: BitmapLoader,
+    private val cache: LruCache<String, Bitmap>,
+) : BitmapLoader {
+    override fun supportsMimeType(mimeType: String): Boolean = delegate.supportsMimeType(mimeType)
+
+    override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> {
+        val key = "bytes:${data.size}:${data.contentHashCode()}"
+        cache.get(key)?.let { return Futures.immediateFuture(it) }
+        return Futures.transform(
+            delegate.decodeBitmap(data),
+            { bitmap ->
+                if (bitmap != null) cache.put(key, bitmap)
+                bitmap
+            },
+            MoreExecutors.directExecutor(),
+        )
+    }
+
+    override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+        val key = "uri:$uri"
+        cache.get(key)?.let { return Futures.immediateFuture(it) }
+        return Futures.transform(
+            delegate.loadBitmap(uri),
+            { bitmap ->
+                if (bitmap != null) cache.put(key, bitmap)
+                bitmap
+            },
+            MoreExecutors.directExecutor(),
+        )
+    }
+
+    override fun loadBitmapFromMetadata(metadata: MediaMetadata): ListenableFuture<Bitmap>? {
+        val data = metadata.artworkData
+        if (data != null) return decodeBitmap(data)
+        val uri = metadata.artworkUri ?: return null
+        return loadBitmap(uri)
     }
 }

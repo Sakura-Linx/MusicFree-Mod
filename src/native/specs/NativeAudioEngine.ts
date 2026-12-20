@@ -235,6 +235,9 @@ export interface Spec extends TurboModule {
 
     setup(options: SetupOptions): Promise<void>;
 
+    /** 消费「上次播放被系统回收」标记（读取即清除，供启动时一次性提示；iOS 恒 false） */
+    consumePlaybackReclaimed(): Promise<boolean>;
+
     /** 确认一条 onProgress 已在 JS 端消费完成；重复或迟到的 id 由原生忽略 */
     ackProgress(deliveryId: number): void;
 

@@ -326,6 +326,12 @@
         "backgroundHint": "需要悬浮窗权限，请打开 MusicFree 后重试",
         "openSettingsFailed": "无法打开系统设置，请手动前往「显示在其他应用上层」授予权限"
     },
+    "playbackReclaimedDialog": {
+        "title": "播放被系统中断",
+        "message": "上次播放被系统清理了，可在设置中允许后台运行以减少中断。",
+        "confirm": "去设置",
+        "cancel": "稍后"
+    },
     "equalizerPanel": {
         "title": "音效",
         "scope": "全局音效",
@@ -426,7 +432,16 @@
             "done": {
                 "other": "已为 {count} 首歌曲匹配到新音源"
             },
-            "partial": "已修复 {repaired} 首，{failed} 首未找到可用音源"
+            "partial": "已修复 {repaired} 首，{failed} 首未找到可用音源",
+            "preparing": "正在读取歌单…",
+            "progress": "正在修复第 {current} / {total} 首…",
+            "leaveTitle": "修复仍在进行中",
+            "leaveMessage": "是否继续在后台匹配？",
+            "leaveStop": "停止匹配",
+            "leaveContinue": "继续匹配",
+            "stopped": {
+                "other": "已停止匹配，共修复 {count} 首"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1639,6 +1654,8 @@
             "notGranted": "未授予",
             "battery": "忽略电池优化",
             "batteryHint": "未授予时系统可能在后台停掉播放",
+            "backgroundRun": "后台运行管理",
+            "backgroundRunHint": "华为 / 荣耀设备上允许 MusicFree 后台运行",
             "storage": "存储访问",
             "storageHint": "扫描设备中本地音乐时需要此权限",
             "overlay": "显示在其他应用上层",

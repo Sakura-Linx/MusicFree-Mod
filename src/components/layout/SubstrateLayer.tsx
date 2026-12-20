@@ -38,6 +38,7 @@ function SubstrateLayer({ width, height }: SubstrateLayerProps) {
             <Image
                 source={background.uri}
                 style={styles.fill}
+                cachePolicy="disk"
                 transition={0}
                 pointerEvents="none"
             />

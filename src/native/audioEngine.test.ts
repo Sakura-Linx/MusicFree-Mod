@@ -1,5 +1,6 @@
 const mockSetup = jest.fn(async (_options: unknown) => undefined);
 const mockAckProgress = jest.fn((_deliveryId: number) => undefined);
+const mockConsumePlaybackReclaimed = jest.fn(async () => true);
 
 interface MockProgressRuntime {
     __mockAudioProgressCalls?: number;
@@ -16,6 +17,7 @@ jest.mock('./specs/NativeAudioEngine', () => ({
     __esModule: true,
     default: {
         setup: (options: unknown) => mockSetup(options),
+        consumePlaybackReclaimed: () => mockConsumePlaybackReclaimed(),
         ackProgress: (deliveryId: number) => mockAckProgress(deliveryId),
         onProgress: (
             listener: NonNullable<
@@ -47,6 +49,14 @@ describe('audioEngine setup', () => {
             progressIntervalMs: 500,
             mixWithOthers: false,
         });
+    });
+
+    it('透传 consumePlaybackReclaimed 并返回原生结果', async () => {
+        mockConsumePlaybackReclaimed.mockClear();
+        await expect(audioEngine.consumePlaybackReclaimed()).resolves.toBe(
+            true,
+        );
+        expect(mockConsumePlaybackReclaimed).toHaveBeenCalledTimes(1);
     });
 });
 

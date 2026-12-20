@@ -21,6 +21,9 @@
 - 调整了桌面歌词卡的字号上限，歌词可以调得更大了（#750）
 - 精简「关于」页，移除更新检查、作者与官方渠道入口。
 - 错误日志入口移到设置页的「诊断」分区。
+- 修复歌曲源时显示进度，退出时可选择停止或继续在后台匹配。
+- 优化后台播放稳定性，华为 / 荣耀设备可在权限设置里直达后台运行管理。
+- 播放被系统中断后，下次打开应用会提示并可前往设置。
 
 ### 修复
 
@@ -57,6 +60,9 @@
 - The desktop lyrics card now has larger font size options (#750)
 - The About page is slimmer, with no update check, author info, or official channels.
 - The error log entry now lives in Settings under Diagnostics.
+- Source repair shows progress and lets you stop or keep matching in the background when leaving.
+- More stable background playback; Huawei/Honor users get a background run settings shortcut.
+- After system reclaim interrupts playback, next launch shows a one-time settings prompt.
 
 ### Fixed
 

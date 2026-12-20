@@ -19,3 +19,9 @@ export const osVersion: string = DeviceInfo.getSystemVersion();
 
 /** 设备型号；仅用于诊断呈现 */
 export const deviceModel: string = DeviceInfo.getModel();
+
+const ANDROID_BRAND = `${DeviceInfo.getBrand()} ${DeviceInfo.getManufacturerSync()}`.toUpperCase();
+
+/** 华为 / 荣耀（EMUI / HarmonyOS / MagicOS）：后台运行管理另有系统入口；仅 Android 上判定 */
+export const isHuaweiFamily: boolean =
+    os === 'android' && /HUAWEI|HONOR|HARMONY/.test(ANDROID_BRAND);

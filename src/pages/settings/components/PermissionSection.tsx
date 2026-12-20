@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { showToast } from '@/components/overlay';
 import { Section } from '@/components/ui/Section';
 import { useT } from '@/i18n';
+import { isHuaweiFamily } from '@/infra/device';
 import {
     checkStorageReadAccess,
     openStorageSettings,
@@ -92,6 +93,15 @@ function AndroidPermissionSection(): ReactElement {
                     systemGates.requestIgnoreBatteryOptimizations(),
                 )}
             />
+            {isHuaweiFamily ? (
+                <ActionRow
+                    label={t('settings.permission.backgroundRun')}
+                    description={t('settings.permission.backgroundRunHint')}
+                    onPress={openSettingsPage(() =>
+                        systemGates.openBackgroundRunSettings(),
+                    )}
+                />
+            ) : null}
             <ActionRow
                 label={t('settings.permission.storage')}
                 description={t('settings.permission.storageHint')}

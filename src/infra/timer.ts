@@ -89,6 +89,8 @@ export interface TimeoutOptions {
      * 卡住的调用占着原生模块队列，原生计时器的注册会排在它后面、永远发不出去
      */
     runInBackground?: boolean;
+    /** 取消信号；abort 时立即以 AbortError 拒绝（原 Promise 无法取消，调用方须忽略其迟到结果） */
+    signal?: AbortSignal;
 }
 
 /**
@@ -98,9 +100,21 @@ export interface TimeoutOptions {
 export function withTimeout<T>(
     promise: Promise<T>,
     ms: number,
-    { runInBackground = true }: TimeoutOptions = {},
+    { runInBackground = true, signal }: TimeoutOptions = {},
 ): Promise<T> {
     const controller = new AbortController();
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<never>((_, reject) => {
+        if (!signal) {
+            return;
+        }
+        if (signal.aborted) {
+            reject(abortError());
+            return;
+        }
+        onAbort = () => reject(abortError());
+        signal.addEventListener('abort', onAbort, { once: true });
+    });
     return Promise.race([
         promise,
         delay(ms, {
@@ -109,5 +123,11 @@ export function withTimeout<T>(
         }).then(() => {
             throw new TimeoutError();
         }),
-    ]).finally(() => controller.abort());
+        aborted,
+    ]).finally(() => {
+        controller.abort();
+        if (signal && onAbort) {
+            signal.removeEventListener('abort', onAbort);
+        }
+    });
 }

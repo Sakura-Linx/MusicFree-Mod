@@ -326,6 +326,12 @@
         "backgroundHint": "需要懸浮視窗權限，請開啟 MusicFree 後重試",
         "openSettingsFailed": "無法開啟系統設定，請手動前往「顯示在其他應用程式上層」授予權限"
     },
+    "playbackReclaimedDialog": {
+        "title": "播放被系統中斷",
+        "message": "上次播放被系統清理了，可在設定中允許背景執行以減少中斷。",
+        "confirm": "前往設定",
+        "cancel": "稍後"
+    },
     "equalizerPanel": {
         "title": "音效",
         "scope": "全域音效",
@@ -426,7 +432,16 @@
             "done": {
                 "other": "已為 {count} 首歌曲配對到新音源"
             },
-            "partial": "已修復 {repaired} 首，{failed} 首找不到可用音源"
+            "partial": "已修復 {repaired} 首，{failed} 首找不到可用音源",
+            "preparing": "正在讀取歌單…",
+            "progress": "正在修復第 {current} / {total} 首…",
+            "leaveTitle": "修復仍在進行中",
+            "leaveMessage": "是否繼續在背景配對？",
+            "leaveStop": "停止配對",
+            "leaveContinue": "繼續配對",
+            "stopped": {
+                "other": "已停止配對，共修復 {count} 首"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1639,6 +1654,8 @@
             "notGranted": "未授予",
             "battery": "忽略電池最佳化",
             "batteryHint": "未授予時系統可能在背景停掉播放",
+            "backgroundRun": "背景執行管理",
+            "backgroundRunHint": "華為 / 榮耀裝置上允許 MusicFree 背景執行",
             "storage": "儲存空間存取",
             "storageHint": "掃描裝置中本機音樂時需要此權限",
             "overlay": "顯示在其他應用程式上層",

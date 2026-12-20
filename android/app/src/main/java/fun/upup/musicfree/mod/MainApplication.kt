@@ -9,6 +9,7 @@ import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import `fun`.upup.musicfree.mod.BuildConfig
 import `fun`.upup.musicfree.mod.appWidget.NativeAppWidgetPackage
 import `fun`.upup.musicfree.mod.appWidget.PlaybackWidgets
+import `fun`.upup.musicfree.mod.audio.AudioEngine
 import `fun`.upup.musicfree.mod.audio.NativeAudioPackage
 import `fun`.upup.musicfree.mod.download.NativeDownloadPackage
 import `fun`.upup.musicfree.mod.floatingLyric.NativeFloatingLyricPackage
@@ -50,6 +51,12 @@ class MainApplication : Application(), ReactApplication {
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
     // 进程新起时 JS 尚未接上引擎：小部件先画成快照态（按钮打开 App），接上后自会重画
     PlaybackWidgets.refresh(this)
+  }
+
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    // 系统内存压力：清通知封面等非必要位图缓存，不碰播放缓冲
+    AudioEngine.onTrimMemory(level)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

@@ -91,3 +91,17 @@ it('换 URI 时旧图片实例卸载、新实例挂载（不复用同一实例�
         'mount https://e.jpg',
     ]);
 });
+
+it('透传 cachePolicy 给图片（详情大封面传 disk）', () => {
+    act(() => {
+        renderer = create(
+            <MediaCover
+                source="https://f.jpg"
+                fallbackIcon="disc-3"
+                size={200}
+                cachePolicy="disk"
+            />,
+        );
+    });
+    expect(image()?.props.cachePolicy).toBe('disk');
+});

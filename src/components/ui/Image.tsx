@@ -22,6 +22,8 @@ interface ImageProps {
     placeholder?: ExpoImageProps['placeholder'];
     /** 高斯模糊半径（如沉浸页封面氛围底） */
     blurRadius?: number;
+    /** expo-image 缓存策略，默认 memory-disk；全屏背景 / 大图传 disk 避免占内存缓存 */
+    cachePolicy?: ExpoImageProps['cachePolicy'];
     /** 淡入过渡时长 ms，默认 duration.fast；传 0 = 即时（缓存图不闪占位） */
     transition?: number;
     /** 无障碍描述（如 markdown alt）；缺省则视为装饰图、不入无障碍树 */
@@ -41,6 +43,7 @@ export function Image({
     contentFit = 'cover',
     placeholder,
     blurRadius,
+    cachePolicy = 'memory-disk',
     transition = duration.fast,
     accessibilityLabel,
     onError,
@@ -57,7 +60,7 @@ export function Image({
             placeholder={placeholder}
             blurRadius={blurRadius}
             transition={transition}
-            cachePolicy="memory-disk"
+            cachePolicy={cachePolicy}
             accessible={label != null}
             accessibilityLabel={label}
             onError={onError}

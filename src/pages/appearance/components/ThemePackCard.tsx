@@ -96,6 +96,7 @@ function ThemePackCard({
                         <Image
                             source={backgroundUri}
                             style={StyleSheet.absoluteFill}
+                            cachePolicy="disk"
                             transition={0}
                             pointerEvents="none"
                         />

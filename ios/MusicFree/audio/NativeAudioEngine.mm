@@ -90,6 +90,12 @@ RCT_EXPORT_MODULE()
     resolve(nil);
 }
 
+- (void)consumePlaybackReclaimed:(RCTPromiseResolveBlock)resolve
+                          reject:(RCTPromiseRejectBlock)reject {
+    // iOS 无 Android 式的系统回收/恢复提示
+    resolve(@NO);
+}
+
 - (void)ackProgress:(double)deliveryId {
     if (isfinite(deliveryId)) [[self engine] acknowledgeProgressDeliveryId:(NSInteger)deliveryId];
 }

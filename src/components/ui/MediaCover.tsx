@@ -22,6 +22,8 @@ interface MediaCoverProps {
     radius?: number;
     /** 图片淡入过渡 ms；传 0 = 即时（如播放页大封面切歌不淡入）；默认走 Image 的 duration.fast */
     transition?: number;
+    /** 缓存策略，默认 memory-disk；大封面传 disk 避免常驻内存 */
+    cachePolicy?: 'memory-disk' | 'disk';
 }
 
 /**
@@ -53,6 +55,7 @@ export const MediaCover = memo(function MediaCoverBase({
     size,
     radius,
     transition,
+    cachePolicy,
 }: MediaCoverProps) {
     const colors = useColors();
     const [failedUrl, setFailedUrl] = useState<string>();
@@ -106,6 +109,7 @@ export const MediaCover = memo(function MediaCoverBase({
                     source={uri}
                     style={StyleSheet.absoluteFill}
                     transition={transition}
+                    cachePolicy={cachePolicy}
                     onError={onError}
                 />
             ) : (

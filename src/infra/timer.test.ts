@@ -67,4 +67,29 @@ describe('withTimeout', () => {
         await expect(settled).resolves.toEqual(expect.any(TimeoutError));
         expect(mockNativeSetTimeout).not.toHaveBeenCalled();
     });
+
+    it('取消信号中止时立即以 AbortError 拒绝并撤掉计时器', async () => {
+        const controller = new AbortController();
+        const settled = withTimeout(new Promise<void>(() => {}), 1000, {
+            signal: controller.signal,
+        }).catch(error => error);
+
+        controller.abort();
+
+        const error = await settled;
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).name).toBe('AbortError');
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('取消信号已中止时直接以 AbortError 拒绝', async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        await expect(
+            withTimeout(new Promise<void>(() => {}), 1000, {
+                signal: controller.signal,
+            }),
+        ).rejects.toMatchObject({ name: 'AbortError' });
+    });
 });

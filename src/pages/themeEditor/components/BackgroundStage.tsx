@@ -263,6 +263,7 @@ function BackgroundStage({
                                 source={sourceUri}
                                 style={styles.fill}
                                 contentFit={ready ? 'fill' : 'cover'}
+                                cachePolicy="disk"
                                 transition={0}
                                 onLoad={event =>
                                     setIntrinsic({

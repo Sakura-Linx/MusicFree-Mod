@@ -35,6 +35,8 @@ export interface Spec extends TurboModule {
     isIgnoringBatteryOptimizations(): Promise<boolean>;
     /** 直达本应用「忽略电池优化」请求页（Android < M / iOS no-op） */
     requestIgnoreBatteryOptimizations(): Promise<void>;
+    /** 直达华为 / 荣耀后台运行管理（应用启动管理）页；不可用时回退电池优化 / 应用详情（iOS no-op） */
+    openBackgroundRunSettings(): Promise<void>;
 
     /** 是否已授予全文件访问（Android R+ 判 MANAGE_EXTERNAL_STORAGE，< R 判读写权限；iOS true） */
     isAllFilesAccessGranted(): Promise<boolean>;

@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -20,6 +20,13 @@ import { useT } from '@/i18n';
 import { isLocalPlatform, LOCAL_MEDIA_PLATFORM } from '@/utils/media';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { showRepairSourcePanel } from '@/widgets/overlays/RepairSourcePanel';
+
+import {
+    beginSourceRepair,
+    endSourceRepair,
+    reportSourceRepairProgress,
+    useIsSourceRepairing,
+} from '../store';
 
 import type {
     CollectionHeader,
@@ -63,7 +70,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
         phase: 'loading',
     });
     const [reloadToken, setReloadToken] = useState(0);
-    const [repairing, setRepairing] = useState(false);
+    const repairing = useIsSourceRepairing(id);
     // 修复来源候选：已启用、能搜音乐、能取音源的插件；本地恒可用，排在插件前
     const searchablePlugins = useSearchablePlugins('music');
 
@@ -230,10 +237,23 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                             return;
                         }
                         setPreferredRepairSources(selected);
-                        setRepairing(true);
+                        beginSourceRepair(id);
                         sourceRepair
-                            .repairLocalPlaylist(id, selected)
+                            .repairLocalPlaylist(id, selected, {
+                                onProgress: progress =>
+                                    reportSourceRepairProgress(id, progress),
+                            })
                             .then(result => {
+                                if (result.aborted) {
+                                    showToast(
+                                        t(
+                                            'playlistDetail.repairSource.stopped',
+                                            { count: result.repaired },
+                                        ),
+                                        { type: 'info' },
+                                    );
+                                    return;
+                                }
                                 if (
                                     result.repaired === 0 &&
                                     result.failed === 0
@@ -267,7 +287,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                                     { type: 'error' },
                                 ),
                             )
-                            .finally(() => setRepairing(false));
+                            .finally(() => endSourceRepair(id));
                     })
                     .catch(() => {});
             },
@@ -289,6 +309,26 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
         : phase === 'missing' || phase === 'error'
         ? 'error'
         : 'loading';
+
+    // 修复在跑时拦截返回：停止匹配或继续在后台匹配后离开；弹窗关掉则留在本页
+    usePreventRemove(repairing, ({ data }) => {
+        showConfirmDialog({
+            title: t('playlistDetail.repairSource.leaveTitle'),
+            message: t('playlistDetail.repairSource.leaveMessage'),
+            confirmText: t('playlistDetail.repairSource.leaveContinue'),
+            cancelText: t('playlistDetail.repairSource.leaveStop'),
+        })
+            .then(ok => {
+                if (ok === undefined) {
+                    return;
+                }
+                if (!ok) {
+                    sourceRepair.cancelRepair(id);
+                }
+                navigation.dispatch(data.action);
+            })
+            .catch(() => {});
+    });
 
     return {
         kind: 'playlist',

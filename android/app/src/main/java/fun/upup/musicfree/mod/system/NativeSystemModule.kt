@@ -96,11 +96,52 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
         val intents = listOf(
             Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg),
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg),
         )
         if (startFirstAvailable(intents)) {
             promise.resolve(null)
         } else {
             promise.reject("E_BATTERY", "no battery optimization settings activity")
+        }
+    }
+
+    /**
+     * 后台运行 / 应用启动管理：华为与荣耀（EMUI / HarmonyOS / MagicOS）默认的电池优化名单未必管得住后台，
+     * 先直达「应用启动管理」页；组件名不匹配或被拒时逐个回退，最后落到电池优化与应用详情
+     */
+    override fun openBackgroundRunSettings(promise: Promise) {
+        val pkg = Uri.parse("package:${reactContext.packageName}")
+        val intents = buildList {
+            add(Intent().setClassName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            ))
+            add(Intent().setClassName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity",
+            ))
+            add(Intent().setClassName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.optimize.process.ProtectActivity",
+            ))
+            add(Intent().setClassName(
+                "com.hihonor.systemmanager",
+                "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            ))
+            add(Intent().setClassName(
+                "com.hihonor.systemmanager",
+                "com.hihonor.systemmanager.appcontrol.activity.StartupAppControlActivity",
+            ))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                add(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+                add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+        }
+        if (startFirstAvailable(intents)) {
+            promise.resolve(null)
+        } else {
+            promise.reject("E_BACKGROUND_RUN", "no background run settings activity")
         }
     }
 
@@ -302,6 +343,10 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
                 return true
             } catch (e: ActivityNotFoundException) {
                 // 试下一个兜底入口
+            } catch (e: SecurityException) {
+                // 部分 ROM 对设置组件有权限 / 导出限制，继续试下一个入口
+            } catch (e: RuntimeException) {
+                // 个别 Activity 启动阶段的其它运行时异常同样不拖垮调用方
             }
         }
         return false

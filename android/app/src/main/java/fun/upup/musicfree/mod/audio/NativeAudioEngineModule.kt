@@ -16,6 +16,9 @@ class NativeAudioEngineModule(private val reactContext: ReactApplicationContext)
     override fun getEngineVersion(): String = "$ENGINE_NAME/$ENGINE_VERSION"
 
     override fun setup(options: ReadableMap, promise: Promise) {
+        // 进程曾被系统回收：init 前先看持久化的播放意图，标记待提示，避免空引擎覆盖状态
+        AudioEngine.markReclaimedIfWasPlaying(reactContext)
+        MusicFreeAudioService.cancelRecoveryNotification(reactContext)
         AudioEngine.setListener(this)
         AudioEngine.init(reactContext)
         AudioEngine.setMixWithOthers(
@@ -34,6 +37,11 @@ class NativeAudioEngineModule(private val reactContext: ReactApplicationContext)
         // （避免后台被销毁 → 播放转前台时自启意图 stale → 通知被撤；见 AudioEngine.ensureServiceBound）
         AudioEngine.ensureServiceBound()
         promise.resolve(null)
+    }
+
+    /** 一次性消费「上次播放被系统回收」标记；读取即清除，之后不再重复提示 */
+    override fun consumePlaybackReclaimed(promise: Promise) {
+        AudioEngine.consumePlaybackReclaimed { promise.resolve(it) }
     }
 
     override fun ackProgress(deliveryId: Double) {

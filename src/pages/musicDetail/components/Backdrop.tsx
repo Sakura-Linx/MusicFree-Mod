@@ -47,6 +47,7 @@ export const Backdrop = memo(function BackdropBase({ artwork }: BackdropProps) {
                     source={uri}
                     style={styles.art}
                     contentFit="cover"
+                    cachePolicy="disk"
                     blurRadius={BACKDROP_BLUR}
                 />
             ) : null}

@@ -208,6 +208,9 @@ export const audioEngine = {
     getVersion: (): string => Native.getEngineVersion(),
     setup: (options?: Partial<SetupOptions>): Promise<void> =>
         Native.setup({ ...DEFAULT_SETUP, ...options }),
+    /** 启动时一次性查询：上次播放是否被系统回收（读取即清除标记） */
+    consumePlaybackReclaimed: (): Promise<boolean> =>
+        Native.consumePlaybackReclaimed(),
 
     /** keepIntent 见 spec：为 true 时由原生沿用当前播放意图、忽略 autoPlay */
     setAudio: (

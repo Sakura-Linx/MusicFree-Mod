@@ -1,4 +1,7 @@
 <resources>
+    <string name="playback_recovery_channel_name">播放恢復</string>
+    <string name="playback_recovery_title">MusicFree 播放已中斷</string>
+    <string name="playback_recovery_text">點按開啟 MusicFree</string>
     <!-- 车机 / 系统浏览树 -->
     <string name="media_library_queue">正在播放</string>
     <string name="media_library_favorite">我喜歡</string>

@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">MusicFree(自用版)</string>
     <string name="playback_channel_name">正在播放</string>
+    <string name="playback_recovery_channel_name">Playback recovery</string>
+    <string name="playback_recovery_title">MusicFree playback stopped</string>
+    <string name="playback_recovery_text">Tap to open MusicFree</string>
     <!-- 车机 / 系统浏览树 -->
     <string name="media_library_queue">Now playing</string>
     <string name="media_library_favorite">Favorites</string>

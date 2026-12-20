@@ -18,6 +18,19 @@ export interface SourceRepairResult {
     readonly checked: number;
     readonly repaired: number;
     readonly failed: number;
+    /** 被用户取消提前收尾；已匹配的批次仍已写回 */
+    readonly aborted: boolean;
+}
+
+/** 修复进度：total 为 null 表示还在读取歌单，processed 为已处理完的在线曲数 */
+export interface SourceRepairProgress {
+    readonly processed: number;
+    readonly total: number | null;
+}
+
+/** 单轮修复的观察与取消选项 */
+export interface SourceRepairOptions {
+    onProgress?(progress: SourceRepairProgress): void;
 }
 
 /** 手动换源成功后的落点：队列 / 歌单 / 历史各改了什么，未命中任何容器时直接播放 */
@@ -50,11 +63,15 @@ export interface ISourceRepair {
      * 匹配成功后原位替换音源，保留原曲的歌名 / 歌手，专辑 / 封面 / 时长等改用命中曲的元数据
      *
      * @param preferredPlatforms 优先来源平台 ID（含本地 wire 值）；不传 / 传空数组时保持本地优先、插件顺序兜底
+     * @param options 进度回调；取消走 cancelRepair(playlistId)
      */
     repairLocalPlaylist(
         playlistId: string,
         preferredPlatforms?: readonly string[],
+        options?: SourceRepairOptions,
     ): Promise<SourceRepairResult>;
+    /** 取消该歌单在跑的一轮修复；已匹配的批次照常写回，结果带 aborted 标记 */
+    cancelRepair(playlistId: string): void;
     /** 该歌单是否已有一轮修复在跑（防重复点击） */
     isRepairing(playlistId: string): boolean;
     /**
