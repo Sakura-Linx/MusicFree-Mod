@@ -1496,6 +1496,7 @@ export {
     usePlugins,
     useSearchablePlugins,
     usePluginsWithMethods,
+    useDisabledPlugins,
     usePluginEnabled,
     usePluginUserVariables,
     usePluginAlternative,

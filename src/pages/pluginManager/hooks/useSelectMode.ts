@@ -3,7 +3,7 @@
  * 退出或系统返回清空选择；批量卸载走确认框，批量更新复用「全部更新」的结果汇总
  */
 import { usePreventRemove } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { showToast } from '@/components/overlay';
@@ -32,6 +32,16 @@ export function useSelectMode(plugins: Plugin[]): {
 } {
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
+    // 过滤后的可见集合才是本次多选的操作范围；被筛掉的选中项不计入计数与批量动作
+    const visiblePlatforms = useMemo(
+        () => new Set(plugins.map(plugin => plugin.platform)),
+        [plugins],
+    );
+    const visibleSelected = useMemo(
+        () =>
+            new Set([...selected].filter(platform => visiblePlatforms.has(platform))),
+        [selected, visiblePlatforms],
+    );
 
     const enter = useCallback((preselect?: string) => {
         setSelected(preselect ? new Set([preselect]) : new Set());
@@ -59,7 +69,7 @@ export function useSelectMode(plugins: Plugin[]): {
         });
     }, []);
 
-    // 已全选则再次点击清空，否则选中全部
+    // 已全选则再次点击清空，否则选中全部可见插件
     const allSelected =
         plugins.length > 0 && plugins.every(p => selected.has(p.platform));
     const toggleAll = useCallback(() => {
@@ -74,14 +84,14 @@ export function useSelectMode(plugins: Plugin[]): {
     usePreventRemove(selecting, exit);
 
     const uninstallSelected = useCallback(() => {
-        const platforms = [...selected];
+        const platforms = [...visibleSelected];
         if (platforms.length > 0) {
             confirmAndUninstall(platforms, exit).catch(() => {});
         }
-    }, [selected, exit]);
+    }, [visibleSelected, exit]);
 
     const updateSelected = useCallback(() => {
-        const platforms = [...selected];
+        const platforms = [...visibleSelected];
         if (platforms.length === 0) {
             return;
         }
@@ -94,11 +104,11 @@ export function useSelectMode(plugins: Plugin[]): {
             return;
         }
         exit();
-    }, [selected, exit]);
+    }, [visibleSelected, exit]);
 
     return {
         selecting,
-        selected,
+        selected: visibleSelected,
         allSelected,
         enter,
         exit,

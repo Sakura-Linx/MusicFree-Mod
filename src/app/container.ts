@@ -13,6 +13,7 @@ import { FloatingLyric, provideFloatingLyric } from '@/core/floatingLyric';
 import { History, provideHistory } from '@/core/history';
 import { LocalMusic, provideLocalMusic } from '@/core/localMusic';
 import { Lyric, provideLyric } from '@/core/lyric';
+import { MediaHealth, provideMediaHealth } from '@/core/mediaHealth';
 import { MediaLibrary, provideMediaLibrary } from '@/core/mediaLibrary';
 import { MediaMeta, provideMediaMeta } from '@/core/mediaMeta';
 import { Player, providePlayer } from '@/core/player';
@@ -134,6 +135,20 @@ export function assembleContainer(): void {
             config,
             player,
             history,
+        }),
+    );
+
+    // —— 媒体健康：歌单可播放性检测 / 插件可用性测试 / 批量设为待匹配 ——
+    provideMediaHealth(
+        new MediaHealth({
+            playlist,
+            plugins: pluginManager,
+            localMusic,
+            downloads: download,
+            history,
+            player,
+            mediaMeta,
+            config,
         }),
     );
 

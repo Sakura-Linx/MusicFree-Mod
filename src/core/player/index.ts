@@ -17,12 +17,14 @@ import {
     isLocalPlatform,
     isSameMediaRef,
     mediaKey,
+    QUALITY_KEYS,
 } from '@/utils/media';
 
+import { localAudioFileCache } from './localAudioCache';
 import { PlayQueue } from './queue';
 import { PlayerSession } from './session';
 import { SlotController } from './slots';
-import { SourceCache } from './sourceCache';
+import { SourceCache, sourceCacheKey } from './sourceCache';
 import { SourceResolver } from './sourceResolver';
 import {
     getPlaybackState as readPlaybackState,
@@ -196,6 +198,19 @@ export class Player implements IPlayer {
         await this.setup();
         await audioEngine.clearCache();
         return audioEngine.getCacheSize();
+    }
+
+    async clearMediaCache(ref: MediaRef): Promise<void> {
+        for (const quality of QUALITY_KEYS) {
+            const cacheKey = sourceCacheKey(ref, quality);
+            this.#cache.invalidate(cacheKey);
+            this.#cache.forgetStreamType(cacheKey);
+            await localAudioFileCache.remove({
+                platform: ref.platform,
+                id: ref.id,
+                cacheKey,
+            });
+        }
     }
 
     // —— 播放控制 ——

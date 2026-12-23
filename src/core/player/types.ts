@@ -103,6 +103,8 @@ export interface IPlayer {
     getStreamingCacheSize(): Promise<number>;
     /** 清空 progressive 流式缓存，并返回清理后的实际剩余字节 */
     clearStreamingCache(): Promise<number>;
+    /** 清除某首曲的所有音质源缓存与完整音频文件缓存（批量设为待匹配时清旧身份关联） */
+    clearMediaCache(ref: MediaRef): Promise<void>;
 
     // —— 播放控制 ——
 

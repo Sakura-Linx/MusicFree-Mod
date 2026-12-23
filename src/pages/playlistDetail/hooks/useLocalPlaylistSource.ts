@@ -1,4 +1,4 @@
-import { useNavigation, usePreventRemove } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -14,19 +14,16 @@ import { useSearchablePlugins } from '@/core/plugin';
 import {
     getPreferredRepairSources,
     setPreferredRepairSources,
-    sourceRepair,
 } from '@/core/sourceRepair';
 import { useT } from '@/i18n';
 import { isLocalPlatform, LOCAL_MEDIA_PLATFORM } from '@/utils/media';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { showRepairSourcePanel } from '@/widgets/overlays/RepairSourcePanel';
-
 import {
-    beginSourceRepair,
-    endSourceRepair,
-    reportSourceRepairProgress,
-    useIsSourceRepairing,
-} from '../store';
+    showSongTaskPanel,
+    startSongTask,
+    useRunningSongTask,
+} from '@/widgets/songTask';
 
 import type {
     CollectionHeader,
@@ -70,7 +67,7 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
         phase: 'loading',
     });
     const [reloadToken, setReloadToken] = useState(0);
-    const repairing = useIsSourceRepairing(id);
+    const runningTask = useRunningSongTask();
     // 修复来源候选：已启用、能搜音乐、能取音源的插件；本地恒可用，排在插件前
     const searchablePlugins = useSearchablePlugins('music');
 
@@ -192,14 +189,32 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
             disabled: degraded,
             onPress: () => navigation.navigate('EditPlaylistInfo', { id }),
         });
-        // 修复歌曲源：只修在线曲目；面板先报待检查数量、收集优先来源，跑完按结果给 toast
+        // 检测歌单：逐首检查可播放性，进度与结果走全局浮层
+        overflowActions.push({
+            label: t('playlistDetail.detect'),
+            icon: 'circle-check',
+            disabled: degraded,
+            onPress: () => {
+                if (runningTask?.kind === 'detect' && runningTask.playlistId === id) {
+                    showSongTaskPanel();
+                    return;
+                }
+                const list = detail.musicList ?? [];
+                if (list.length === 0) {
+                    showToast(t('songTask.detect.empty'));
+                    return;
+                }
+                startSongTask({ kind: 'detect', playlistId: id });
+            },
+        });
+        // 修复歌曲源：只修在线曲目；面板先报待检查数量、收集优先来源，执行与进度统一走全局任务
         overflowActions.push({
             label: t('playlistDetail.repairSource.action'),
             icon: 'refresh-cw',
-            disabled: degraded || repairing,
+            disabled: degraded,
             onPress: () => {
-                if (repairing) {
-                    showToast(t('playlistDetail.repairSource.busy'));
+                if (runningTask?.kind === 'repair' && runningTask.playlistId === id) {
+                    showSongTaskPanel();
                     return;
                 }
                 const onlineCount = (detail.musicList ?? []).filter(
@@ -237,57 +252,11 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                             return;
                         }
                         setPreferredRepairSources(selected);
-                        beginSourceRepair(id);
-                        sourceRepair
-                            .repairLocalPlaylist(id, selected, {
-                                onProgress: progress =>
-                                    reportSourceRepairProgress(id, progress),
-                            })
-                            .then(result => {
-                                if (result.aborted) {
-                                    showToast(
-                                        t(
-                                            'playlistDetail.repairSource.stopped',
-                                            { count: result.repaired },
-                                        ),
-                                        { type: 'info' },
-                                    );
-                                    return;
-                                }
-                                if (
-                                    result.repaired === 0 &&
-                                    result.failed === 0
-                                ) {
-                                    showToast(
-                                        t('playlistDetail.repairSource.noop'),
-                                    );
-                                } else if (result.failed > 0) {
-                                    showToast(
-                                        t(
-                                            'playlistDetail.repairSource.partial',
-                                            {
-                                                repaired: result.repaired,
-                                                failed: result.failed,
-                                            },
-                                        ),
-                                        { type: 'warning' },
-                                    );
-                                } else {
-                                    showToast(
-                                        t('playlistDetail.repairSource.done', {
-                                            count: result.repaired,
-                                        }),
-                                        { type: 'success' },
-                                    );
-                                }
-                            })
-                            .catch(() =>
-                                showToast(
-                                    t('playlistDetail.repairSource.failed'),
-                                    { type: 'error' },
-                                ),
-                            )
-                            .finally(() => endSourceRepair(id));
+                        startSongTask({
+                            kind: 'repair',
+                            playlistId: id,
+                            preferredPlatforms: selected,
+                        });
                     })
                     .catch(() => {});
             },
@@ -309,26 +278,6 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
         : phase === 'missing' || phase === 'error'
         ? 'error'
         : 'loading';
-
-    // 修复在跑时拦截返回：停止匹配或继续在后台匹配后离开；弹窗关掉则留在本页
-    usePreventRemove(repairing, ({ data }) => {
-        showConfirmDialog({
-            title: t('playlistDetail.repairSource.leaveTitle'),
-            message: t('playlistDetail.repairSource.leaveMessage'),
-            confirmText: t('playlistDetail.repairSource.leaveContinue'),
-            cancelText: t('playlistDetail.repairSource.leaveStop'),
-        })
-            .then(ok => {
-                if (ok === undefined) {
-                    return;
-                }
-                if (!ok) {
-                    sourceRepair.cancelRepair(id);
-                }
-                navigation.dispatch(data.action);
-            })
-            .catch(() => {});
-    });
 
     return {
         kind: 'playlist',

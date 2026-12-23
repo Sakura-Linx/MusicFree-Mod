@@ -26,6 +26,7 @@ import {
 } from './lib/sources';
 
 import type { MediaRowContent } from '@/components/ui/reorderableMediaList/types';
+import type { PendingReplacement } from '@/core/mediaHealth';
 import type { MusicItem } from '@/types';
 
 export type { MusicSelectionParams };
@@ -60,15 +61,32 @@ export default function MusicSelectionScreen() {
         () => showToast(t('feedback.operationFailed'), { type: 'error' }),
         [t],
     );
-    const { status, items, canReorder, moveItem, applyRemoved, retry } =
-        useEditableList(source, mediaKey, onWriteFailed);
+    const {
+        status,
+        items,
+        canReorder,
+        moveItem,
+        applyRemoved,
+        applyReplaced,
+        retry,
+    } = useEditableList(source, mediaKey, onWriteFailed);
     const selection = useSelectionMode(items, mediaKey);
     // 删除落地后同步快照（按 key）；选中集按 items 派生，失效 key 自动剔除
     const onRemoved = useCallback(
         (removed: readonly MusicItem[]) => applyRemoved(removed.map(mediaKey)),
         [applyRemoved],
     );
-    const actions = useBatchActions(source, onRemoved);
+    const onReplaced = useCallback(
+        (replacements: readonly PendingReplacement[]) =>
+            applyReplaced(
+                replacements.map(({ from, item }) => ({
+                    fromKey: mediaKey(from),
+                    next: item,
+                })),
+            ),
+        [applyReplaced],
+    );
+    const actions = useBatchActions(source, onRemoved, onReplaced);
 
     // 投影：曲名 + 「歌手 - 专辑」（缺歌手回退未知歌手）+ 音源平台标签
     const getItemContent = useCallback(

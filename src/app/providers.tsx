@@ -26,6 +26,7 @@ import { useScreenReaderEnabled } from '@/hooks/useScreenReaderEnabled';
 import { t } from '@/i18n';
 import { navigationRef } from '@/infra/navigation';
 import { colord } from '@/utils/color';
+import { SongTaskEntry, SongTaskPanel } from '@/widgets/songTask';
 
 import { createFocusChangeFilter } from './navigation/focusChange';
 import { installQueryCacheLimit } from './queryCacheLimit';
@@ -149,6 +150,9 @@ export function Providers({ children }: { children: ReactNode }) {
                             blurTarget={blurTarget}
                             onRenderError={onOverlayRenderError}
                         />
+                        {/* 全局歌曲任务浮层与入口：非阻断，隐藏后由入口恢复 */}
+                        <SongTaskEntry />
+                        <SongTaskPanel />
                     </QueryClientProvider>
                 </SafeAreaProvider>
             </KeyboardProvider>

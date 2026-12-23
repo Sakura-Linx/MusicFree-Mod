@@ -4,7 +4,6 @@ import { Screen } from '@/components/layout/Screen';
 import { MusicBar } from '@/widgets/MusicBar';
 import { MusicCollectionDetail } from '@/widgets/musicCollectionDetail/MusicCollectionDetail';
 
-import { RepairProgressBanner } from './components/RepairProgressBanner';
 import { useLocalPlaylistSource } from './hooks/useLocalPlaylistSource';
 
 /** 本地歌单详情页的路由参数：歌单 id（favorite 用 FAVORITE_PLAYLIST_ID）；本页 own、routes.ts 组装进路由表 */
@@ -24,7 +23,6 @@ export default function PlaylistDetailScreen() {
     return (
         <Screen edges={[]} statusBar={false}>
             <MusicCollectionDetail source={source} />
-            <RepairProgressBanner playlistId={route.params.id} />
             <MusicBar />
         </Screen>
     );

@@ -11,6 +11,13 @@ export interface EditableListSource<T> {
     reorder?: (order: readonly T[]) => Promise<void>;
 }
 
+export interface EditableReplacement<T> {
+    /** 原条目 key */
+    fromKey: string;
+    /** 替换后的新条目 */
+    next: T;
+}
+
 export interface EditableList<T> {
     /** ready 渲染列表、error 渲染占位、loading 渲染骨架 */
     status: 'loading' | 'error' | 'ready';
@@ -22,6 +29,8 @@ export interface EditableList<T> {
     moveItem: (event: ReorderEvent) => void;
     /** 已在来源侧移除后，同步移出本地快照 */
     applyRemoved: (removedKeys: readonly string[]) => void;
+    /** 已在来源侧替换条目后，原位更新本地快照 */
+    applyReplaced: (replacements: readonly EditableReplacement<T>[]) => void;
     /** 首屏加载失败时重试 */
     retry: () => void;
 }
@@ -128,6 +137,22 @@ export function useEditableList<T>(
         [keyOf],
     );
 
+    const applyReplaced = useCallback(
+        (replacements: readonly EditableReplacement<T>[]) => {
+            if (replacements.length === 0) {
+                return;
+            }
+            const nextByKey = new Map(
+                replacements.map(entry => [entry.fromKey, entry.next]),
+            );
+            const replace = (list: readonly T[]): T[] =>
+                list.map(item => nextByKey.get(keyOf(item)) ?? item);
+            committedRef.current = replace(committedRef.current);
+            setItems(prev => replace(prev));
+        },
+        [keyOf],
+    );
+
     const retry = useCallback(() => setReloadToken(n => n + 1), []);
 
     return {
@@ -136,6 +161,7 @@ export function useEditableList<T>(
         canReorder: source.reorder != null,
         moveItem,
         applyRemoved,
+        applyReplaced,
         retry,
     };
 }

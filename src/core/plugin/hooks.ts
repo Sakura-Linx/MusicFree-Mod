@@ -87,6 +87,12 @@ function subscribeDisabled(onStoreChange: () => void): () => void {
     return () => listener.remove();
 }
 
+/** 已关闭插件集合（响应启停变化，供插件管理筛选已关闭来源） */
+export function useDisabledPlugins(): ReadonlySet<string> {
+    const [disabled] = useMMKVObject<string[]>(DISABLED_KEY, pluginMetaStore);
+    return useMemo(() => new Set(disabled ?? []), [disabled]);
+}
+
 /**
  * 单插件启用态（细粒度：只重渲染状态真变的行）
  * disabledPlugins 是冻结的数组键；快照返 boolean，React 对未变的行 bail-out

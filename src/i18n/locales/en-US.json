@@ -444,6 +444,7 @@
         "edit": "Edit info",
         "delete": "Delete playlist",
         "deleteConfirm": "Delete the playlist “{name}”?",
+        "detect": "Check",
         "repairSource": {
             "action": "Repair sources",
             "empty": "This playlist has no online songs",
@@ -475,6 +476,72 @@
         },
         "hint": "Checked sources are searched first; other enabled plugins are used as a fallback",
         "local": "Local"
+    },
+    "songTask": {
+        "kind": {
+            "repair": "Source repair",
+            "detect": "Playability check",
+            "pluginTest": "Plugin test"
+        },
+        "entry": {
+            "running": "{name} in progress",
+            "result": "{name} finished · tap to view"
+        },
+        "action": {
+            "confirm": "Confirm",
+            "cancel": "Cancel",
+            "wait": "Wait",
+            "stop": "Stop",
+            "hide": "Hide",
+            "yes": "Yes",
+            "no": "No"
+        },
+        "conflict": {
+            "title": "A task is already running",
+            "message": "{running} is running. Interrupt it and start {next}?"
+        },
+        "queued": "Queued: {name}",
+        "queuedCount": {
+            "one": "{count} more task waiting",
+            "other": "{count} more tasks waiting"
+        },
+        "alreadyQueued": "This task is already queued",
+        "failed": "{name} failed. Try again later",
+        "detect": {
+            "empty": "This playlist has no songs yet",
+            "preparing": "Preparing playlist…",
+            "progress": "Checking {current} of {total}…",
+            "cancelled": "Check stopped",
+            "doneToast": "Check complete: {playable} playable, {failed} unplayable",
+            "resultTitle": "Check complete",
+            "resultStats": "Checked {checked}, {playable} playable, {failed} unplayable",
+            "resultAsk": "Set these {failed} songs as unmatched?"
+        },
+        "repair": {
+            "preparing": "Preparing playlist…",
+            "progress": "Repairing {current} of {total}…",
+            "resultTitle": "Repair complete",
+            "resultStats": "Checked {checked}, repaired {repaired}, {failed} still without a playable source"
+        },
+        "pluginTest": {
+            "preparing": "Collecting samples…",
+            "progress": "Testing {current} of {total} plugins…",
+            "noEnabled": "No enabled plugins to test",
+            "stopped": "Test stopped; {closed} plugins disabled",
+            "doneToast": "Test complete: {kept} kept, {closed} disabled",
+            "resultTitle": "Plugin test complete",
+            "resultStats": "Tested {tested} plugins: {kept} kept, {closed} disabled ({noSamples} had no samples)"
+        },
+        "pending": {
+            "success": {
+                "one": "Set {count} song as pending",
+                "other": "Set {count} songs as pending"
+            },
+            "partial": "Set {converted} as pending; skipped {skipped}",
+            "partialFailed": "Set {converted} as pending; {failed} failed",
+            "allSkipped": "Nothing to convert; skipped {skipped} songs",
+            "failed": "Failed to set pending. Try again later"
+        }
     },
     "musicSelection": {
         "selectedCount": {
@@ -516,6 +583,7 @@
         "actions": {
             "playNext": "Play next",
             "addToPlaylist": "Add to playlist",
+            "setPending": "Set pending",
             "remove": "Remove"
         }
     },
@@ -1229,9 +1297,13 @@
         "menu": {
             "updateAll": "Update plugins",
             "syncSubscriptions": "Sync subscriptions",
+            "testPlugins": "Test plugin availability",
+            "showClosedOnly": "Show disabled sources",
+            "showAll": "Show all plugins",
             "multiSelect": "Batch manage",
             "subscriptions": "Subscriptions"
         },
+        "noClosedPlugins": "No disabled plugins",
         "updating": "Updating plugins…",
         "syncing": "Syncing subscriptions…",
         "opInProgress": "A plugin operation is already in progress",
@@ -1287,6 +1359,7 @@
         },
         "uninstalled": "Uninstalled {platform}",
         "title": "Plugins",
+        "closedOnlyTitle": "Disabled plugins",
         "empty": "No plugins installed yet",
         "redirectStatus": "Source redirected to {name}",
         "noCapabilities": "No supported features",

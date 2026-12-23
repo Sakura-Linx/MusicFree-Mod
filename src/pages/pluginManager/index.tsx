@@ -1,6 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppBar } from '@/components/layout/AppBar';
@@ -10,7 +10,11 @@ import { Screen } from '@/components/layout/Screen';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
 import { Spinner } from '@/components/ui/Spinner';
 import { Text } from '@/components/ui/Text';
-import { pluginManager, usePlugins } from '@/core/plugin';
+import {
+    pluginManager,
+    useDisabledPlugins,
+    usePlugins,
+} from '@/core/plugin';
 import { borderWidth, layout, space, useColors } from '@/design';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useContentColumn } from '@/hooks/useContentColumn';
@@ -18,6 +22,7 @@ import { useLayoutClass } from '@/hooks/useLayoutClass';
 import { useT } from '@/i18n';
 import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 import { PluginDetails } from '@/widgets/PluginDetails';
+import { startSongTask } from '@/widgets/songTask';
 
 import { PluginRow } from './components/PluginRow';
 import { useAddPlugin } from './hooks/useAddPlugin';
@@ -52,8 +57,19 @@ export default function PluginManagerScreen() {
     const { promptAdd, installing } = useAddPlugin();
     const { updateAll, updating } = useUpdateAllPlugins();
     const { syncSubscriptions, syncing } = useSyncSubscriptions();
+    const disabledPlugins = useDisabledPlugins();
+    const [closedOnly, setClosedOnly] = useState(false);
+    const visiblePlugins = useMemo(
+        () =>
+            closedOnly
+                ? plugins.filter(plugin =>
+                      disabledPlugins.has(plugin.platform),
+                  )
+                : plugins,
+        [closedOnly, plugins, disabledPlugins],
+    );
     const sort = useSortMode(plugins);
-    const select = useSelectMode(plugins);
+    const select = useSelectMode(visiblePlugins);
     const busy = installing || updating || syncing;
     // 忙碌提示文案：安装 / 同步 / 更新三态择一，兼作无障碍标签
     const busyLabel = t(
@@ -82,9 +98,31 @@ export default function PluginManagerScreen() {
                     disabled: !hasSubscriptions,
                 },
                 {
+                    icon: 'gauge',
+                    label: t('pluginManager.menu.testPlugins'),
+                    onPress: () => startSongTask({ kind: 'pluginTest' }),
+                    separatorBefore: true,
+                    disabled: busy || plugins.length === 0,
+                },
+                {
+                    icon: 'sliders-vertical',
+                    label: closedOnly
+                        ? t('pluginManager.menu.showAll')
+                        : t('pluginManager.menu.showClosedOnly'),
+                    onPress: () => setClosedOnly(prev => !prev),
+                    toggle: true,
+                    selected: closedOnly,
+                    disabled:
+                        plugins.length === 0 ||
+                        (!closedOnly && disabledPlugins.size === 0),
+                },
+                {
                     icon: 'arrow-up-down',
                     label: t('pluginManager.sorting.title'),
-                    onPress: () => sort.enter(),
+                    onPress: () => {
+                        setClosedOnly(false);
+                        sort.enter();
+                    },
                     separatorBefore: true,
                     // 安装/更新/同步中，以及插件少于 2 个时置灰；保留条目以维持菜单结构
                     disabled: busy || plugins.length < 2,
@@ -94,7 +132,7 @@ export default function PluginManagerScreen() {
                     label: t('pluginManager.menu.multiSelect'),
                     onPress: () => select.enter(),
                     // 无插件时置灰；批量管理本身不改动插件，忙碌中仍可进入
-                    disabled: plugins.length === 0,
+                    disabled: visiblePlugins.length === 0,
                 },
                 {
                     icon: 'rss',
@@ -108,15 +146,15 @@ export default function PluginManagerScreen() {
 
     // 横屏：列表常驻左侧同一父节点（切排序 / 多选不重挂、不丢滚动位）；只有 normal 态才有右栏详情，
     // 排序 / 多选是短任务，列表铺满整宽
-    const landscape = layoutClass === 'tabletLandscape' && plugins.length > 0;
+    const landscape = layoutClass === 'tabletLandscape' && visiblePlugins.length > 0;
     const wide = landscape && !sort.sorting && !select.selecting;
     const activePlatform =
-        wide && plugins.some(p => p.platform === selectedPlatform)
+        wide && visiblePlugins.some(p => p.platform === selectedPlatform)
             ? selectedPlatform
-            : plugins[0]?.platform;
+            : visiblePlugins[0]?.platform;
 
     // 各态共用同一个 FlashList，切换模式时不重新挂载列表；行根据当前模式切换渲染
-    const data = sort.sorting ? sort.orderedPlugins : plugins;
+    const data = sort.sorting ? sort.orderedPlugins : visiblePlugins;
     const renderRow = ({ item, index }: { item: Plugin; index: number }) => {
         const row = sort.sorting ? (
             <PluginRow
@@ -215,7 +253,11 @@ export default function PluginManagerScreen() {
                 <AppBar
                     // 横屏双栏时顶栏通栏（返回键落在左栏边线），单列时对齐内容列
                     contentWidth={wide ? undefined : 'list'}
-                    title={t('pluginManager.title')}
+                    title={
+                        closedOnly
+                            ? t('pluginManager.closedOnlyTitle')
+                            : t('pluginManager.title')
+                    }
                     leading={back}
                     actions={[
                         {
@@ -244,10 +286,25 @@ export default function PluginManagerScreen() {
                     </Text>
                 </View>
             ) : null}
-            {!sort.sorting && !select.selecting && plugins.length === 0 ? (
+            {!sort.sorting &&
+            !select.selecting &&
+            plugins.length === 0 ? (
                 <ContentUnavailable
                     icon="inbox"
                     title={t('pluginManager.empty')}
+                    style={styles.empty}
+                />
+            ) : !sort.sorting &&
+              !select.selecting &&
+              closedOnly &&
+              visiblePlugins.length === 0 ? (
+                <ContentUnavailable
+                    icon="circle-check"
+                    title={t('pluginManager.noClosedPlugins')}
+                    action={{
+                        label: t('pluginManager.menu.showAll'),
+                        onPress: () => setClosedOnly(false),
+                    }}
                     style={styles.empty}
                 />
             ) : landscape ? (

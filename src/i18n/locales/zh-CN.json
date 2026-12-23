@@ -423,6 +423,7 @@
         "edit": "编辑信息",
         "delete": "删除歌单",
         "deleteConfirm": "确定删除歌单「{name}」吗？",
+        "detect": "检测",
         "repairSource": {
             "action": "修复歌曲源",
             "empty": "这个歌单里没有在线歌曲",
@@ -451,6 +452,70 @@
         },
         "hint": "勾选的来源优先搜索；都找不到时，再用其它已启用插件兜底",
         "local": "本地"
+    },
+    "songTask": {
+        "kind": {
+            "repair": "修复歌曲源",
+            "detect": "检测歌曲",
+            "pluginTest": "测试插件"
+        },
+        "entry": {
+            "running": "{name}进行中",
+            "result": "{name}已完成，点按查看"
+        },
+        "action": {
+            "confirm": "确认",
+            "cancel": "取消",
+            "wait": "等待执行",
+            "stop": "停止",
+            "hide": "隐藏",
+            "yes": "是",
+            "no": "否"
+        },
+        "conflict": {
+            "title": "有任务正在进行",
+            "message": "{running}任务进行中，是否中断并执行{next}？"
+        },
+        "queued": "已加入等待队列：{name}",
+        "queuedCount": {
+            "other": "还有 {count} 个任务等待执行"
+        },
+        "alreadyQueued": "该任务已在等待队列中",
+        "failed": "{name}失败，请稍后再试",
+        "detect": {
+            "empty": "这个歌单里还没有歌曲",
+            "preparing": "正在读取歌单…",
+            "progress": "正在检测第 {current} / {total} 首…",
+            "cancelled": "已停止检测",
+            "doneToast": "检测完成：{playable} 首可播放，{failed} 首无法播放",
+            "resultTitle": "检测完成",
+            "resultStats": "已检测 {checked} 首，{playable} 首可播放，{failed} 首无法播放",
+            "resultAsk": "是否将这 {failed} 首设为未匹配？"
+        },
+        "repair": {
+            "preparing": "正在读取歌单…",
+            "progress": "正在修复第 {current} / {total} 首…",
+            "resultTitle": "修复完成",
+            "resultStats": "已检查 {checked} 首，修复 {repaired} 首，{failed} 首未找到可用音源"
+        },
+        "pluginTest": {
+            "preparing": "正在收集样本…",
+            "progress": "正在测试第 {current} / {total} 个插件…",
+            "noEnabled": "没有可测试的已启用插件",
+            "stopped": "已停止测试，共关闭 {closed} 个插件",
+            "doneToast": "测试完成：保留 {kept} 个，关闭 {closed} 个",
+            "resultTitle": "插件测试完成",
+            "resultStats": "已测试 {tested} 个插件：保留 {kept} 个，关闭 {closed} 个（其中无样本 {noSamples} 个）"
+        },
+        "pending": {
+            "success": {
+                "other": "已将 {count} 首歌曲设为待匹配"
+            },
+            "partial": "已设为待匹配 {converted} 首，跳过 {skipped} 首",
+            "partialFailed": "已设为待匹配 {converted} 首，{failed} 首转换失败",
+            "allSkipped": "所选歌曲无需转换，已跳过 {skipped} 首",
+            "failed": "设为待匹配失败，请稍后再试"
+        }
     },
     "musicSelection": {
         "selectedCount": {
@@ -484,6 +549,7 @@
         "actions": {
             "playNext": "下一首播放",
             "addToPlaylist": "添加到歌单",
+            "setPending": "设为待匹配",
             "remove": "移除"
         }
     },
@@ -1175,9 +1241,13 @@
         "menu": {
             "updateAll": "更新插件",
             "syncSubscriptions": "同步订阅源",
+            "testPlugins": "测试插件可用性",
+            "showClosedOnly": "筛选已关闭源",
+            "showAll": "显示全部插件",
             "multiSelect": "批量管理",
             "subscriptions": "订阅源管理"
         },
+        "noClosedPlugins": "没有已关闭的插件",
         "updating": "正在更新插件…",
         "syncing": "正在同步订阅源…",
         "opInProgress": "已有插件操作进行中，请稍候",
@@ -1229,6 +1299,7 @@
         },
         "uninstalled": "已卸载「{platform}」",
         "title": "插件管理",
+        "closedOnlyTitle": "已关闭的插件",
         "empty": "还没有安装任何插件",
         "redirectStatus": "音源重定向至：{name}",
         "noCapabilities": "未提供可用功能",

@@ -1,10 +1,13 @@
 import { showToast } from '@/components/overlay';
 import { download, isDownloadSupported } from '@/core/download';
+import { mediaHealth } from '@/core/mediaHealth';
 import { player } from '@/core/player';
 import { useT } from '@/i18n';
 import { showAddToPlaylistPanel } from '@/widgets/overlays/AddToPlaylistPanel';
+import { showPendingToast } from '@/widgets/songTask';
 
 import type { BatchAction, MusicSelectionSource } from '../lib/sources';
+import type { PendingReplacement } from '@/core/mediaHealth';
 import type { MusicItem } from '@/types';
 
 /**
@@ -15,12 +18,33 @@ import type { MusicItem } from '@/types';
 export function useBatchActions(
     source: MusicSelectionSource,
     onRemoved: (removed: readonly MusicItem[]) => void,
+    onReplaced: (replacements: readonly PendingReplacement[]) => void,
 ): readonly BatchAction[] {
     const t = useT();
     const failed = () =>
         showToast(t('feedback.operationFailed'), { type: 'error' });
 
     const actions: BatchAction[] = [
+        {
+            icon: 'circle-help',
+            label: t('musicSelection.actions.setPending'),
+            execute: async items => {
+                try {
+                    const result = await mediaHealth.setPending(items);
+                    showPendingToast(result);
+                    if (result.replacements.length > 0) {
+                        onReplaced(result.replacements);
+                    }
+                    return {
+                        disposition: 'stay',
+                        applied: result.converted > 0,
+                    };
+                } catch {
+                    showToast(t('songTask.pending.failed'), { type: 'error' });
+                    return { disposition: 'stay', applied: false };
+                }
+            },
+        },
         {
             icon: 'list-start',
             label: t('musicSelection.actions.playNext'),

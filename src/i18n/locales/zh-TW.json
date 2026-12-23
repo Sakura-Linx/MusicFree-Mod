@@ -423,6 +423,7 @@
         "edit": "編輯資訊",
         "delete": "刪除歌單",
         "deleteConfirm": "確定刪除歌單「{name}」嗎？",
+        "detect": "檢測",
         "repairSource": {
             "action": "修復歌曲來源",
             "empty": "這個歌單裡沒有線上歌曲",
@@ -451,6 +452,70 @@
         },
         "hint": "勾選的來源優先搜尋；都找不到時，再用其他已啟用的外掛兜底",
         "local": "本地"
+    },
+    "songTask": {
+        "kind": {
+            "repair": "修復歌曲來源",
+            "detect": "檢測歌曲",
+            "pluginTest": "測試外掛"
+        },
+        "entry": {
+            "running": "{name}進行中",
+            "result": "{name}已完成，點按查看"
+        },
+        "action": {
+            "confirm": "確認",
+            "cancel": "取消",
+            "wait": "等待執行",
+            "stop": "停止",
+            "hide": "隱藏",
+            "yes": "是",
+            "no": "否"
+        },
+        "conflict": {
+            "title": "有任務正在進行",
+            "message": "{running}任務進行中，是否中斷並執行{next}？"
+        },
+        "queued": "已加入等待佇列：{name}",
+        "queuedCount": {
+            "other": "還有 {count} 個任務等待執行"
+        },
+        "alreadyQueued": "該任務已在等待佇列中",
+        "failed": "{name}失敗，請稍後再試",
+        "detect": {
+            "empty": "這個歌單裡還沒有歌曲",
+            "preparing": "正在讀取歌單…",
+            "progress": "正在檢測第 {current} / {total} 首…",
+            "cancelled": "已停止檢測",
+            "doneToast": "檢測完成：{playable} 首可播放，{failed} 首無法播放",
+            "resultTitle": "檢測完成",
+            "resultStats": "已檢測 {checked} 首，{playable} 首可播放，{failed} 首無法播放",
+            "resultAsk": "是否將這 {failed} 首設為未配對？"
+        },
+        "repair": {
+            "preparing": "正在讀取歌單…",
+            "progress": "正在修復第 {current} / {total} 首…",
+            "resultTitle": "修復完成",
+            "resultStats": "已檢查 {checked} 首，修復 {repaired} 首，{failed} 首找不到可用音源"
+        },
+        "pluginTest": {
+            "preparing": "正在收集樣本…",
+            "progress": "正在測試第 {current} / {total} 個外掛…",
+            "noEnabled": "沒有可測試的已啟用外掛",
+            "stopped": "已停止測試，共關閉 {closed} 個外掛",
+            "doneToast": "測試完成：保留 {kept} 個，關閉 {closed} 個",
+            "resultTitle": "外掛測試完成",
+            "resultStats": "已測試 {tested} 個外掛：保留 {kept} 個，關閉 {closed} 個（其中無樣本 {noSamples} 個）"
+        },
+        "pending": {
+            "success": {
+                "other": "已將 {count} 首歌曲設為待配對"
+            },
+            "partial": "已設為待配對 {converted} 首，跳過 {skipped} 首",
+            "partialFailed": "已設為待配對 {converted} 首，{failed} 首轉換失敗",
+            "allSkipped": "所選歌曲無需轉換，已跳過 {skipped} 首",
+            "failed": "設為待配對失敗，請稍後再試"
+        }
     },
     "musicSelection": {
         "selectedCount": {
@@ -484,6 +549,7 @@
         "actions": {
             "playNext": "下一首播放",
             "addToPlaylist": "新增至歌單",
+            "setPending": "設為待配對",
             "remove": "移除"
         }
     },
@@ -1175,9 +1241,13 @@
         "menu": {
             "updateAll": "更新插件",
             "syncSubscriptions": "同步訂閱源",
+            "testPlugins": "測試插件可用性",
+            "showClosedOnly": "篩選已關閉源",
+            "showAll": "顯示全部插件",
             "multiSelect": "批量管理",
             "subscriptions": "訂閱源管理"
         },
+        "noClosedPlugins": "沒有已關閉的插件",
         "updating": "正在更新插件…",
         "syncing": "正在同步訂閱源…",
         "opInProgress": "已有插件操作進行中，請稍候",
@@ -1229,6 +1299,7 @@
         },
         "uninstalled": "已解除安裝「{platform}」",
         "title": "插件管理",
+        "closedOnlyTitle": "已關閉的外掛",
         "empty": "還沒有安裝任何插件",
         "redirectStatus": "音源重定向至：{name}",
         "noCapabilities": "未提供可用功能",

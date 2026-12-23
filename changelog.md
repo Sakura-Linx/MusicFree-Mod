@@ -14,6 +14,10 @@
 - 单曲菜单可更换音源，匹配后更新歌曲信息并同步队列、歌单和历史（需要插件支持）。
 - 本地歌单排序新增「未匹配排在最上方」和「未匹配排在最下方」。
 - 修复歌曲源时可以勾选优先使用的来源，下次自动记住。
+- 支持测试插件可用性，成功率低的插件会自动关闭。
+- 插件管理支持筛选已关闭插件，方便批量删除。
+- 多选页支持批量设为待匹配，本地歌曲会自动跳过。
+- 歌单菜单新增「检测」，无法播放的歌曲可一键设为未匹配。
 
 ### 变更
 
@@ -22,7 +26,7 @@
 - 调整了桌面歌词卡的字号上限，歌词可以调得更大了（#750）
 - 精简「关于」页，移除更新检查、作者与官方渠道入口。
 - 错误日志入口移到设置页的「诊断」分区。
-- 修复歌曲源时显示进度，退出时可选择停止或继续在后台匹配。
+- 歌曲修复、歌单检测等任务改为后台进行，可隐藏进度并在入口查看。
 - 优化后台播放稳定性，华为 / 荣耀设备可在权限设置里直达后台运行管理。
 - 播放被系统中断后，下次打开应用会提示并可前往设置。
 - 优化了安装包体积。
@@ -46,6 +50,7 @@
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
 - 云端构建改为单 arm64 的 Release 包，开启 R8 裁剪、资源裁剪与 Hermes `-O`，无正式签名密钥时使用 debug 签名。
 - 移除应用更新检查模块与启动自动检查，不再请求更新清单。
+- 新增 core/mediaHealth 与全局歌曲任务层，修复 / 检测 / 插件测试共用单任务队列与全局进度浮层。
 
 ### Added
 
@@ -55,6 +60,10 @@
 - Change a song's source, refreshing its details in queue, playlists, and history (plugins required).
 - Playlist sorting gains "Unmatched first" and "Unmatched last" options.
 - When repairing sources, pick which sources to search first; the choice is remembered.
+- Test plugin availability; plugins with a low success rate are disabled automatically.
+- Filter disabled plugins in Plugin Manager for batch deletion.
+- Set selected songs as pending in batch; local songs are skipped.
+- Playlist menus now offer Check to mark unplayable songs as unmatched.
 
 ### Changed
 
@@ -63,7 +72,7 @@
 - The desktop lyrics card now has larger font size options (#750)
 - The About page is slimmer, with no update check, author info, or official channels.
 - The error log entry now lives in Settings under Diagnostics.
-- Source repair shows progress and lets you stop or keep matching in the background when leaving.
+- Repair, checks, and plugin tests run in the background; hide or reopen them from the entry.
 - More stable background playback; Huawei/Honor users get a background run settings shortcut.
 - After system reclaim interrupts playback, next launch shows a one-time settings prompt.
 - Smaller install package.
@@ -86,6 +95,7 @@
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.
 - Cloud builds now produce a single-arch arm64 release APK with R8 shrinking, resource shrinking, and Hermes `-O`, signed with the debug key when no release key is configured.
 - Removed the in-app update checker and its startup check, so no update manifest is requested.
+- Add core/mediaHealth and a global song task layer with a shared single-task queue and progress UI.
 
 ## [1.0.1] - 2026-12-06
 
