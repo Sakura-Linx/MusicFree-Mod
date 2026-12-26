@@ -21,6 +21,7 @@ import {
     useHasBlockingOverlay,
 } from '@/components/overlay';
 import { errorLog } from '@/core/errorLog';
+import { retryPluginQuery } from '@/core/plugin';
 import { useColors } from '@/design';
 import { useScreenReaderEnabled } from '@/hooks/useScreenReaderEnabled';
 import { t } from '@/i18n';
@@ -28,6 +29,7 @@ import { navigationRef } from '@/infra/navigation';
 import { colord } from '@/utils/color';
 import { SongTaskEntry, SongTaskPanel } from '@/widgets/songTask';
 
+import { DeferredInit } from './deferredInit';
 import { createFocusChangeFilter } from './navigation/focusChange';
 import { installQueryCacheLimit } from './queryCacheLimit';
 
@@ -44,7 +46,7 @@ const queryClient = new QueryClient({
             staleTime: 5 * 60 * 1000,
             // 离屏（无组件订阅）缓存保留时长，之后回收
             gcTime: 10 * 60 * 1000,
-            retry: 1,
+            retry: retryPluginQuery,
             refetchOnWindowFocus: false,
         },
     },
@@ -153,6 +155,8 @@ export function Providers({ children }: { children: ReactNode }) {
                         {/* 全局歌曲任务浮层与入口：非阻断，隐藏后由入口恢复 */}
                         <SongTaskEntry />
                         <SongTaskPanel />
+                        {/* 非关键的一次性初始化（音效包深链导入等） */}
+                        <DeferredInit />
                     </QueryClientProvider>
                 </SafeAreaProvider>
             </KeyboardProvider>

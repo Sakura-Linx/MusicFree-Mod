@@ -26,8 +26,6 @@ export interface ConfigSchema {
     'plugin.subscribeUrl': { name: string; url: string }[];
     /** 允许旧版本插件覆盖新版本插件（关 = 已装版本更新时拒装）；legacy 冻结键，其原意即此 */
     'basic.notCheckPluginVersion': boolean;
-    /** 忽略插件声明的 appVersion 范围：与当前 App 不匹配时仍安装并启用 */
-    'plugin.ignoreAppVersion': boolean;
     /** 启动时自动更新已装插件 */
     'basic.autoUpdatePlugin': boolean;
     /** 播放：使用移动网络播放（关则流量下拦截联网播放）；legacy 拼写 Celluar 冻结 */
@@ -116,6 +114,10 @@ export interface ConfigSchema {
     'floatingLyric.statusBar.backgroundOpacity': number;
     /** 状态栏条：归一化纵向锚点 0–1；此形态不可拖，由设置面板写入 */
     'floatingLyric.statusBar.positionY': number;
+    /** 状态栏条：归一化横向位置 0–1（按文字可移动的范围）；0.5 = 居中 */
+    'floatingLyric.statusBar.positionX': number;
+    /** 状态栏条：文字阴影；浅色背景配深色字时可关 */
+    'floatingLyric.statusBar.textShadow': boolean;
 
     // —— 车机与蓝牙（Android）——
     /** 把当前句写进媒体会话元数据，供车机 / 蓝牙设备显示（锁屏与通知标题随之变为歌词） */
@@ -130,6 +132,27 @@ export interface ConfigSchema {
     'audioEffect.eqPreset': string;
     /** 自定义槽：套预设前快照的自定义曲线；切回自定义时恢复，缺省 / 段数不符则全 0 */
     'audioEffect.eqCustomGains': number[];
+    // 以上四个是旧系统均衡器的键：保留不删（wire 冻结），由 core/audioEffect 的 legacyEq 一次性迁移后不再读
+
+    // —— 音效（自研音效链；读回由 core/audioEffect 再做一遍细校验）——
+    /** 均衡器：10 段增益（dB）、选中的均衡预设（缺省 = 自定义）、切到预设前的自定义曲线快照 */
+    'audioEffect.eq': {
+        gains: number[];
+        presetId?: string;
+        customGains?: number[];
+    };
+    /** 音效：选中的音效（缺省 = 无）、各预设的旋钮值（presetId → knobId → 0..1） */
+    'audioEffect.effect': {
+        presetId?: string;
+        knobs?: Record<string, Record<string, number>>;
+    };
+    /** 音量提升（dB，0 = 关闭）；不进备份：合适的值取决于设备和耳机，恢复到别的设备上可能突然变响 */
+    'audioEffect.boost': number;
+    /**
+     * 已安装音效包索引（缓存，可由 fx/packs/ 原文件重建）；形状见 core/audioEffect 的 InstalledPack
+     * 不进备份：包的 IR 原文件不随设置走（设计 §6.4 知情欠账）
+     */
+    'audioEffect.packs': unknown[];
 
     // —— 定时关闭（倒计时本身不持久化：进程没了播放也没了，恢复反而是惊吓）——
     /** 到点时若正在播歌，等它放完再停（默认开） */
@@ -140,6 +163,13 @@ export interface ConfigSchema {
     // —— 备份 ——
     /** 导出精简备份（仅本地歌单与歌曲核心信息）；关闭时保持完整备份 */
     'backup.compactExport': boolean;
+    // —— 投放（设备绑定，不进备份）——
+    /** 上次稳定投放过的设备与它可用的推流格式；面板只据此标「上次使用」，不自动连接 */
+    'cast.lastDevice': {
+        udn: string;
+        name: string;
+        format: 'flac' | 'wav' | 'l16' | null;
+    } | null;
 
     // —— WebDAV 备份（键名沿用 legacy，升级用户设置直接对上）——
     // 凭据不入备份文件（协议约定），故这三项永不进 core/backup 的 settings 白名单
@@ -184,7 +214,6 @@ export interface IConfig {
 export const configDefaults: Partial<ConfigSchema> = {
     'basic.autoUpdatePlugin': false,
     'basic.notCheckPluginVersion': false,
-    'plugin.ignoreAppVersion': false,
     'basic.useCelluarNetworkPlay': false,
     'basic.autoPlayWhenAppStart': false,
     'basic.notInterrupt': false,
@@ -220,14 +249,42 @@ export const configDefaults: Partial<ConfigSchema> = {
     'floatingLyric.statusBar.fontSize': 14,
     'floatingLyric.statusBar.backgroundOpacity': 0,
     'floatingLyric.statusBar.positionY': 0,
+    'floatingLyric.statusBar.positionX': 0.5,
+    'floatingLyric.statusBar.textShadow': true,
     'sessionLyric.enabled': false,
     // audioEffect.eqEnabled 默认关；eqGains/eqPreset 不列默认 → 读回 undefined，setup 按设备段数拉平并落库
     'audioEffect.eqEnabled': false,
+    // audioEffect.eq / effect / boost / packs 不列默认：读回 undefined 时由 core/audioEffect 回落平直 / 无 / 0 / 重建
     // 睡眠场景里几分钟误差无代价、被切醒有，故默认不中断歌曲
     // lastCustomMinutes 不列默认 → 未用过自定义时读回 undefined，面板不显示「上次」
     'sleepTimer.waitForCurrentEnd': true,
     'backup.compactExport': false,
+    'cast.lastDevice': null,
 };
+
+function isCastLastDevice(
+    value: unknown,
+): value is ConfigSchema['cast.lastDevice'] {
+    return (
+        value === null ||
+        (isRecord(value) &&
+            isNonEmptyString(value.udn) &&
+            isString(value.name) &&
+            (value.format === null ||
+                value.format === 'flac' ||
+                value.format === 'wav' ||
+                value.format === 'l16'))
+    );
+}
+
+/** 音效的 10 段图形均衡曲线：10 个有限数（值域由 core/audioEffect 读回时夹紧） */
+function isGraphicGains(value: unknown): value is number[] {
+    return (
+        Array.isArray(value) &&
+        value.length === 10 &&
+        value.every(isFiniteNumber)
+    );
+}
 
 /** 0–1 比例的归一化坐标 */
 const isUnitInterval = numberInRange(0, 1);
@@ -252,7 +309,6 @@ export const configRules = {
         ),
     'basic.autoUpdatePlugin': isBoolean,
     'basic.notCheckPluginVersion': isBoolean,
-    'plugin.ignoreAppVersion': isBoolean,
     'basic.useCelluarNetworkPlay': isBoolean,
     'basic.autoPlayWhenAppStart': isBoolean,
     'basic.notInterrupt': isBoolean,
@@ -302,6 +358,8 @@ export const configRules = {
     'floatingLyric.statusBar.fontSize': numberInRange(12, 18),
     'floatingLyric.statusBar.backgroundOpacity': numberInRange(0, 0.9),
     'floatingLyric.statusBar.positionY': isUnitInterval,
+    'floatingLyric.statusBar.positionX': isUnitInterval,
+    'floatingLyric.statusBar.textShadow': isBoolean,
     'sessionLyric.enabled': isBoolean,
     'audioEffect.eqEnabled': isBoolean,
     'audioEffect.eqGains': (
@@ -313,9 +371,33 @@ export const configRules = {
         value: unknown,
     ): value is ConfigSchema['audioEffect.eqCustomGains'] =>
         Array.isArray(value) && value.every(isFiniteNumber),
+    'audioEffect.eq': (
+        value: unknown,
+    ): value is ConfigSchema['audioEffect.eq'] =>
+        isRecord(value) &&
+        isGraphicGains(value.gains) &&
+        (value.presetId === undefined || isNonEmptyString(value.presetId)) &&
+        (value.customGains === undefined || isGraphicGains(value.customGains)),
+    'audioEffect.effect': (
+        value: unknown,
+    ): value is ConfigSchema['audioEffect.effect'] =>
+        isRecord(value) &&
+        (value.presetId === undefined || isNonEmptyString(value.presetId)) &&
+        (value.knobs === undefined ||
+            (isRecord(value.knobs) &&
+                Object.values(value.knobs).every(
+                    knobs =>
+                        isRecord(knobs) &&
+                        Object.values(knobs).every(isFiniteNumber),
+                ))),
+    'audioEffect.boost': isFiniteNumber,
+    'audioEffect.packs': (
+        value: unknown,
+    ): value is ConfigSchema['audioEffect.packs'] => Array.isArray(value),
     'sleepTimer.waitForCurrentEnd': isBoolean,
     'sleepTimer.lastCustomMinutes': integerInRange(1, 720),
     'backup.compactExport': isBoolean,
+    'cast.lastDevice': isCastLastDevice,
     // 凭据只求「是字符串」：URL 形态由连接时的真实请求判定，用户名密码本就无从校验
     'webdav.url': isNonEmptyString,
     'webdav.username': isString,

@@ -104,6 +104,7 @@ class MusicFreeAudioService : MediaLibraryService() {
     // 避免已销毁实例迟到的 listener 携旧 UID 重启服务被判 stale；不释放 AudioEngine（进程级单例，销毁不应毁播放内核），重绑时新 service 会再 addSession
     @OptIn(UnstableApi::class)
     override fun onDestroy() {
+        `fun`.upup.musicfree.mod.cast.CastController.end() // 退出（暂停后划掉任务）即结束投放
         destroyed = true
         if (instance === this) instance = null
         clearListener()

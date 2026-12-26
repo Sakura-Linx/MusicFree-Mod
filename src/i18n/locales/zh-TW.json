@@ -30,7 +30,8 @@
             "tenThousand": "{value}萬",
             "million": "{value}百萬",
             "hundredMillion": "{value}億"
-        }
+        },
+        "openSettings": "去設定"
     },
     "colorPicker": {
         "hex": "Hex",
@@ -92,6 +93,59 @@
         "favoritePlaylist": "我喜歡",
         "songCount": {
             "other": "{count} 首"
+        },
+        "audioEffect": {
+            "title": "音效",
+            "off": "已關閉",
+            "custom": "自訂",
+            "none": "無",
+            "eqPreset": {
+                "flat": "原聲",
+                "pop": "流行",
+                "rock": "搖滾",
+                "classical": "古典",
+                "jazz": "爵士",
+                "dance": "舞曲",
+                "folk": "民謠",
+                "heavyMetal": "重金屬",
+                "hipHop": "嘻哈",
+                "vocal": "人聲",
+                "bass": "低音",
+                "treble": "高音"
+            },
+            "effect": {
+                "bassBoost": "重低音",
+                "vocalBoost": "人聲增強",
+                "clarity": "清澈",
+                "wideStereo": "寬廣立體聲",
+                "crossfeed": "耳機串饋",
+                "nightMode": "夜間模式",
+                "concert": "演唱會",
+                "studio": "錄音室",
+                "ktv": "KTV",
+                "hall": "大廳",
+                "surround": "3D 環繞"
+            },
+            "knob": {
+                "intensity": "強度",
+                "width": "寬度",
+                "space": "空間感",
+                "echo": "回聲"
+            },
+            "effectFromPack": "來自「{pack}」",
+            "effectDescription": {
+                "bassBoost": "增強大鼓和貝斯的低頻。",
+                "vocalBoost": "讓主唱更突出，減少低頻的混濁感。",
+                "clarity": "提亮高頻，保留樂器的細節。",
+                "wideStereo": "加寬立體聲音場。",
+                "crossfeed": "稍微混合左右聲道，降低分離感。",
+                "nightMode": "縮小音量落差，減輕低頻衝擊。",
+                "concert": "突顯現場的包圍感與殘響。",
+                "studio": "模擬小房間裡的反射聲。",
+                "ktv": "為人聲加上清晰的回聲。",
+                "hall": "模擬大廳中綿長的殘響。",
+                "surround": "拓寬左右聲場，增加聲音的縱深。"
+            }
         }
     },
     "feedback": {
@@ -108,7 +162,7 @@
         "operationFailed": "操作失敗",
         "playback": {
             "invalidItem": "無法播放此歌曲",
-            "cellularBlocked": "已關閉行動網路播放",
+            "cellularBlocked": "已關閉行動網路播放，可在設定中開啟",
             "localFileUnavailable": "無法播放。若找不到檔案，可在「本機音樂」重新掃描。也可能是格式不支援或檔案損毀。"
         },
         "download": {
@@ -137,7 +191,8 @@
         "tools": {
             "favorite": "收藏",
             "downloaded": "已下載",
-            "comment": "評論"
+            "comment": "評論",
+            "audioEffect": "音效"
         },
         "lyricTools": {
             "offset": "時間偏移",
@@ -237,11 +292,21 @@
         "restoreDefault": "恢復預設歌詞",
         "statusEmpty": "尚未輸入歌詞",
         "statusWillRestore": "清空並儲存將恢復預設歌詞",
-        "statusTimed": { "other": "{count} 行 · 有時間軸" },
-        "statusPlain": { "other": "{count} 行 · 純文字，不會隨播放捲動" },
-        "statusMaxLength": { "other": "{count} 行 · 已達長度上限" },
-        "statusTranslationTimed": { "other": "譯文 {count} 行 · 按時間戳對齊" },
-        "statusTranslationByLine": { "other": "譯文 {count} 行 · 按行號對齊" },
+        "statusTimed": {
+            "other": "{count} 行 · 有時間軸"
+        },
+        "statusPlain": {
+            "other": "{count} 行 · 純文字，不會隨播放捲動"
+        },
+        "statusMaxLength": {
+            "other": "{count} 行 · 已達長度上限"
+        },
+        "statusTranslationTimed": {
+            "other": "譯文 {count} 行 · 按時間戳對齊"
+        },
+        "statusTranslationByLine": {
+            "other": "譯文 {count} 行 · 按行號對齊"
+        },
         "statusTranslationMismatch": {
             "other": "譯文 {count} 行、正文 {total} 行，行數不一致可能錯位"
         },
@@ -293,7 +358,9 @@
         "positionFine": "縱向微調",
         "fontSize": "字級",
         "textColor": "文字顏色",
-        "backgroundOpacity": "背景透明度"
+        "backgroundOpacity": "背景透明度",
+        "positionX": "橫向位置",
+        "textShadow": "文字陰影"
     },
     "playbackNotification": {
         "favorite": "收藏",
@@ -332,38 +399,16 @@
         "confirm": "前往設定",
         "cancel": "稍後"
     },
-    "equalizerPanel": {
-        "title": "音效",
-        "scope": "全域音效",
-        "presetLabel": "預設",
-        "custom": "自訂",
-        "off": "已關閉",
-        "reset": "重設",
-        "unavailable": "此裝置不支援等化器",
-        "presets": {
-            "normal": "標準",
-            "classical": "古典",
-            "dance": "舞曲",
-            "folk": "民謠",
-            "heavyMetal": "重金屬",
-            "hipHop": "嘻哈",
-            "jazz": "爵士",
-            "pop": "流行",
-            "rock": "搖滾"
-        },
-        "a11y": {
-            "toggle": "等化器",
-            "curveGroup": "等化器曲線",
-            "band": "{freq} 頻段",
-            "reset": "重設所有頻段為 0 dB"
-        }
-    },
     "sleepTimerPanel": {
         "title": "定時關閉",
         "subtitle": "選擇時長，到點自動停止播放",
         "off": "不開啟",
-        "minutes": { "other": "{count} 分鐘" },
-        "hours": { "other": "{count} 小時" },
+        "minutes": {
+            "other": "{count} 分鐘"
+        },
+        "hours": {
+            "other": "{count} 小時"
+        },
         "hoursMinutes": "{hours} 小時 {minutes} 分鐘",
         "custom": "自訂…",
         "lastCustom": "上次 {duration}",
@@ -386,7 +431,9 @@
         "title": "新增至歌單",
         "createNew": "新建歌單",
         "playlistName": "歌單名稱",
-        "added": { "other": "已加入 {count} 首" },
+        "added": {
+            "other": "已加入 {count} 首"
+        },
         "addedPartial": {
             "other": "已加入 {count} 首，已略過資訊不完整的歌曲"
         },
@@ -399,7 +446,9 @@
         "title": "選擇分類",
         "pinned": "精選",
         "all": "全部",
-        "a11y": { "tag": "分類，{title}" }
+        "a11y": {
+            "tag": "分類，{title}"
+        }
     },
     "musicCollectionDetail": {
         "addToPlaylist": "新增至歌單",
@@ -523,7 +572,9 @@
         },
         "empty": "這裡還沒有歌曲",
         "enqueuedNext": "所選歌曲將接著播放",
-        "downloadEnqueued": { "other": "{count} 首歌曲已加入下載佇列" },
+        "downloadEnqueued": {
+            "other": "{count} 首歌曲已加入下載佇列"
+        },
         "downloadPartlyEnqueued": {
             "other": "{count} 首歌曲已加入下載佇列，其餘歌曲未能加入"
         },
@@ -649,7 +700,8 @@
             "removeFromPlaylist": "從歌單移除",
             "removeFromLibrary": "從本機音樂庫移除",
             "forgetDownload": "移除下載紀錄",
-            "deleteFile": "刪除檔案"
+            "deleteFile": "刪除檔案",
+            "addToQueueShort": "加入佇列"
         },
         "info": {
             "id": "ID：{value}",
@@ -883,13 +935,19 @@
             "title": "掃描裝置中的音樂",
             "description": "開始後會依照目前掃描範圍尋找可播放的音訊。你可以隨時取消。",
             "start": "開始掃描",
-            "rescanCurrent": { "other": "目前 {count} 首" },
-            "a11y": { "start": "開始掃描裝置中的音樂" }
+            "rescanCurrent": {
+                "other": "目前 {count} 首"
+            },
+            "a11y": {
+                "start": "開始掃描裝置中的音樂"
+            }
         },
         "scan": {
             "enumerating": "正在取得檔案清單…",
             "scanningTitle": "正在掃描音樂",
-            "found": { "other": "已找到 {count} 首" },
+            "found": {
+                "other": "已找到 {count} 首"
+            },
             "cancel": "取消掃描",
             "cancelConfirm": {
                 "title": "取消掃描？",
@@ -925,7 +983,9 @@
             }
         },
         "collections": {
-            "albumCount": { "other": "{count} 張專輯" },
+            "albumCount": {
+                "other": "{count} 張專輯"
+            },
             "a11y": {
                 "folder": "資料夾 {name}",
                 "album": "專輯 {name} · {artist}",
@@ -1123,7 +1183,9 @@
             "all": "掃描所有位置",
             "allHint": "掃描裝置所有可存取位置",
             "custom": "掃描指定資料夾",
-            "customHint": { "other": "已新增 {count} 個資料夾" },
+            "customHint": {
+                "other": "已新增 {count} 個資料夾"
+            },
             "customEmptyHint": "尚未新增資料夾",
             "addDir": "新增掃描目錄"
         },
@@ -1168,7 +1230,8 @@
         "currentTag": "目前：{title}",
         "tagLoadError": "分類載入失敗",
         "noTags": "暫無可用分類",
-        "loadError": "推薦載入失敗"
+        "loadError": "推薦載入失敗",
+        "defaultTag": "預設"
     },
     "artistDetail": {
         "batchManage": "批量管理",
@@ -1236,7 +1299,8 @@
                 "other": "{count} 個插件已安裝"
             },
             "partial": "已安裝 {installed} 個，{failed} 個失敗",
-            "allFailed": "安裝失敗"
+            "allFailed": "安裝失敗",
+            "loadFailed": "插件載入失敗，請稍後再試"
         },
         "menu": {
             "updateAll": "更新插件",
@@ -1308,6 +1372,10 @@
             "openDetails": "查看插件詳情和管理操作",
             "viewUsage": "查看「{name}」使用說明",
             "addPlugin": "新增插件"
+        },
+        "loadFailed": "載入失敗，關閉後重新開啟可重試",
+        "failureStreak": {
+            "other": "此插件已連續異常 {count} 次"
         }
     },
     "pluginSubscriptions": {
@@ -1479,25 +1547,66 @@
         "counts": {
             "sep": "，",
             "nothing": "沒有可還原的內容",
-            "playlistsCreated": { "other": "新建 {count} 個歌單" },
-            "musicAdded": { "other": "加入 {count} 首歌曲" },
-            "musicDuplicates": { "other": "{count} 首已存在" },
-            "musicInvalid": { "other": "{count} 首無效" },
-            "playlistsInvalid": { "other": "{count} 個歌單無效" },
-            "starredInvalid": { "other": "{count} 個收藏歌單無效" },
-            "starredAdded": { "other": "新增 {count} 個" },
-            "starredSkipped": { "other": "{count} 個已存在" },
-            "pluginsInstalled": { "other": "安裝 {count} 個" },
-            "pluginsSkipped": { "other": "{count} 個已安裝" },
-            "pluginsFailed": { "other": "{count} 個安裝失敗" },
-            "subscriptionsAdded": { "other": "新增 {count} 個訂閱" },
-            "subscriptionsSkipped": { "other": "{count} 個訂閱已存在" },
-            "alternativesAdded": { "other": "新增 {count} 條音源重新導向" },
-            "alternativesSkipped": { "other": "{count} 條音源重新導向已存在" },
-            "metaUpserted": { "other": "已還原 {count} 筆" },
-            "metaSkipped": { "other": "已跳過 {count} 筆" },
-            "settingsApplied": { "other": "套用 {count} 項" },
-            "settingsSkipped": { "other": "跳過 {count} 項" }
+            "playlistsCreated": {
+                "other": "新建 {count} 個歌單"
+            },
+            "musicAdded": {
+                "other": "加入 {count} 首歌曲"
+            },
+            "musicDuplicates": {
+                "other": "{count} 首已存在"
+            },
+            "musicInvalid": {
+                "other": "{count} 首無效"
+            },
+            "playlistsInvalid": {
+                "other": "{count} 個歌單無效"
+            },
+            "starredInvalid": {
+                "other": "{count} 個收藏歌單無效"
+            },
+            "starredAdded": {
+                "other": "新增 {count} 個"
+            },
+            "starredSkipped": {
+                "other": "{count} 個已存在"
+            },
+            "pluginsInstalled": {
+                "other": "安裝 {count} 個"
+            },
+            "pluginsSkipped": {
+                "other": "{count} 個已安裝"
+            },
+            "pluginsFailed": {
+                "other": "{count} 個安裝失敗"
+            },
+            "subscriptionsAdded": {
+                "other": "新增 {count} 個訂閱"
+            },
+            "subscriptionsSkipped": {
+                "other": "{count} 個訂閱已存在"
+            },
+            "alternativesAdded": {
+                "other": "新增 {count} 條音源重新導向"
+            },
+            "alternativesSkipped": {
+                "other": "{count} 條音源重新導向已存在"
+            },
+            "metaUpserted": {
+                "other": "已還原 {count} 筆"
+            },
+            "metaSkipped": {
+                "other": "已跳過 {count} 筆"
+            },
+            "settingsApplied": {
+                "other": "套用 {count} 項"
+            },
+            "settingsSkipped": {
+                "other": "跳過 {count} 項"
+            },
+            "playlistsMerged": {
+                "other": "合併到 {count} 個現有歌單"
+            }
         },
         "localMediaIgnored": {
             "other": "由於這台裝置上沒有對應檔案，已略過 {count} 筆來自其他裝置的本機歌曲記錄"
@@ -1512,7 +1621,9 @@
         "toWebdav": "上傳到 WebDAV",
         "content": "備份內容",
         "contentAll": "全部內容",
-        "contentSome": { "other": "已選 {count} 類" },
+        "contentSome": {
+            "other": "已選 {count} 類"
+        },
         "compactNote": "精簡備份只包含歌單和歌曲核心資訊"
     },
     "backupContentPanel": {
@@ -1554,13 +1665,27 @@
         "content": {
             "sep": " · ",
             "emptySection": "沒有內容",
-            "playlists": { "other": "{count} 個歌單" },
-            "starredPlaylists": { "other": "{count} 個收藏歌單" },
-            "plugins": { "other": "{count} 個外掛" },
-            "subscriptions": { "other": "{count} 個訂閱" },
-            "alternatives": { "other": "{count} 條音源重新導向" },
-            "mediaMeta": { "other": "{count} 首歌的設定資訊" },
-            "settings": { "other": "{count} 項設定" }
+            "playlists": {
+                "other": "{count} 個歌單"
+            },
+            "starredPlaylists": {
+                "other": "{count} 個收藏歌單"
+            },
+            "plugins": {
+                "other": "{count} 個外掛"
+            },
+            "subscriptions": {
+                "other": "{count} 個訂閱"
+            },
+            "alternatives": {
+                "other": "{count} 條音源重新導向"
+            },
+            "mediaMeta": {
+                "other": "{count} 首歌的設定資訊"
+            },
+            "settings": {
+                "other": "{count} 項設定"
+            }
         },
         "section": {
             "playlists": "歌單",
@@ -1572,7 +1697,7 @@
         "mode": {
             "title": "歌單處理方式",
             "append": "追加到現有歌單",
-            "appendHint": "備份中的歌單會以新歌單的形式追加，預設歌單會合併",
+            "appendHint": "本機已有該歌單或只有一個同名歌單時會合併，否則新建",
             "overwrite": "替換現有歌單",
             "overwriteHint": "備份中的歌單會完全替換現有歌單"
         },
@@ -1692,7 +1817,10 @@
                 "system": "跟隨系統（白底 / 深色底）",
                 "cover": "封面取色並調暗（無封面時用深色）"
             },
-            "saveFailed": "背景風格儲存失敗"
+            "saveFailed": "背景風格儲存失敗",
+            "backgroundOpacity": "背景不透明度",
+            "backgroundOpacityHint": "封面方塊不受影響",
+            "opacitySaveFailed": "背景不透明度儲存失敗"
         },
         "plugin": {
             "section": "插件",
@@ -1735,6 +1863,197 @@
         "diagnostic": {
             "section": "診斷",
             "errorLogHint": "查看最近的當機與異常紀錄"
+        }
+    },
+    "audioEffect": {
+        "unavailable": {
+            "unsupported": "此裝置不支援音效",
+            "unlicensed": "目前安裝包不支援音效",
+            "unlicensedHint": "請安裝官方版本後使用",
+            "missing": "音效元件缺失，暫時無法使用",
+            "missingHint": "重新安裝 App 後再試",
+            "originalPlayback": "歌曲仍會以原聲播放"
+        },
+        "equalizer": {
+            "title": "等化器",
+            "packPresetHint": "此預設無法逐段調整。",
+            "customExportName": "自訂等化器",
+            "scale": {
+                "low": "低頻",
+                "mid": "中頻",
+                "high": "高頻"
+            },
+            "parametricTitle": "匯入的等化器預設 · {pack}",
+            "switchToCustom": "切換至自訂"
+        },
+        "effect": {
+            "title": "音效"
+        },
+        "pack": {
+            "title": "音效包",
+            "import": "匯入音效包",
+            "importHint": "MusicFree 音效包（.mfeffect）、Equalizer APO 參數檔（.txt）和脈衝響應（.wav）",
+            "presetCount": {
+                "other": "{count} 個預設"
+            },
+            "exportPreset": "匯出「{name}」",
+            "deleteTitle": "刪除「{name}」？",
+            "myPacks": "我的音效包",
+            "importAction": "匯入",
+            "empty": "還沒有音效包",
+            "supportedTitle": "支援的檔案",
+            "source": {
+                "apo": "Equalizer APO",
+                "impulse": "脈衝響應"
+            },
+            "deleteAction": "刪除音效包",
+            "deleteInUse": "刪除後，來自此音效包的等化器預設會切回自訂，音效則會設為無。",
+            "deleteNotInUse": "包內的預設會一起移除。",
+            "importFromFile": "從檔案匯入",
+            "importFromLink": "從連結匯入",
+            "linkPrompt": {
+                "title": "從連結匯入",
+                "placeholder": "貼上音效包連結",
+                "invalid": "請輸入有效的網址"
+            }
+        },
+        "exportFailed": "匯出失敗",
+        "a11y": {
+            "exportCurrentEq": "匯出目前的預設",
+            "exportCurrentEffect": "匯出目前音效",
+            "band": "{freq} 頻段",
+            "curve": "等化器頻率響應曲線",
+            "packActions": "{name}，更多操作",
+            "allPresets": "所有等化器預設",
+            "bandDoubleTap": "點兩下歸零"
+        },
+        "title": "音效設定"
+    },
+    "effectImportPanel": {
+        "kind": {
+            "eq": "等化器",
+            "effect": "音效"
+        },
+        "droppedIndex": "第 {n} 個預設",
+        "droppedUnknown": "未知預設",
+        "droppedItem": "{name}：{reason}",
+        "dropReason": {
+            "invalid": "格式有誤",
+            "maybeNeedsUpdate": "可能需要更新 App",
+            "missingIr": "缺少音訊檔案",
+            "irTooLong": "音訊長度超過 4 秒"
+        },
+        "overwrites": "已安裝此音效包，繼續匯入會覆蓋現有版本。",
+        "confirm": "匯入",
+        "imported": "已匯入「{name}」",
+        "error": {
+            "invalid": "不是有效的音效包",
+            "maybeNeedsUpdate": "無法識別這個音效包，可能需要更新 App",
+            "tooLarge": "檔案太大",
+            "missingIr": "音效包裡缺少需要的音訊檔案",
+            "irTooLong": "音訊長度超過 4 秒",
+            "network": "下載失敗，請檢查網路",
+            "failed": "匯入失敗",
+            "unsupported": "此裝置不支援音效",
+            "engineUnavailable": "目前安裝包不支援音效",
+            "expired": "匯入已失效，請重新匯入"
+        },
+        "confirmTitle": "確認匯入",
+        "importable": {
+            "other": "可匯入 {count} 個預設"
+        },
+        "skipped": {
+            "other": "將略過 {count} 個預設"
+        },
+        "confirmOverwrite": "覆蓋並匯入"
+    },
+    "eqPresetPanel": {
+        "title": "等化器預設",
+        "hint": "拖曳任一頻段就會切換至自訂。",
+        "openMixer": "開啟調音台"
+    },
+    "effectParamsPanel": {
+        "export": "匯出預設",
+        "resetKnobs": "恢復預設",
+        "a11y": {
+            "exportEffect": "匯出目前音效"
+        }
+    },
+    "effectPickerPanel": {
+        "title": "選擇音效"
+    },
+    "effectGrid": {
+        "builtinGroup": "內建音效",
+        "importedGroup": "已匯入音效",
+        "manage": "管理",
+        "a11y": {
+            "effectFromPack": "{name}，來自{pack}"
+        }
+    },
+    "currentEffectBar": {
+        "noneTitle": "無附加音效",
+        "adjust": "調整"
+    },
+    "volumeBoostRow": {
+        "title": "音量提升",
+        "hint": "小聲的歌會變大聲，原本就大聲的差別不大",
+        "summary": "音量 {value}"
+    },
+    "audioEffectQuickPanel": {
+        "equalizer": "等化器",
+        "effect": "音效",
+        "openPage": "開啟調音台"
+    },
+    "effectImportFailedPanel": {
+        "title": "無法匯入",
+        "retry": "重新選擇"
+    },
+    "effectDownloadPanel": {
+        "title": "正在下載音效包",
+        "cancel": "取消下載"
+    },
+    "castPanel": {
+        "title": "投放到裝置",
+        "experimental": "實驗性",
+        "local": "本機",
+        "lastUsed": "上次使用",
+        "searching": "正在搜尋…",
+        "connecting": "正在連線…",
+        "cancel": "取消",
+        "casting": "正在投放",
+        "connected": "已連線",
+        "disconnect": "中斷連線",
+        "retry": "重試",
+        "empty": "找不到可投放的裝置",
+        "rescan": "重新搜尋",
+        "help": "找不到裝置？",
+        "tips": {
+            "sameWifi": "確認手機和裝置連上同一個 Wi-Fi",
+            "apIsolation": "關閉路由器的 AP 隔離和訪客網路",
+            "vpn": "關閉手機上的 VPN",
+            "enableDlna": "在電視或喇叭上開啟 DLNA 或投放接收功能"
+        },
+        "exportDiagnostics": "匯出診斷資料",
+        "noLan": "手機連上 Wi-Fi 後，才能投放到同一個網路上的電視或喇叭。",
+        "a11y": {
+            "volume": "投放裝置音量",
+            "deviceRow": "投放到 {name}"
+        }
+    },
+    "cast": {
+        "entry": "投放到裝置",
+        "playingOn": "正在 {name} 上播放",
+        "manage": "正在 {name} 上播放，點一下管理投放",
+        "latencyNotice": "投放時，調整音效後約 {seconds} 秒生效",
+        "failed": "無法投放到「{name}」：{reason}。",
+        "ended": "「{name}」已中斷連線：{reason}。",
+        "reason": {
+            "NO_FETCH": "裝置沒有開始播放。可能不支援這種投放方式，也可能是手機開啟了 VPN",
+            "STOPPED_BY_DEVICE": "裝置主動停止了播放",
+            "UNREACHABLE": "裝置沒有回應",
+            "UNSUPPORTED": "裝置不支援這種音訊",
+            "LAN_LOST": "Wi-Fi 連線已中斷",
+            "NOT_READY": "播放器還沒準備好，請稍後再試"
         }
     }
 }

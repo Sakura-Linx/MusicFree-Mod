@@ -9,11 +9,14 @@ import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import `fun`.upup.musicfree.mod.BuildConfig
 import `fun`.upup.musicfree.mod.appWidget.NativeAppWidgetPackage
 import `fun`.upup.musicfree.mod.appWidget.PlaybackWidgets
+import `fun`.upup.musicfree.mod.archive.NativeArchivePackage
 import `fun`.upup.musicfree.mod.audio.AudioEngine
 import `fun`.upup.musicfree.mod.audio.NativeAudioPackage
+import `fun`.upup.musicfree.mod.cast.NativeCastPackage
 import `fun`.upup.musicfree.mod.download.NativeDownloadPackage
 import `fun`.upup.musicfree.mod.floatingLyric.NativeFloatingLyricPackage
 import `fun`.upup.musicfree.mod.mediaScanner.NativeMediaScannerPackage
+import `fun`.upup.musicfree.mod.pluginrt.PluginRuntimePlatform
 import `fun`.upup.musicfree.mod.sharedStorage.NativeSharedStoragePackage
 import `fun`.upup.musicfree.mod.system.NativeSystemPackage
 import `fun`.upup.musicfree.mod.tags.NativeAudioTagsPackage
@@ -39,6 +42,8 @@ class MainApplication : Application(), ReactApplication {
           add(NativeMediaScannerPackage())
           add(NativeSharedStoragePackage())
           add(NativeAppWidgetPackage())
+          add(NativeArchivePackage())
+          add(NativeCastPackage())
         },
       // 云端分发的 debug 包内置了 JS（-PstandaloneDebug），须关掉 dev support 才会读它，而不是去连 Metro
       useDevSupport = BuildConfig.DEBUG && !BuildConfig.STANDALONE_DEBUG,
@@ -47,6 +52,7 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    PluginRuntimePlatform.attach(this)
     loadReactNative(this)
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
     // 进程新起时 JS 尚未接上引擎：小部件先画成快照态（按钮打开 App），接上后自会重画
@@ -57,6 +63,12 @@ class MainApplication : Application(), ReactApplication {
     super.onTrimMemory(level)
     // 系统内存压力：清通知封面等非必要位图缓存，不碰播放缓冲
     AudioEngine.onTrimMemory(level)
+  }
+
+  override fun onLowMemory() {
+    super.onLowMemory()
+    // RN 在安卓上不发这个事件；JS 侧见 infra/memoryWarning
+    reactHost.currentReactContext?.emitDeviceEvent("memoryWarning")
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

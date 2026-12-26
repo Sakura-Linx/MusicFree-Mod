@@ -1,4 +1,5 @@
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
+import { pickLoudness } from '@/utils/loudness';
 import { isQualityKey } from '@/utils/media';
 
 import type { AudioSource, StreamType } from '@/native/audioEngine';
@@ -22,6 +23,10 @@ export interface ResolvedSource {
      * 仅运行时标记，不进入 SourceCache 持久化
      */
     fromLocalCache?: boolean;
+    /** 插件给的积分响度（LUFS），已校验；缺省=未知 */
+    loudness?: number;
+    /** 插件给的峰值（dBFS），已校验；缺省=未知 */
+    peak?: number;
 }
 
 /**
@@ -87,6 +92,9 @@ interface CacheEntry {
     format: number;
     /** 只存在于内存条目（不精确的结果不落盘） */
     approximate?: boolean;
+    /** 响度元数据（可选，缺省=未知）；读出时再校验一遍，落盘数据可能被篡改 */
+    loudness?: number;
+    peak?: number;
 }
 
 /** 合法的 streamType 字符串（防落盘数据被篡改成非法枚举）；音质校验走 utils 的 isQualityKey */
@@ -167,6 +175,7 @@ export class SourceCache {
             source: entry.source,
             streamType: entry.streamType,
             quality: entry.quality,
+            ...pickLoudness(entry),
             ...(entry.approximate ? { approximate: true } : {}),
         };
     }
@@ -287,6 +296,7 @@ export class SourceCache {
             resolvedAt: Date.now(),
             maxAgeMs,
             format: ENTRY_FORMAT,
+            ...pickLoudness(resolved),
             ...(resolved.approximate ? { approximate: true } : {}),
         };
         this.#entries.delete(cacheKey);

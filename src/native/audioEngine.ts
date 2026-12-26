@@ -9,7 +9,7 @@ import type {
     AudioItem,
     AudioSource,
     Progress,
-    EqBand,
+    FxStats,
     SetupOptions,
     RemotePayload,
 } from './specs/NativeAudioEngine';
@@ -19,7 +19,7 @@ export type {
     AudioItem,
     AudioSource,
     Progress,
-    EqBand,
+    FxStats,
     SetupOptions,
     NotificationOptions,
     RemotePayload,
@@ -246,13 +246,12 @@ export const audioEngine = {
     getCachedAudioPath: (cacheKey: string): Promise<string | null> =>
         Native.getCachedAudioPath(cacheKey),
 
-    eqGetBands: (): Promise<EqBand[]> => Native.eqGetBands(),
-    eqSetBandGain: (index: number, millibel: number): Promise<void> =>
-        Native.eqSetBandGain(index, millibel),
-    eqSetEnabled: (enabled: boolean): Promise<void> =>
-        Native.eqSetEnabled(enabled),
-    eqGetPresets: (): Promise<string[]> => Native.eqGetPresets(),
-    eqUsePreset: (name: string): Promise<void> => Native.eqUsePreset(name),
+    fxSetChain: (chainJson: string): Promise<void> =>
+        Native.fxSetChain(chainJson),
+    fxSetParam: (nodeId: string, param: string, value: number): void =>
+        Native.fxSetParam(nodeId, param, value),
+    fxGetStats: (): Promise<FxStats> => Native.fxGetStats(),
+    fxGetBuiltins: (): Promise<string> => Native.fxGetBuiltins(),
 
     // —— 事件：解包 payload、返回退订 ——
     onStateChange: (cb: (state: PlaybackState) => void): Unsubscribe => {

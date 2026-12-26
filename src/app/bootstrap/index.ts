@@ -2,9 +2,10 @@
  * 启动序列：装配 container，再执行 pluginManager 和 player 的 setup
  * 同步装配与主题恢复在首次渲染前完成；异步 setup 不阻塞首屏，插件列表由 pluginsAtom 反应式更新
  */
-import { showToast } from '@/components/overlay';
+import { dismissToast, showToast } from '@/components/overlay';
 import { appWidget } from '@/core/appWidget';
 import { audioEffect } from '@/core/audioEffect';
+import { cast } from '@/core/cast';
 import { download, downloadFileNameOf } from '@/core/download';
 import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
@@ -19,10 +20,12 @@ import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { t } from '@/i18n';
 import { pruneLocalCoverCache } from '@/infra/audioTags';
+import { navigationRef } from '@/infra/navigation';
 import { isLocalPlatform } from '@/utils/media';
 
 import { assembleContainer } from '../container';
 
+import { subscribeCastNotices } from './castNotices';
 import { syncCustomNotificationButtons } from './customNotificationButtons';
 import { activateDeepLinkHandling, captureDeepLinks } from './deepLinkHandler';
 import { installErrorHandlers } from './errorHandlers';
@@ -43,9 +46,21 @@ import type { PlainKey } from '@/i18n';
 /** 需要向用户 toast 的播放错误码 → 文案 key；未列入的 code 不弹（内部 / 非用户可感知） */
 const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
     invalidItem: 'feedback.playback.invalidItem',
-    cellularBlocked: 'feedback.playback.cellularBlocked',
+    // 流量闸 cellularBlocked 带「去设置」按钮，单独弹，见 subscribeError
     // 拉源失败 sourceUnavailable：在线平台暂不提示（渠道仍上报，待合适 UI 再定）；本地平台见 subscribeError
 };
+
+/** 带「去设置」按钮的流量闸提示要多留一会儿，给用户读完再点的时间 */
+const CELLULAR_TOAST_DURATION = 4000;
+/** 当前那条流量闸提示：带按钮的 toast 不去重，连续切歌被拦时先关旧的，屏上只留一条 */
+let cellularToastId: string | undefined;
+
+/** 打开 App 设置页（手机 / 平板竖屏上「使用移动网络播放」在首个分区）；导航树还没就绪就不跳 */
+function openSettings(): void {
+    if (navigationRef.isReady()) {
+        navigationRef.navigate('Settings');
+    }
+}
 
 /** 启动首步：由 index.js 调；同步装配 + 异步启动，不 await 于渲染 */
 export async function bootstrap(): Promise<void> {
@@ -72,7 +87,23 @@ export async function bootstrap(): Promise<void> {
             isLocalPlatform(error.item.platform)
                 ? 'feedback.playback.localFileUnavailable'
                 : PLAYBACK_ERROR_TOAST[error.code];
-        if (messageKey) {
+        if (error.code === 'cellularBlocked') {
+            // 流量闸是用户自己能改的设置：直接给个去设置页的入口
+            if (cellularToastId) {
+                dismissToast(cellularToastId);
+            }
+            cellularToastId = showToast(
+                t('feedback.playback.cellularBlocked'),
+                {
+                    type: 'error',
+                    duration: CELLULAR_TOAST_DURATION,
+                    action: {
+                        label: t('common.openSettings'),
+                        onPress: openSettings,
+                    },
+                },
+            );
+        } else if (messageKey) {
             showToast(t(messageKey), { type: 'error' });
         }
     });
@@ -99,12 +130,11 @@ export async function bootstrap(): Promise<void> {
     // 引擎 setup 后消费回收标记：有则一次性提示去允许后台运行，不 await 阻塞后续初始化
     promptIfPlaybackReclaimed().catch(() => undefined);
     activateDeepLinkHandling();
-    try {
-        // 音效：EQ 需引擎 audioSessionId 就绪（player.setup 内建），故放其后；探测可用性 + 重放持久 EQ 配置
-        await audioEffect.setup();
-    } catch {
-        // 无 EQ / 原生缺失：可用性保持 false，入口自动隐藏
-    }
+    // 音效：原生音效链挂在播放引擎上（player.setup 内建），故放其后；迁移旧均衡器配置 + 把持久选择同步给原生
+    // 不 await：读回选择是同步的，包索引与引擎探测在后台完成，不拖后面的歌词等模块
+    audioEffect.setup().catch(() => {
+        // 原生缺失等意外：可用性置 false，入口自动隐藏
+    });
     // 歌词管理器：订阅切歌 / 进度；放 player.setup 后，好让 subscribeCurrentMusic 回放到已恢复的当前歌
     lyric.setup();
     try {
@@ -121,10 +151,14 @@ export async function bootstrap(): Promise<void> {
         }
     }
     // 车机与蓝牙：歌词放在歌词管理器之后（切歌时要晚于它清掉旧内容）；浏览树放在会话恢复之后，
-    // 首份快照即是恢复后的队列。均 Android-only，内部按平台守卫；两者互不牵连
+    // 首份快照即是恢复后的队列。投放只镜像原生状态，不依赖播放器。均 Android-only，内部按平台守卫；互不牵连
     for (const start of [
         () => sessionLyric.setup(),
         () => mediaLibrary.setup(),
+        () => {
+            cast.setup();
+            subscribeCastNotices();
+        },
     ]) {
         try {
             start();

@@ -30,7 +30,8 @@
             "tenThousand": "{value}万",
             "million": "{value}百万",
             "hundredMillion": "{value}亿"
-        }
+        },
+        "openSettings": "去设置"
     },
     "colorPicker": {
         "hex": "Hex",
@@ -92,6 +93,59 @@
         "favoritePlaylist": "我喜欢",
         "songCount": {
             "other": "{count} 首"
+        },
+        "audioEffect": {
+            "title": "音效",
+            "off": "已关闭",
+            "custom": "自定义",
+            "none": "无",
+            "eqPreset": {
+                "flat": "原声",
+                "pop": "流行",
+                "rock": "摇滚",
+                "classical": "古典",
+                "jazz": "爵士",
+                "dance": "舞曲",
+                "folk": "民谣",
+                "heavyMetal": "重金属",
+                "hipHop": "嘻哈",
+                "vocal": "人声",
+                "bass": "低音",
+                "treble": "高音"
+            },
+            "effect": {
+                "bassBoost": "重低音",
+                "vocalBoost": "人声增强",
+                "clarity": "清澈",
+                "wideStereo": "宽广立体声",
+                "crossfeed": "耳机串馈",
+                "nightMode": "夜间模式",
+                "concert": "演唱会",
+                "studio": "录音棚",
+                "ktv": "KTV",
+                "hall": "大厅",
+                "surround": "3D 环绕"
+            },
+            "knob": {
+                "intensity": "强度",
+                "width": "宽度",
+                "space": "空间感",
+                "echo": "回声"
+            },
+            "effectFromPack": "来自「{pack}」",
+            "effectDescription": {
+                "bassBoost": "增强底鼓和贝斯的低频。",
+                "vocalBoost": "让主唱更突出，减少低频的浑浊感。",
+                "clarity": "提亮高频，保留乐器的细节。",
+                "wideStereo": "拓宽立体声声场。",
+                "crossfeed": "让左右声道略微混合，减弱分离感。",
+                "nightMode": "缩小音量差，减轻低频冲击。",
+                "concert": "突出现场的包围感与混响。",
+                "studio": "模拟小房间里的反射声。",
+                "ktv": "给人声增加清晰的回声。",
+                "hall": "模拟大厅中绵长的混响。",
+                "surround": "拓宽左右声场，增加声音的纵深。"
+            }
         }
     },
     "feedback": {
@@ -108,7 +162,7 @@
         "operationFailed": "操作失败",
         "playback": {
             "invalidItem": "无法播放此歌曲",
-            "cellularBlocked": "已关闭移动网络播放",
+            "cellularBlocked": "已关闭移动网络播放，可在设置中开启",
             "localFileUnavailable": "无法播放。若找不到文件，可在「本地音乐」重新扫描。也可能是格式不支持或文件损坏。"
         },
         "download": {
@@ -137,7 +191,8 @@
         "tools": {
             "favorite": "收藏",
             "downloaded": "已下载",
-            "comment": "评论"
+            "comment": "评论",
+            "audioEffect": "音效"
         },
         "lyricTools": {
             "offset": "时间偏移",
@@ -237,11 +292,21 @@
         "restoreDefault": "恢复默认歌词",
         "statusEmpty": "未输入歌词",
         "statusWillRestore": "清空并保存将恢复默认歌词",
-        "statusTimed": { "other": "{count} 行 · 有时间轴" },
-        "statusPlain": { "other": "{count} 行 · 纯文本，不会随播放滚动" },
-        "statusMaxLength": { "other": "{count} 行 · 已达长度上限" },
-        "statusTranslationTimed": { "other": "译文 {count} 行 · 按时间戳对齐" },
-        "statusTranslationByLine": { "other": "译文 {count} 行 · 按行号对齐" },
+        "statusTimed": {
+            "other": "{count} 行 · 有时间轴"
+        },
+        "statusPlain": {
+            "other": "{count} 行 · 纯文本，不会随播放滚动"
+        },
+        "statusMaxLength": {
+            "other": "{count} 行 · 已达长度上限"
+        },
+        "statusTranslationTimed": {
+            "other": "译文 {count} 行 · 按时间戳对齐"
+        },
+        "statusTranslationByLine": {
+            "other": "译文 {count} 行 · 按行号对齐"
+        },
         "statusTranslationMismatch": {
             "other": "译文 {count} 行、正文 {total} 行，行数不一致可能错位"
         },
@@ -293,7 +358,9 @@
         "positionFine": "纵向微调",
         "fontSize": "字号",
         "textColor": "文字颜色",
-        "backgroundOpacity": "背景透明度"
+        "backgroundOpacity": "背景透明度",
+        "positionX": "横向位置",
+        "textShadow": "文字阴影"
     },
     "playbackNotification": {
         "favorite": "收藏",
@@ -332,38 +399,16 @@
         "confirm": "去设置",
         "cancel": "稍后"
     },
-    "equalizerPanel": {
-        "title": "音效",
-        "scope": "全局音效",
-        "presetLabel": "预设",
-        "custom": "自定义",
-        "off": "已关闭",
-        "reset": "重置",
-        "unavailable": "此设备不支持均衡器",
-        "presets": {
-            "normal": "标准",
-            "classical": "古典",
-            "dance": "舞曲",
-            "folk": "民谣",
-            "heavyMetal": "重金属",
-            "hipHop": "嘻哈",
-            "jazz": "爵士",
-            "pop": "流行",
-            "rock": "摇滚"
-        },
-        "a11y": {
-            "toggle": "均衡器",
-            "curveGroup": "均衡器曲线",
-            "band": "{freq} 频段",
-            "reset": "重置所有频段为 0 dB"
-        }
-    },
     "sleepTimerPanel": {
         "title": "定时关闭",
         "subtitle": "选择时长，到点自动停止播放",
         "off": "不开启",
-        "minutes": { "other": "{count} 分钟" },
-        "hours": { "other": "{count} 小时" },
+        "minutes": {
+            "other": "{count} 分钟"
+        },
+        "hours": {
+            "other": "{count} 小时"
+        },
         "hoursMinutes": "{hours} 小时 {minutes} 分钟",
         "custom": "自定义…",
         "lastCustom": "上次 {duration}",
@@ -386,7 +431,9 @@
         "title": "添加到歌单",
         "createNew": "新建歌单",
         "playlistName": "歌单名称",
-        "added": { "other": "已加入 {count} 首" },
+        "added": {
+            "other": "已加入 {count} 首"
+        },
         "addedPartial": {
             "other": "已加入 {count} 首，已跳过信息不完整的歌曲"
         },
@@ -399,7 +446,9 @@
         "title": "选择分类",
         "pinned": "精选",
         "all": "全部",
-        "a11y": { "tag": "分类，{title}" }
+        "a11y": {
+            "tag": "分类，{title}"
+        }
     },
     "musicCollectionDetail": {
         "addToPlaylist": "添加到歌单",
@@ -523,7 +572,9 @@
         },
         "empty": "这里还没有歌曲",
         "enqueuedNext": "所选歌曲将接着播放",
-        "downloadEnqueued": { "other": "{count} 首歌曲已加入下载队列" },
+        "downloadEnqueued": {
+            "other": "{count} 首歌曲已加入下载队列"
+        },
         "downloadPartlyEnqueued": {
             "other": "{count} 首歌曲已加入下载队列，其余歌曲未能加入"
         },
@@ -649,7 +700,8 @@
             "removeFromPlaylist": "从歌单移除",
             "removeFromLibrary": "从本地库移除",
             "forgetDownload": "移除下载记录",
-            "deleteFile": "删除文件"
+            "deleteFile": "删除文件",
+            "addToQueueShort": "加入队列"
         },
         "info": {
             "id": "ID：{value}",
@@ -883,13 +935,19 @@
             "title": "扫描设备中的音乐",
             "description": "开始后会按照当前扫描范围查找可播放的音频。你可以随时取消。",
             "start": "开始扫描",
-            "rescanCurrent": { "other": "当前 {count} 首" },
-            "a11y": { "start": "开始扫描设备中的音乐" }
+            "rescanCurrent": {
+                "other": "当前 {count} 首"
+            },
+            "a11y": {
+                "start": "开始扫描设备中的音乐"
+            }
         },
         "scan": {
             "enumerating": "正在获取文件列表…",
             "scanningTitle": "正在扫描音乐",
-            "found": { "other": "已找到 {count} 首" },
+            "found": {
+                "other": "已找到 {count} 首"
+            },
             "cancel": "取消扫描",
             "cancelConfirm": {
                 "title": "取消扫描？",
@@ -925,7 +983,9 @@
             }
         },
         "collections": {
-            "albumCount": { "other": "{count} 张专辑" },
+            "albumCount": {
+                "other": "{count} 张专辑"
+            },
             "a11y": {
                 "folder": "文件夹 {name}",
                 "album": "专辑 {name} · {artist}",
@@ -1123,7 +1183,9 @@
             "all": "扫描所有位置",
             "allHint": "扫描设备所有可访问位置",
             "custom": "扫描指定文件夹",
-            "customHint": { "other": "已添加 {count} 个文件夹" },
+            "customHint": {
+                "other": "已添加 {count} 个文件夹"
+            },
             "customEmptyHint": "尚未添加文件夹",
             "addDir": "添加扫描目录"
         },
@@ -1168,7 +1230,8 @@
         "currentTag": "当前：{title}",
         "tagLoadError": "分类加载失败",
         "noTags": "暂无可用分类",
-        "loadError": "推荐加载失败"
+        "loadError": "推荐加载失败",
+        "defaultTag": "默认"
     },
     "artistDetail": {
         "batchManage": "批量管理",
@@ -1236,7 +1299,8 @@
                 "other": "{count} 个插件已安装"
             },
             "partial": "已安装 {installed} 个，{failed} 个失败",
-            "allFailed": "安装失败"
+            "allFailed": "安装失败",
+            "loadFailed": "插件加载失败，请稍后重试"
         },
         "menu": {
             "updateAll": "更新插件",
@@ -1308,6 +1372,10 @@
             "openDetails": "查看插件详情和管理操作",
             "viewUsage": "查看「{name}」使用说明",
             "addPlugin": "添加插件"
+        },
+        "loadFailed": "加载失败，关闭后重新打开可重试",
+        "failureStreak": {
+            "other": "此插件已连续异常 {count} 次"
         }
     },
     "pluginSubscriptions": {
@@ -1479,25 +1547,66 @@
         "counts": {
             "sep": "，",
             "nothing": "无可恢复内容",
-            "playlistsCreated": { "other": "新建 {count} 个歌单" },
-            "musicAdded": { "other": "加入 {count} 首歌曲" },
-            "musicDuplicates": { "other": "{count} 首已存在" },
-            "musicInvalid": { "other": "{count} 首无效" },
-            "playlistsInvalid": { "other": "{count} 个歌单无效" },
-            "starredInvalid": { "other": "{count} 个收藏歌单无效" },
-            "starredAdded": { "other": "新增 {count} 个" },
-            "starredSkipped": { "other": "{count} 个已存在" },
-            "pluginsInstalled": { "other": "安装 {count} 个" },
-            "pluginsSkipped": { "other": "{count} 个已安装" },
-            "pluginsFailed": { "other": "{count} 个安装失败" },
-            "subscriptionsAdded": { "other": "新增 {count} 个订阅" },
-            "subscriptionsSkipped": { "other": "{count} 个订阅已存在" },
-            "alternativesAdded": { "other": "新增 {count} 条音源重定向" },
-            "alternativesSkipped": { "other": "{count} 条音源重定向已存在" },
-            "metaUpserted": { "other": "已恢复 {count} 条" },
-            "metaSkipped": { "other": "已跳过 {count} 条" },
-            "settingsApplied": { "other": "应用 {count} 项" },
-            "settingsSkipped": { "other": "跳过 {count} 项" }
+            "playlistsCreated": {
+                "other": "新建 {count} 个歌单"
+            },
+            "musicAdded": {
+                "other": "加入 {count} 首歌曲"
+            },
+            "musicDuplicates": {
+                "other": "{count} 首已存在"
+            },
+            "musicInvalid": {
+                "other": "{count} 首无效"
+            },
+            "playlistsInvalid": {
+                "other": "{count} 个歌单无效"
+            },
+            "starredInvalid": {
+                "other": "{count} 个收藏歌单无效"
+            },
+            "starredAdded": {
+                "other": "新增 {count} 个"
+            },
+            "starredSkipped": {
+                "other": "{count} 个已存在"
+            },
+            "pluginsInstalled": {
+                "other": "安装 {count} 个"
+            },
+            "pluginsSkipped": {
+                "other": "{count} 个已安装"
+            },
+            "pluginsFailed": {
+                "other": "{count} 个安装失败"
+            },
+            "subscriptionsAdded": {
+                "other": "新增 {count} 个订阅"
+            },
+            "subscriptionsSkipped": {
+                "other": "{count} 个订阅已存在"
+            },
+            "alternativesAdded": {
+                "other": "新增 {count} 条音源重定向"
+            },
+            "alternativesSkipped": {
+                "other": "{count} 条音源重定向已存在"
+            },
+            "metaUpserted": {
+                "other": "已恢复 {count} 条"
+            },
+            "metaSkipped": {
+                "other": "已跳过 {count} 条"
+            },
+            "settingsApplied": {
+                "other": "应用 {count} 项"
+            },
+            "settingsSkipped": {
+                "other": "跳过 {count} 项"
+            },
+            "playlistsMerged": {
+                "other": "合并到 {count} 个现有歌单"
+            }
         },
         "localMediaIgnored": {
             "other": "由于这台设备上没有对应文件，已跳过 {count} 条来自其他设备的本地歌曲记录"
@@ -1512,7 +1621,9 @@
         "toWebdav": "上传到 WebDAV",
         "content": "备份内容",
         "contentAll": "全部内容",
-        "contentSome": { "other": "已选 {count} 类" },
+        "contentSome": {
+            "other": "已选 {count} 类"
+        },
         "compactNote": "精简备份只包含歌单和歌曲核心信息"
     },
     "backupContentPanel": {
@@ -1554,13 +1665,27 @@
         "content": {
             "sep": " · ",
             "emptySection": "没有内容",
-            "playlists": { "other": "{count} 个歌单" },
-            "starredPlaylists": { "other": "{count} 个收藏歌单" },
-            "plugins": { "other": "{count} 个插件" },
-            "subscriptions": { "other": "{count} 个订阅" },
-            "alternatives": { "other": "{count} 条音源重定向" },
-            "mediaMeta": { "other": "{count} 首歌的配置信息" },
-            "settings": { "other": "{count} 项设置" }
+            "playlists": {
+                "other": "{count} 个歌单"
+            },
+            "starredPlaylists": {
+                "other": "{count} 个收藏歌单"
+            },
+            "plugins": {
+                "other": "{count} 个插件"
+            },
+            "subscriptions": {
+                "other": "{count} 个订阅"
+            },
+            "alternatives": {
+                "other": "{count} 条音源重定向"
+            },
+            "mediaMeta": {
+                "other": "{count} 首歌的配置信息"
+            },
+            "settings": {
+                "other": "{count} 项设置"
+            }
         },
         "section": {
             "playlists": "歌单",
@@ -1572,7 +1697,7 @@
         "mode": {
             "title": "歌单处理方式",
             "append": "追加到现有歌单",
-            "appendHint": "备份中的歌单会以新歌单的形式追加，默认歌单会合并",
+            "appendHint": "本地已有该歌单或只有一个同名歌单时会合并，否则新建",
             "overwrite": "替换现有歌单",
             "overwriteHint": "备份中的歌单会完全替换现有歌单"
         },
@@ -1692,7 +1817,10 @@
                 "system": "跟随系统（白底 / 深色底）",
                 "cover": "封面取色并压暗（无封面时用深色）"
             },
-            "saveFailed": "背景风格保存失败"
+            "saveFailed": "背景风格保存失败",
+            "backgroundOpacity": "背景不透明度",
+            "backgroundOpacityHint": "封面方块不受影响",
+            "opacitySaveFailed": "背景不透明度保存失败"
         },
         "plugin": {
             "section": "插件",
@@ -1735,6 +1863,197 @@
         "diagnostic": {
             "section": "诊断",
             "errorLogHint": "查看最近的崩溃与异常记录"
+        }
+    },
+    "audioEffect": {
+        "unavailable": {
+            "unsupported": "此设备不支持音效",
+            "unlicensed": "当前安装包不支持音效",
+            "unlicensedHint": "请安装官方版本后使用",
+            "missing": "音效组件缺失，暂时无法使用",
+            "missingHint": "重新安装 App 后再试",
+            "originalPlayback": "歌曲仍会以原声播放"
+        },
+        "equalizer": {
+            "title": "均衡器",
+            "packPresetHint": "此预设无法逐段调整。",
+            "customExportName": "自定义均衡",
+            "scale": {
+                "low": "低频",
+                "mid": "中频",
+                "high": "高频"
+            },
+            "parametricTitle": "导入的均衡预设 · {pack}",
+            "switchToCustom": "切换到自定义均衡"
+        },
+        "effect": {
+            "title": "音效"
+        },
+        "pack": {
+            "title": "音效包",
+            "import": "导入音效包",
+            "importHint": "MusicFree 音效包（.mfeffect）、Equalizer APO 参数文件（.txt）和脉冲响应（.wav）",
+            "presetCount": {
+                "other": "{count} 个预设"
+            },
+            "exportPreset": "导出「{name}」",
+            "deleteTitle": "删除「{name}」？",
+            "myPacks": "我的音效包",
+            "importAction": "导入",
+            "empty": "还没有音效包",
+            "supportedTitle": "支持的文件",
+            "source": {
+                "apo": "Equalizer APO",
+                "impulse": "脉冲响应"
+            },
+            "deleteAction": "删除音效包",
+            "deleteInUse": "删除后，来自此包的均衡预设会切回自定义，音效会改为无。",
+            "deleteNotInUse": "包内的预设会一起移除。",
+            "importFromFile": "从文件导入",
+            "importFromLink": "从链接导入",
+            "linkPrompt": {
+                "title": "从链接导入",
+                "placeholder": "粘贴音效包链接",
+                "invalid": "请输入有效的网络地址"
+            }
+        },
+        "exportFailed": "导出失败",
+        "a11y": {
+            "exportCurrentEq": "导出当前预设",
+            "exportCurrentEffect": "导出当前音效",
+            "band": "{freq} 频段",
+            "curve": "均衡器频响曲线",
+            "packActions": "{name}，更多操作",
+            "allPresets": "全部均衡预设",
+            "bandDoubleTap": "双击归零"
+        },
+        "title": "音效设置"
+    },
+    "effectImportPanel": {
+        "kind": {
+            "eq": "均衡器",
+            "effect": "音效"
+        },
+        "droppedIndex": "第 {n} 个预设",
+        "droppedUnknown": "未知预设",
+        "droppedItem": "{name}：{reason}",
+        "dropReason": {
+            "invalid": "格式有误",
+            "maybeNeedsUpdate": "可能需要更新 App",
+            "missingIr": "缺少音频文件",
+            "irTooLong": "音频时长超过 4 秒"
+        },
+        "overwrites": "已安装此音效包，继续导入会覆盖现有版本。",
+        "confirm": "导入",
+        "imported": "已导入「{name}」",
+        "error": {
+            "invalid": "不是有效的音效包",
+            "maybeNeedsUpdate": "无法识别这个音效包，可能需要更新 App",
+            "tooLarge": "文件太大",
+            "missingIr": "音效包里缺少需要的音频文件",
+            "irTooLong": "音频时长超过 4 秒",
+            "network": "下载失败，请检查网络",
+            "failed": "导入失败",
+            "unsupported": "此设备不支持音效",
+            "engineUnavailable": "当前安装包不支持音效",
+            "expired": "导入已失效，请重新导入"
+        },
+        "confirmTitle": "确认导入",
+        "importable": {
+            "other": "可导入 {count} 个预设"
+        },
+        "skipped": {
+            "other": "将跳过 {count} 个预设"
+        },
+        "confirmOverwrite": "覆盖并导入"
+    },
+    "eqPresetPanel": {
+        "title": "均衡预设",
+        "hint": "拖动任意频段会自动切换为自定义。",
+        "openMixer": "打开调音台"
+    },
+    "effectParamsPanel": {
+        "export": "导出预设",
+        "resetKnobs": "恢复默认",
+        "a11y": {
+            "exportEffect": "导出当前音效"
+        }
+    },
+    "effectPickerPanel": {
+        "title": "选择音效"
+    },
+    "effectGrid": {
+        "builtinGroup": "内置音效",
+        "importedGroup": "已导入音效",
+        "manage": "管理",
+        "a11y": {
+            "effectFromPack": "{name}，来自{pack}"
+        }
+    },
+    "currentEffectBar": {
+        "noneTitle": "无附加音效",
+        "adjust": "调节"
+    },
+    "volumeBoostRow": {
+        "title": "音量提升",
+        "hint": "音量小的歌更响，原本就响的变化不大",
+        "summary": "音量 {value}"
+    },
+    "audioEffectQuickPanel": {
+        "equalizer": "均衡器",
+        "effect": "音效",
+        "openPage": "打开调音台"
+    },
+    "effectImportFailedPanel": {
+        "title": "无法导入",
+        "retry": "重新选择"
+    },
+    "effectDownloadPanel": {
+        "title": "正在下载音效包",
+        "cancel": "取消下载"
+    },
+    "castPanel": {
+        "title": "投放到设备",
+        "experimental": "实验性",
+        "local": "本机",
+        "lastUsed": "上次使用",
+        "searching": "正在搜索…",
+        "connecting": "正在连接…",
+        "cancel": "取消",
+        "casting": "正在投放",
+        "connected": "已连接",
+        "disconnect": "断开",
+        "retry": "重试",
+        "empty": "没有找到可投放的设备",
+        "rescan": "重新搜索",
+        "help": "找不到设备？",
+        "tips": {
+            "sameWifi": "确认手机和设备连的是同一个 Wi-Fi",
+            "apIsolation": "关掉路由器的 AP 隔离和访客网络",
+            "vpn": "关掉手机上的 VPN",
+            "enableDlna": "在电视或音箱上打开 DLNA 或投屏接收功能"
+        },
+        "exportDiagnostics": "导出诊断",
+        "noLan": "手机连上 Wi-Fi 后，才能投放到同一网络里的电视或音箱。",
+        "a11y": {
+            "volume": "投放设备音量",
+            "deviceRow": "投放到 {name}"
+        }
+    },
+    "cast": {
+        "entry": "投放到设备",
+        "playingOn": "正在 {name} 上播放",
+        "manage": "正在 {name} 上播放，点按管理投放",
+        "latencyNotice": "投放时，调整音效后约 {seconds} 秒生效",
+        "failed": "没能投放到「{name}」：{reason}。",
+        "ended": "「{name}」已断开：{reason}。",
+        "reason": {
+            "NO_FETCH": "设备没有开始播放。可能不支持这种投放方式，也可能是手机开了 VPN",
+            "STOPPED_BY_DEVICE": "设备主动停止了播放",
+            "UNREACHABLE": "设备没有响应",
+            "UNSUPPORTED": "设备不支持这种音频",
+            "LAN_LOST": "Wi-Fi 已断开",
+            "NOT_READY": "播放器还没准备好，请稍后再试"
         }
     }
 }

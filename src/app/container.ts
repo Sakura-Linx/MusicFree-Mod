@@ -6,6 +6,7 @@
 import { AppWidget, provideAppWidget } from '@/core/appWidget';
 import { AudioEffect, provideAudioEffect } from '@/core/audioEffect';
 import { Backup, provideBackup } from '@/core/backup';
+import { Cast, provideCast } from '@/core/cast';
 import { Config, provideConfig } from '@/core/config';
 import { Download, provideDownload } from '@/core/download';
 import { ErrorLog, provideErrorLog } from '@/core/errorLog';
@@ -16,14 +17,14 @@ import { Lyric, provideLyric } from '@/core/lyric';
 import { MediaHealth, provideMediaHealth } from '@/core/mediaHealth';
 import { MediaLibrary, provideMediaLibrary } from '@/core/mediaLibrary';
 import { MediaMeta, provideMediaMeta } from '@/core/mediaMeta';
-import { Player, providePlayer } from '@/core/player';
+import { PlaybackState, Player, providePlayer } from '@/core/player';
 import { Playlist, providePlaylist } from '@/core/playlist';
 import { PluginManager, providePluginManager } from '@/core/plugin';
 import { provideSessionLyric, SessionLyric } from '@/core/sessionLyric';
 import { SleepTimer, provideSleepTimer } from '@/core/sleepTimer';
 import { provideSourceRepair, SourceRepair } from '@/core/sourceRepair';
 import { provideTheme, Theme } from '@/core/theme';
-import { getLocale } from '@/i18n';
+import { getLocale, subscribeLocale } from '@/i18n';
 import {
     appVersion,
     buildNumber,
@@ -43,7 +44,12 @@ export function assembleContainer(): void {
     provideMediaMeta(mediaMeta);
 
     // —— 插件：构造依赖 config ——
-    const pluginManager = new PluginManager({ config });
+    const pluginManager: PluginManager = new PluginManager({
+        config,
+        getCurrentMusic: () => player.getCurrentMusic(),
+        getLocale,
+        subscribeLocale,
+    });
     providePluginManager(pluginManager);
 
     // —— 错误日志：依赖 pluginManager（只快照 platform+version，不碰用户变量）——
@@ -108,9 +114,15 @@ export function assembleContainer(): void {
     });
     provideLocalMusic(localMusic);
 
-    // —— 音效：仅依赖 config（持久化 EQ 配置）；setup() 由 bootstrap 于 player.setup 后调 ——
-    const audioEffect = new AudioEffect({ config });
+    // —— 音效：依赖 config（持久化选择与音效包索引）+ player（是否在播放）；setup() 由 bootstrap 于 player.setup 后调 ——
+    const audioEffect = new AudioEffect({
+        config,
+        isPlaying: () => player.getPlaybackState() === PlaybackState.Playing,
+    });
     provideAudioEffect(audioEffect);
+
+    // —— 投放：config 记上次设备；播放链路在原生，不依赖 player ——
+    provideCast(new Cast({ config }));
 
     // —— 定时关闭：到点调 player 停止；config 存两项偏好（倒计时本身不持久化）——
     const sleepTimer = new SleepTimer({ player, config });

@@ -46,7 +46,7 @@ export function useBatchActions(
             },
         },
         {
-            icon: 'list-start',
+            icon: 'play-next',
             label: t('musicSelection.actions.playNext'),
             execute: async items => {
                 try {
@@ -104,7 +104,8 @@ export function useBatchActions(
     const remove = source.remove;
     if (remove) {
         actions.push({
-            icon: 'trash-2',
+            // 只移出当前集合（歌单 / 历史 / 本地库），不删文件：用 list-x，垃圾桶只留给删除文件
+            icon: 'list-x',
             label: t('musicSelection.actions.remove'),
             danger: true,
             execute: async items => {

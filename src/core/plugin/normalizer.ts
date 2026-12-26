@@ -3,19 +3,21 @@
  * 只做「规范化」：platform 盖章 / 默认值 / sheet 出站归一 / 结果整形；缓存·重试·mediaMeta·本地歌词一律包在归口外（core/player·lyric·mediaMeta）
  */
 import { isFiniteNumber, isNonEmptyString, isRecord } from '@/utils/guards';
+import { omitInvalidLoudness } from '@/utils/loudness';
+import { QUALITY_KEYS } from '@/utils/media';
 
 import type { PluginMethods } from './types';
 import type {
     AlbumInfoResult,
     ArtistMediaType,
     Comment,
+    MediaSource,
     MediaType,
     MusicItem,
     PaginationResponse,
     PlaylistGroup,
     PlaylistInfoResult,
     PlaylistItemBase,
-    PluginDefinition,
     RecommendPlaylistTagsResult,
     RecommendTag,
     RecommendTagGroup,
@@ -48,7 +50,39 @@ export function normalizeMediaItem<T extends object>(
             delete rest.createdAt;
         }
     }
+    // 内嵌音源 source[q]：响度元数据不可信，逐档剔掉非法的 loudness / peak
+    if (isRecord(rest.source)) {
+        rest.source = normalizeEmbeddedSources(rest.source);
+    }
     return { ...rest, platform } as T & { platform: string };
+}
+
+/**
+ * 内嵌音源表逐档剔除非法响度元数据：只看四个音质档的自有数据属性，其余键与访问器档原样不动
+ * 没有要替换的档就返回原表；要替换时按属性描述符复制，不触发 getter，键名是 __proto__ 也不会改到原型
+ */
+function normalizeEmbeddedSources(
+    sources: Record<string, unknown>,
+): Record<string, unknown> {
+    let descriptors: PropertyDescriptorMap | undefined;
+    for (const quality of QUALITY_KEYS) {
+        const desc = Object.getOwnPropertyDescriptor(sources, quality);
+        const source = desc && 'value' in desc ? desc.value : undefined;
+        if (!isRecord(source)) {
+            continue;
+        }
+        const next = omitInvalidLoudness(source);
+        if (next !== source) {
+            descriptors ??= Object.getOwnPropertyDescriptors(sources);
+            descriptors[quality] = {
+                value: next,
+                writable: true,
+                enumerable: true,
+                configurable: true,
+            };
+        }
+    }
+    return descriptors ? Object.defineProperties({}, descriptors) : sources;
 }
 
 /** 列表条目须是带有效 id（非空字符串或有限数字）的对象；缺 id 的条目会在列表 key 与身份上撞车 */
@@ -218,19 +252,6 @@ function normalizeComments(raw: unknown, withReplies: boolean): Comment[] {
     return out;
 }
 
-/**
- * deprecated 归口方法 → 插件旧方法名（单一源）
- * 老插件只实现旧名时，归口回退调旧名；supportedMethods 探测（sandbox.ts）反用此表识别能力
- */
-export const deprecatedMethodFallbacks = {
-    getPlaylistInfo: 'getMusicSheetInfo',
-    importPlaylist: 'importMusicSheet',
-    getRecommendPlaylistTags: 'getRecommendSheetTags',
-    getRecommendPlaylistsByTag: 'getRecommendSheetsByTag',
-} as const satisfies Partial<
-    Record<keyof PluginMethods, keyof PluginDefinition>
->;
-
 /** 归口出站整形的上下文 */
 interface NormalizeCtx {
     supportedSearchTypes?: readonly string[];
@@ -324,6 +345,11 @@ export const methodNormalizers: {
             ({ isEnd: true, data: [] } satisfies SearchResult<MediaType>),
     },
     getMediaSource: {
+        // 只剔除非法的 loudness / peak，其余字段与非对象返回值原样透传
+        normalizeResult: result =>
+            (isRecord(result)
+                ? omitInvalidLoudness(result)
+                : result) as MediaSource | null,
         defaultResult: () => null,
     },
     getMusicInfo: {
@@ -336,6 +362,10 @@ export const methodNormalizers: {
             delete patch.platform;
             delete patch.id;
             delete patch.url;
+            // 补丁会合并进当前曲目：内嵌音源同样剔除非法响度元数据
+            if (isRecord(patch.source)) {
+                patch.source = normalizeEmbeddedSources(patch.source);
+            }
             return patch;
         },
         defaultResult: () => null,

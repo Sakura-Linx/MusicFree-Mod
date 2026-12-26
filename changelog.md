@@ -18,6 +18,11 @@
 - 插件管理支持筛选已关闭插件，方便批量删除。
 - 多选页支持批量设为待匹配，本地歌曲会自动跳过。
 - 歌单菜单新增「检测」，无法播放的歌曲可一键设为未匹配。
+- 支持关闭状态栏歌词的文字阴影（#783）
+- 支持调整状态栏歌词的横向位置（#783）
+- 支持状态栏歌词自动避开前置摄像头挖孔（#783）
+- 支持在音效设置里调高音量（仅 Android）（#780）
+- 支持调整桌面小部件的背景不透明度（#788）
 
 ### 变更
 
@@ -30,6 +35,19 @@
 - 优化后台播放稳定性，华为 / 荣耀设备可在权限设置里直达后台运行管理。
 - 播放被系统中断后，下次打开应用会提示并可前往设置。
 - 优化了安装包体积。
+- 系统均衡器换成了新的音效设置，原来的均衡器设置会自动保留
+- 调整了音译歌词按钮的图标
+- 调整 Android 版本号规则，Obtainium 等更新工具能识别新版本了（#749）
+- 调整了 Android 桌面歌词卡的显示时机，只在应用退到后台时显示（#712）
+- 优化了迷你播放条的切歌动画，左右滑动时能看到上一首或下一首的封面和歌名
+- 调整歌曲「更多」菜单的布局，常用操作排在前面
+- 优化了关闭移动网络播放后的提示，可以直接跳到设置开启（#784）
+- 插件做大量计算时，界面也不会卡住了
+- 插件不可用时，插件列表里会显示原因
+- 推荐歌单新增「默认」分类，会先显示插件的默认推荐
+- 歌曲自带下载地址时，插件取不到地址也能下载
+- 安装插件不再检查适用的 App 版本
+- 调整了桌面小部件的播放键和进度条配色、封面布局和歌词样式（#788）
 
 ### 修复
 
@@ -38,11 +56,21 @@
 - 修复网络慢时安装插件或同步订阅失败、重试也失败的问题（#731）
 - 修复播放队列里有些歌点了没反应、播完一首就停住的问题（#746、#751）
 - 修复平板、车机等大屏上歌词字号调到最大也看不清的问题（#750）
-- 修复部分歌曲一直只播 30 秒试听或重播时提前切歌的问题
 - 修复长时间使用后偶发卡住或崩溃的问题
 - 修复异常播放地址导致应用闪退的问题
+- 修复部分歌曲一直播放不完整或重播时提前切歌的问题
 - 修复窄屏手机上英文界面部分文字显示不全或挤在一起的问题
+- 修复多次恢复备份后出现多个同名歌单的问题（#762）
+- 修复部分 Android 15 及以上机型自动切歌后没有声音的问题（#763）
 - 修复开启「播放失败时尝试更换音源」后，遇到播不了的链接仍会停播或切歌的问题
+- 修复批量下载更高音质时，已有歌曲可能被换成更低音质的问题
+- 修复暂停时调整均衡器或音效，继续播放后听到的效果和设置不符的问题
+- 修复按住音效参数的滑块不动再松手，数值跳回旧值的问题
+- 修复部分小米手机上输入框文字只显示一半的问题
+
+### 安全
+
+- 插件不能再读写 MusicFree 自身的数据或调用内部功能
 
 ### 开发者
 
@@ -52,6 +80,10 @@
 - 云端构建改为单 arm64 的 Release 包，开启 R8 裁剪、资源裁剪与 Hermes `-O`，无正式签名密钥时使用 debug 签名。
 - 移除应用更新检查模块与启动自动检查，不再请求更新清单。
 - 新增 core/mediaHealth 与全局歌曲任务层，修复 / 检测 / 插件测试共用单任务队列与全局进度浮层。
+- Android 的 versionCode 改为按版本号递增（400000 + 主版本×10000 + 次版本×100 + 修订号，1.0.2 为 410002），不再固定为 400011，Obtainium 等工具可识别新版本；所有架构包同号，降级不能再直接覆盖安装（#749）。
+- Android 的签名测试包可以在任意分支上打；发布时要求构建提交已在 master 上。
+- 新增自研 DSP 音效引擎，Android 随包提供预编译 `.so`；音效包 `.mfeffect` 为 ZIP，内含 `manifest.json` 和 WAV 文件。
+- 插件协议 `MediaSource` 新增可选字段 `loudness`（积分响度 LUFS，接收 −70～0）和 `peak`（峰值 dBFS，接收 −60～+6），`getMediaSource` 返回值与 `source[quality]` 内嵌均可提供，越界或非有限数按未知处理；目前只校验并随解析结果透传，暂无消费方。
 
 ### Added
 
@@ -65,6 +97,11 @@
 - Filter disabled plugins in Plugin Manager for batch deletion.
 - Set selected songs as pending in batch; local songs are skipped.
 - Playlist menus now offer Check to mark unplayable songs as unmatched.
+- Option to turn off the text shadow for status bar lyrics (#783)
+- Adjustable horizontal position for status bar lyrics (#783)
+- Status bar lyrics now skip around the front camera cutout (#783)
+- You can now boost the volume in Sound Effects (Android only) (#780)
+- Adjustable background opacity for home screen widgets (#788)
 
 ### Changed
 
@@ -77,6 +114,19 @@
 - More stable background playback; Huawei/Honor users get a background run settings shortcut.
 - After system reclaim interrupts playback, next launch shows a one-time settings prompt.
 - Smaller install package.
+- The system equalizer is replaced by the new sound effect settings, and your EQ settings carry over
+- New icon for the romanization lyrics button
+- Obtainium and similar update tools can now detect new Android versions (#749)
+- On Android, the desktop lyrics card now appears only when MusicFree is in the background (#712)
+- Swiping the mini player now reveals the cover and title of the previous or next song
+- Reorganized the song "More" menu so common actions come first
+- Clearer message when mobile data playback is off, with a button to open Settings (#784)
+- The app stays responsive even when a plugin is doing a lot of calculations
+- The plugin list now shows why a plugin is unavailable
+- Recommended playlists now start with a Default category from the plugin
+- Songs with their own download link can be downloaded even if the plugin returns none
+- Plugins can be installed regardless of the app version they declare
+- Updated play button and progress bar colors, cover layout and lyric styling in home screen widgets (#788)
 
 ### Fixed
 
@@ -85,10 +135,21 @@
 - Plugin installs or subscription syncs failed on slow connections, even after retrying (#731)
 - Some queued songs did not play when tapped, and playback stopped before the next song (#746, #751)
 - Lyrics were too small even at max size on tablets, car displays, and other large screens (#750)
-- Some songs only played a 30-second preview or skipped to the next track early on replay
 - Occasional freezes or crashes after long sessions
+- Some playback URLs could crash the app
+- Some songs kept stopping partway through or skipped to the next track early on replay
 - Some text in the English UI was cut off or crowded together on phones with narrow screens
+- Restoring the same backup more than once created duplicate playlists (#762)
+- No sound after automatically moving to the next song on some Android 15+ devices (#763)
 - Playback stopped or skipped on unplayable links with “Try another source when playback fails” on
+- Batch downloads at a higher quality could replace an existing song with a lower-quality file
+- Playback could resume with the wrong EQ or effects after changes made while paused
+- Effect sliders could jump back to an old value when released after a long press
+- Text in input fields was cut in half on some Xiaomi phones
+
+### Security
+
+- Plugins can no longer read or change MusicFree’s own data or call its internal functions
 
 ### Developers
 
@@ -98,6 +159,10 @@
 - Cloud builds now produce a single-arch arm64 release APK with R8 shrinking, resource shrinking, and Hermes `-O`, signed with the debug key when no release key is configured.
 - Removed the in-app update checker and its startup check, so no update manifest is requested.
 - Add core/mediaHealth and a global song task layer with a shared single-task queue and progress UI.
+- The Android versionCode now increases with each version (400000 + major×10000 + minor×100 + patch, so 1.0.2 is 410002) instead of staying at 400011, so Obtainium and similar tools detect updates. All ABI builds share one code; downgrades can no longer be installed over a newer version (#749).
+- Release-signed Android test builds can run on any branch; publishing requires the build commit to be on master.
+- The in-house DSP engine ships as a prebuilt Android `.so`. `.mfeffect` packs are ZIPs with `manifest.json` and WAV files.
+- Plugin protocol: `MediaSource` gains optional `loudness` (integrated LUFS, accepted −70 to 0) and `peak` (dBFS, accepted −60 to +6), from `getMediaSource` or embedded `source[quality]`. Out-of-range or non-finite values count as unknown. For now they are only validated and carried through resolved sources; nothing consumes them yet.
 
 ## [1.0.1] - 2026-12-06
 
