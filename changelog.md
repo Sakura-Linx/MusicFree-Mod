@@ -12,6 +12,7 @@
 - 支持导出精简备份，只保留歌单和歌曲名、歌手、时长。
 - 歌单菜单新增「修复歌曲源」，重新匹配音源并更新歌曲信息（需要插件支持）。
 - 单曲菜单可更换音源，匹配后更新歌曲信息并同步队列、歌单和历史（需要插件支持）。
+- 手动更换音源时可以筛选来源，下次自动记住上次的选择。
 - 本地歌单排序新增「未匹配排在最上方」和「未匹配排在最下方」。
 - 修复歌曲源时可以勾选优先使用的来源，下次自动记住。
 - 支持测试插件可用性，成功率低的插件会自动关闭。
@@ -91,6 +92,7 @@
 - Compact backups that keep only playlists, song titles, artists, and durations.
 - Repair sources in playlist menus to rematch songs and refresh their details (plugins required).
 - Change a song's source, refreshing its details in queue, playlists, and history (plugins required).
+- Filter search sources when changing a song's source; your choice is remembered.
 - Playlist sorting gains "Unmatched first" and "Unmatched last" options.
 - When repairing sources, pick which sources to search first; the choice is remembered.
 - Test plugin availability; plugins with a low success rate are disabled automatically.

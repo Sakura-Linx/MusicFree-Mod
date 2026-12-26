@@ -83,6 +83,9 @@ export function Chip({
     const backgroundColor = highlighted
         ? colors.primarySoft
         : colors.surfaceVariant;
+    // 可勾选角色（radio / checkbox）读 checked 而非 selected：Android 只有前者会设 isCheckable / isChecked
+    const checkable =
+        accessibilityRole === 'radio' || accessibilityRole === 'checkbox';
 
     return (
         <Animated.View
@@ -97,11 +100,10 @@ export function Chip({
                 onHoverOut={interactive ? deactivate : undefined}
                 hitSlop={onRemove ? undefined : HIT_SLOP}
                 accessibilityRole={accessibilityRole}
-                // radio 语义读 checked 而非 selected：Android 只有前者会设 isCheckable / isChecked
+                // radio / checkbox 语义读 checked：Android 只有前者会设 isCheckable / isChecked
                 accessibilityState={{
-                    selected,
-                    checked:
-                        accessibilityRole === 'radio' ? !!selected : undefined,
+                    selected: checkable ? undefined : selected,
+                    checked: checkable ? !!selected : undefined,
                 }}
                 accessibilityLabel={accessibilityLabel ?? label}
                 style={[styles.label, onRemove ? styles.removableLabel : null]}

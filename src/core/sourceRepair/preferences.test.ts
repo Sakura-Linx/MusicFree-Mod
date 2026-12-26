@@ -1,6 +1,8 @@
 import {
     getPreferredRepairSources,
+    getPreferredSourceSearchPlatforms,
     setPreferredRepairSources,
+    setPreferredSourceSearchPlatforms,
 } from './preferences';
 
 /** 假 MMKV + 可注入的读写失败，不建真实存储 */
@@ -78,5 +80,41 @@ describe('优先来源偏好', () => {
         mockStorage.failWrite = true;
         expect(() => setPreferredRepairSources(['a'])).not.toThrow();
         expect(mockStorage.stored.size).toBe(0);
+    });
+});
+
+describe('手动换源来源偏好', () => {
+    it('与批量修复的优先来源分开保存，互不影响', () => {
+        expect(getPreferredSourceSearchPlatforms(['本地', 'a'])).toBeUndefined();
+        setPreferredRepairSources(['a']);
+        expect(getPreferredSourceSearchPlatforms(['本地', 'a'])).toBeUndefined();
+
+        setPreferredSourceSearchPlatforms(['本地']);
+        expect(getPreferredRepairSources(['本地', 'a'])).toEqual(['a']);
+        expect(getPreferredSourceSearchPlatforms(['本地', 'a'])).toEqual([
+            '本地',
+        ]);
+    });
+
+    it('读取时过滤已删除 / 已禁用的插件 ID，只留当前可用来源', () => {
+        setPreferredSourceSearchPlatforms(['gone', '本地', 'disabled', 'a']);
+        expect(
+            getPreferredSourceSearchPlatforms(['本地', 'a', 'b']),
+        ).toEqual(['本地', 'a']);
+    });
+
+    it('保存全部取消（空数组）后能读回空数组，不会退回未保存', () => {
+        setPreferredSourceSearchPlatforms([]);
+        expect(getPreferredSourceSearchPlatforms(['本地', 'a'])).toEqual([]);
+    });
+
+    it('非数组 / 读写失败都按无偏好处理，不向上抛', () => {
+        mockStorage.stored.set('sourceSearchPlatforms', 'a');
+        expect(getPreferredSourceSearchPlatforms(['a'])).toEqual([]);
+        mockStorage.failRead = true;
+        expect(getPreferredSourceSearchPlatforms(['a'])).toEqual([]);
+        mockStorage.failRead = false;
+        mockStorage.failWrite = true;
+        expect(() => setPreferredSourceSearchPlatforms(['a'])).not.toThrow();
     });
 });

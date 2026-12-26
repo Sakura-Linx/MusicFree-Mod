@@ -12,15 +12,16 @@ import {
     isLocalPlatform,
     isSameMediaRef,
     LOCAL_MEDIA_PLATFORM,
-    localPathToUri,
     QUALITY_KEYS,
-    uriToLocalPath,
 } from '@/utils/media';
 
 import {
+    collectLocalCandidates,
+    indexLocalCandidates,
+} from './localCandidates';
+import {
     durationDistance,
     matchesRepairTarget,
-    normalizeRepairTitle,
     stripTitleBrackets,
 } from './match';
 import {
@@ -54,6 +55,12 @@ const MAX_CANDIDATES = 3;
 
 /** 每批写回的替换数：整张歌单攒着会把全部替换快照同时留在内存 */
 const REPLACE_BATCH_SIZE = 100;
+
+/** 本地文件候选直接落盘播放，不走插件取源与 HTTP 探测 */
+function localSourceUrl(item: MusicItem): string | null {
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    return /^(?:file|content):\/\//i.test(url) ? url : null;
+}
 
 export class SourceRepair implements ISourceRepair {
     readonly #playlist: SourceRepairDeps['playlist'];
@@ -113,27 +120,42 @@ export class SourceRepair implements ISourceRepair {
         target: MusicItem,
         candidate: MusicItem,
     ): Promise<ManualSourceOutcome> {
-        if (isSameMediaRef(target, candidate)) {
-            return { status: 'sameSource' };
+        const localUrl = localSourceUrl(candidate);
+        const sameRef = isSameMediaRef(target, candidate);
+        if (sameRef) {
+            const targetUrl =
+                typeof target.url === 'string' ? target.url.trim() : '';
+            if (localUrl === null || targetUrl === localUrl) {
+                return { status: 'sameSource' };
+            }
         }
         // 只有目标曲在队列里时才需要防重复成员：新身份已在队列其它位置就注定写不进去
         const currentQueue = this.#player.getQueue();
         const inQueue = currentQueue.some(item => isSameMediaRef(item, target));
         const conflict =
             inQueue &&
-            currentQueue.some(item => isSameMediaRef(item, candidate));
+            currentQueue.some(
+                item =>
+                    isSameMediaRef(item, candidate) &&
+                    !(sameRef && isSameMediaRef(item, target)),
+            );
         if (conflict) {
             return { status: 'conflict' };
         }
-        const plugin = this.#plugins.pickSourcePlugin(candidate);
-        if (!plugin?.supportedMethods.has('getMediaSource')) {
-            return { status: 'noSource' };
+        let item: MusicItem;
+        if (localUrl !== null) {
+            item = withLocalSource(target, { item: candidate, url: localUrl });
+        } else {
+            const plugin = this.#plugins.pickSourcePlugin(candidate);
+            if (!plugin?.supportedMethods.has('getMediaSource')) {
+                return { status: 'noSource' };
+            }
+            const match = await this.#playableSource(plugin, candidate);
+            if (!match) {
+                return { status: 'noSource' };
+            }
+            item = withNetworkSource(target, match);
         }
-        const match = await this.#playableSource(plugin, candidate);
-        if (!match) {
-            return { status: 'noSource' };
-        }
-        const item = withNetworkSource(target, match);
         const queue = await this.#player.replaceQueueItem(target, item);
         // 取源期间队列可能被别的操作改动（外部点播等）：以实际写入结果为准
         if (queue === 'conflict') {
@@ -250,36 +272,12 @@ export class SourceRepair implements ISourceRepair {
 
     /** 本机扫描库 + 已下载文件按标题建索引（同一标题下再逐条比歌手与时长） */
     #buildLocalIndex(): Map<string, LocalCandidate[]> {
-        const byTitle = new Map<string, LocalCandidate[]>();
-        const seenUrls = new Set<string>();
-        const add = (item: MusicItem, url: string): void => {
-            if (!url || seenUrls.has(url)) {
-                return;
-            }
-            const title = normalizeRepairTitle(item.title);
-            if (!title) {
-                return;
-            }
-            const list = byTitle.get(title);
-            if (list) {
-                list.push({ item, url });
-            } else {
-                byTitle.set(title, [{ item, url }]);
-            }
-            seenUrls.add(url);
-        };
-
-        for (const item of this.#localMusic.getMusicList()) {
-            const url =
-                typeof item.url === 'string' && item.url.trim()
-                    ? item.url
-                    : uriToLocalPath(item.url ?? '');
-            add(item, url);
-        }
-        for (const entry of this.#downloads.listDownloaded()) {
-            add(entry.item as MusicItem, localPathToUri(entry.file.path));
-        }
-        return byTitle;
+        return indexLocalCandidates(
+            collectLocalCandidates(
+                this.#localMusic.getMusicList(),
+                this.#downloads.listDownloaded(),
+            ),
+        );
     }
 
     /**
@@ -567,6 +565,13 @@ export type {
 export { candidateRank, compareCandidates } from './candidates';
 export type { RankedCandidate } from './candidates';
 export {
+    collectLocalCandidates,
+    searchLocalCandidates,
+} from './localCandidates';
+export type { LocalCandidate } from './replacement';
+export {
     getPreferredRepairSources,
+    getPreferredSourceSearchPlatforms,
     setPreferredRepairSources,
+    setPreferredSourceSearchPlatforms,
 } from './preferences';

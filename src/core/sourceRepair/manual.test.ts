@@ -297,4 +297,102 @@ describe('SourceRepair.replaceWithCandidate', () => {
             expect.objectContaining({ platform: 'new', id: 'n1' }),
         );
     });
+
+    it('本地文件候选直接写本地地址，不走插件取源与 HTTP 探测', async () => {
+        const target = music();
+        const candidate = music({
+            platform: '本地',
+            id: 'local-1',
+            title: '夜曲 (Live)',
+            artist: '另外的歌手',
+            album: '本地专辑',
+            artwork: 'file:///music/cover.jpg',
+            duration: 230,
+            url: 'file:///music/%E5%A4%9C%E6%9B%B2.mp3',
+            source: { standard: { url: 'https://example.com/stale.mp3' } },
+            qualities: { standard: { url: 'https://example.com/stale.mp3' } },
+        });
+        const plugin = sourcePlugin();
+        const { repair, queue } = setup({
+            queue: [target],
+            sourcePlugin: plugin,
+        });
+
+        const outcome = await repair.replaceWithCandidate(target, candidate);
+
+        expect(outcome).toEqual({
+            status: 'ok',
+            result: { queue: 'replaced', playlists: 0, history: false, started: false },
+        });
+        expect(plugin.methods.getMediaSource).not.toHaveBeenCalled();
+        expect(probe).not.toHaveBeenCalled();
+        expect(queue[0]).toMatchObject({
+            platform: '本地',
+            id: 'local-1',
+            // 保留原曲展示，元数据改用本地命中
+            title: '夜曲',
+            artist: '周杰伦',
+            album: '本地专辑',
+            artwork: 'file:///music/cover.jpg',
+            duration: 230,
+            url: 'file:///music/%E5%A4%9C%E6%9B%B2.mp3',
+            source: undefined,
+            qualities: undefined,
+        });
+    });
+
+    it('下载曲与目标同身份时也能切到本地文件，并替换原队列条目', async () => {
+        const target = music({
+            url: 'https://example.com/old.mp3',
+            source: { standard: { url: 'https://example.com/old.mp3' } },
+        });
+        const candidate = music({
+            url: 'file:///downloads/%E5%A4%9C%E6%9B%B2.mp3',
+            title: '夜曲 (下载版)',
+        });
+        const plugin = sourcePlugin();
+        const { repair, queue, replaceQueueItem } = setup({
+            queue: [target],
+            sourcePlugin: plugin,
+        });
+
+        const outcome = await repair.replaceWithCandidate(target, candidate);
+
+        expect(outcome).toEqual({
+            status: 'ok',
+            result: { queue: 'replaced', playlists: 0, history: false, started: false },
+        });
+        expect(replaceQueueItem).toHaveBeenCalledWith(
+            target,
+            expect.objectContaining({
+                platform: 'old',
+                id: '1',
+                title: '夜曲',
+                artist: '周杰伦',
+                url: 'file:///downloads/%E5%A4%9C%E6%9B%B2.mp3',
+            }),
+        );
+        expect(queue[0]?.url).toBe(
+            'file:///downloads/%E5%A4%9C%E6%9B%B2.mp3',
+        );
+        expect(plugin.methods.getMediaSource).not.toHaveBeenCalled();
+        expect(probe).not.toHaveBeenCalled();
+    });
+
+    it('同一身份已经指向同一本地文件时按已是当前音源返回', async () => {
+        const target = music({ url: 'file:///music/%E5%A4%9C%E6%9B%B2.mp3' });
+        const candidate = music({
+            title: '别的标题',
+            url: 'file:///music/%E5%A4%9C%E6%9B%B2.mp3',
+        });
+        const { repair, replaceQueueItem } = setup({
+            queue: [target],
+            sourcePlugin: sourcePlugin(),
+        });
+
+        const outcome = await repair.replaceWithCandidate(target, candidate);
+
+        expect(outcome).toEqual({ status: 'sameSource' });
+        expect(replaceQueueItem).not.toHaveBeenCalled();
+    });
 });
