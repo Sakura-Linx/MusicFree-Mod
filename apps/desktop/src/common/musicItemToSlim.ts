@@ -1,3 +1,4 @@
+import { isString } from '@musicfree-mod/core';
 import type { IMusicItemSlim } from '@appTypes/infra/playlist';
 import { INTERNAL_SLIM_KEY } from './constant';
 
@@ -22,7 +23,7 @@ export default function musicItemToSlim(item: IMusic.IMusicItem | IMusicItemSlim
 
 /** 歌曲的封面：只认字符串（含空串），其他值（如插件给的 NaN、false、对象）按没有封面处理 */
 export function musicItemArtwork(item: { artwork?: unknown }): string | null {
-    return typeof item.artwork === 'string' ? item.artwork : null;
+    return isString(item.artwork) ? item.artwork : null;
 }
 
 /**
@@ -40,7 +41,7 @@ export function musicItemRaw(item: IMusic.IMusicItem | IMusicItemSlim): string |
 
 /** 去掉不认的封面（非字符串且不是 undefined）后的歌曲；封面可用时返回原对象 */
 export function withoutInvalidArtwork<T extends { artwork?: unknown }>(item: T): T {
-    return item.artwork === undefined || typeof item.artwork === 'string'
+    return item.artwork === undefined || isString(item.artwork)
         ? item
         : { ...item, artwork: undefined };
 }
@@ -53,7 +54,7 @@ export function withShownArtwork<T extends { artwork?: unknown }>(
     full: T,
     shownArtwork: unknown,
 ): T {
-    return typeof full.artwork !== 'string' && typeof shownArtwork === 'string'
+    return !isString(full.artwork) && isString(shownArtwork)
         ? { ...full, artwork: shownArtwork }
         : full;
 }

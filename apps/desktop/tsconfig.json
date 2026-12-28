@@ -19,7 +19,8 @@
             "@preload/*": ["./src/preload/*"],
             "@assets/*": ["./src/assets/*"],
             "@appTypes/*": ["./src/types/*"],
-            "@infra/*": ["./src/infra/*"]
+            "@infra/*": ["./src/infra/*"],
+            "@musicfree-mod/core": ["../../packages/core/src/index.ts"]
         }
     },
     "include": ["src/**/*"]
