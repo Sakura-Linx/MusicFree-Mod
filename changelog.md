@@ -24,6 +24,10 @@
 - 支持状态栏歌词自动避开前置摄像头挖孔（#783）
 - 支持在音效设置里调高音量（仅 Android）（#780）
 - 支持调整桌面小部件的背景不透明度（#788）
+- 歌单菜单新增「歌单去重」，可一键清理重复歌曲。
+- 导入备份时支持自动去掉歌单里的重复歌曲。
+- 插件管理支持多选批量开启、关闭插件。
+- 播放来源已关闭或待匹配的歌曲时自动换源（需要插件支持）。
 
 ### 变更
 
@@ -104,6 +108,10 @@
 - Status bar lyrics now skip around the front camera cutout (#783)
 - You can now boost the volume in Sound Effects (Android only) (#780)
 - Adjustable background opacity for home screen widgets (#788)
+- Playlist menu gains Deduplicate to remove duplicate songs.
+- Imported backups now remove duplicate songs within each playlist.
+- Plugin Manager can enable or disable selected plugins in batch.
+- Songs whose source is disabled or pending auto-switch to another source (plugins required).
 
 ### Changed
 

@@ -1,4 +1,5 @@
 import type { IConfig } from '@/core/config';
+import type { IErrorLog } from '@/core/errorLog';
 import type {
     IMediaMetaTransfer,
     MediaMetaRestoreResult,
@@ -98,6 +99,8 @@ export interface MusicSheetsRestoreResult extends LocalPlaylistRestoreResult {
  */
 export interface StarredPlaylistsRestoreResult
     extends StarredPlaylistRestoreResult {
+    /** 本次导入内嵌曲目在备份层去重跳过数（端口不处理内嵌 musicList 去重） */
+    musicDuplicatesSkipped: number;
     /** 结构无效而丢弃的收藏歌单条目数 */
     invalidStarredSkipped: number;
     /** 保留的收藏歌单里结构无效而丢弃的内嵌曲目数 */
@@ -305,4 +308,6 @@ export interface BackupDeps {
     pluginManager: IPluginTransfer & Pick<IPluginManager, 'getOrder'>;
     mediaMeta: IMediaMetaTransfer;
     config: IConfig;
+    /** 本地数据诊断留痕（恢复时内嵌曲目去重等） */
+    errorLog: IErrorLog;
 }

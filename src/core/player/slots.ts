@@ -25,6 +25,7 @@ import {
     type ControllerLoadResult,
     type PlayerError,
     type PlayOptions,
+    type ReplaceQueueItemResult,
 } from './types';
 
 import type { SourceResolver } from './sourceResolver';
@@ -81,6 +82,11 @@ export interface SlotHooks {
     onPauseAfterCurrentChange(enabled: boolean): void;
     /** 播放最终失败（用户可感知，如畸形项无法下发）：上报供 UI 提示 */
     onError(error: PlayerError): void;
+    /** 自动换源命中替代条目：同步队列槽（冲突时不改），返回写回结果 */
+    onAutoSourceSwitched?(
+        from: MusicItem,
+        to: MusicItem,
+    ): ReplaceQueueItemResult;
 }
 
 export interface SlotControllerDeps {
@@ -459,6 +465,30 @@ export class SlotController {
         }
         this.#prefetchFailedSlots.delete(match.slot.slotId);
         const resolved = outcome.source;
+        const replacement = resolved.replacement;
+        if (replacement && !isSameMediaRef(replacement, match.slot.item)) {
+            const from = match.slot.item;
+            const status =
+                this.#hooks.onAutoSourceSwitched?.(from, replacement) ??
+                'absent';
+            if (status === 'conflict') {
+                // 队列写回撞身份：不再用替换源播放，交回原有失败处理
+                return null;
+            }
+            match.slot.item = replacement;
+            match.slot.audioItem = {
+                ...match.slot.audioItem,
+                ...nativeDisplayFields(replacement),
+            };
+            if (
+                match.which === 'current' &&
+                typeof audioEngine.updateMeta === 'function'
+            ) {
+                audioEngine
+                    .updateMeta(match.slot.audioItem)
+                    .catch(() => undefined);
+            }
+        }
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (resolved.streamType !== builtType) {
             // 类型不符：主动重发该槽用正确类型重建（新 slotId）；本次(旧 slotId)返 null、其错误按 slotId 自动忽略
@@ -688,7 +718,7 @@ export class SlotController {
             this.#intent = isStoppedRejection(e) ? 'stopped' : prevIntent;
             return { status: 'failed' };
         }
-        this.#hooks.onCurrentChange(item);
+        this.#hooks.onCurrentChange(current.item);
         return { status: 'loaded', slotId: current.slotId };
     }
 

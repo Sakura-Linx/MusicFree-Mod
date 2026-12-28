@@ -21,6 +21,10 @@ import {
     createCompactEnvelope,
     serializeCompactEnvelope,
 } from './compact';
+import {
+    dedupeImportedMusicSheets,
+    dedupeImportedStarredPlaylists,
+} from './dedupe';
 import { parseBackupText } from './parse';
 import {
     gateLocalMedia,
@@ -261,12 +265,14 @@ export class Backup implements IBackup {
     readonly #pluginManager: BackupDeps['pluginManager'];
     readonly #mediaMeta: BackupDeps['mediaMeta'];
     readonly #config: BackupDeps['config'];
+    readonly #errorLog: BackupDeps['errorLog'];
 
     constructor(deps: BackupDeps) {
         this.#playlist = deps.playlist;
         this.#pluginManager = deps.pluginManager;
         this.#mediaMeta = deps.mediaMeta;
         this.#config = deps.config;
+        this.#errorLog = deps.errorLog;
     }
 
     async createBackup(
@@ -697,23 +703,50 @@ export class Backup implements IBackup {
             starredPlaylists: 0,
             starredMusic: 0,
         };
+        const musicSheetsDedupe = sections.musicSheets
+            ? dedupeImportedMusicSheets(
+                  sections.musicSheets,
+                  parsed.formatVariant,
+              )
+            : undefined;
+        const starredDedupe = sections.starredPlaylists
+            ? dedupeImportedStarredPlaylists(
+                  sections.starredPlaylists,
+                  parsed.formatVariant,
+              )
+            : undefined;
+        const totalDuplicates =
+            (musicSheetsDedupe?.duplicates ?? 0) +
+            (starredDedupe?.duplicates ?? 0);
+        if (totalDuplicates > 0) {
+            this.#errorLog.capture({
+                source: 'localData',
+                error: new Error(
+                    `备份恢复已跳过重复歌曲：歌单 ${
+                        musicSheetsDedupe?.duplicates ?? 0
+                    } 首，收藏歌单 ${starredDedupe?.duplicates ?? 0} 首`,
+                ),
+            });
+        }
 
         // 段间串行：结果顺序确定、错误归属清晰（协议允许插件段并行，但不强制）
         return {
             musicSheets: want.has('musicSheets')
                 ? await restoreMusicSheetsSection(
                       this.#playlist,
-                      sections.musicSheets,
+                      musicSheetsDedupe?.sheets ?? sections.musicSheets,
                       options.mode,
                       invalid,
+                      musicSheetsDedupe?.duplicates ?? 0,
                   )
                 : notSelectedOutcome(),
             starredPlaylists: want.has('starredPlaylists')
                 ? await restoreStarredPlaylistsSection(
                       this.#playlist,
-                      sections.starredPlaylists,
+                      starredDedupe?.playlists ?? sections.starredPlaylists,
                       options.mode,
                       invalid,
+                      starredDedupe?.duplicates ?? 0,
                   )
                 : notSelectedOutcome(),
             plugins: want.has('plugins')

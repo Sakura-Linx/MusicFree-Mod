@@ -16,17 +16,24 @@ import {
 } from '@/utils/media';
 
 import {
+    hasAutoSourceConflict,
+    replaceHistoryItem,
+    resolveAutoSource,
+} from './autoSource';
+import {
     collectLocalCandidates,
     indexLocalCandidates,
 } from './localCandidates';
 import {
     durationDistance,
+    matchesAutoSourceTarget,
     matchesRepairTarget,
     stripTitleBrackets,
 } from './match';
 import {
     findLocalMatch,
     hasEmbeddedSource,
+    localSourceUrl,
     sourceHeaders,
     withLocalSource,
     withNetworkSource,
@@ -41,6 +48,7 @@ import type {
     SourceRepairResult,
     SourceReplacement,
 } from './types';
+import type { AutoSourceMatch } from '@/core/player';
 import type { Plugin } from '@/core/plugin';
 import type { MusicItem, QualityKey } from '@/types';
 
@@ -55,12 +63,6 @@ const MAX_CANDIDATES = 3;
 
 /** 每批写回的替换数：整张歌单攒着会把全部替换快照同时留在内存 */
 const REPLACE_BATCH_SIZE = 100;
-
-/** 本地文件候选直接落盘播放，不走插件取源与 HTTP 探测 */
-function localSourceUrl(item: MusicItem): string | null {
-    const url = typeof item.url === 'string' ? item.url.trim() : '';
-    return /^(?:file|content):\/\//i.test(url) ? url : null;
-}
 
 export class SourceRepair implements ISourceRepair {
     readonly #playlist: SourceRepairDeps['playlist'];
@@ -130,16 +132,13 @@ export class SourceRepair implements ISourceRepair {
             }
         }
         // 只有目标曲在队列里时才需要防重复成员：新身份已在队列其它位置就注定写不进去
-        const currentQueue = this.#player.getQueue();
-        const inQueue = currentQueue.some(item => isSameMediaRef(item, target));
-        const conflict =
-            inQueue &&
-            currentQueue.some(
-                item =>
-                    isSameMediaRef(item, candidate) &&
-                    !(sameRef && isSameMediaRef(item, target)),
-            );
-        if (conflict) {
+        if (
+            hasAutoSourceConflict(
+                this.#player.getQueue(),
+                target,
+                candidate,
+            )
+        ) {
             return { status: 'conflict' };
         }
         let item: MusicItem;
@@ -164,7 +163,7 @@ export class SourceRepair implements ISourceRepair {
         const playlists = await this.#playlist
             .replaceMusicEverywhere(target, item)
             .catch(() => 0);
-        const history = this.#replaceInHistory(target, item);
+        const history = replaceHistoryItem(this.#history, target, item);
         // 三个容器都没有这首歌（例如搜索结果里点开的）：直接把新音源播起来，别让点选落空
         const started = queue === 'absent' && playlists === 0 && !history;
         if (started) {
@@ -174,6 +173,28 @@ export class SourceRepair implements ISourceRepair {
             status: 'ok',
             result: { queue, playlists, history, started },
         };
+    }
+
+    async findAutoSource(target: MusicItem): Promise<AutoSourceMatch | null> {
+        return resolveAutoSource(target, {
+            localIndex: this.#buildLocalIndex(),
+            quality: this.#preferredQuality(),
+            plugins: this.#plugins.getSearchablePlugins('music'),
+            isEnabled: platform => this.#plugins.isEnabled(platform),
+            searchOnPlugin: (plugin, item, query) =>
+                this.#searchOnPlugin(
+                    plugin,
+                    item,
+                    query,
+                    undefined,
+                    matchesAutoSourceTarget,
+                ),
+            queue: this.#player.getQueue(),
+            replaceMusicEverywhere: (from, to) =>
+                this.#playlist.replaceMusicEverywhere(from, to).catch(() => 0),
+            replaceHistory: (from, to) =>
+                replaceHistoryItem(this.#history, from, to),
+        });
     }
 
     async #repair(
@@ -439,9 +460,11 @@ export class SourceRepair implements ISourceRepair {
         plugin: Plugin,
         target: MusicItem,
         query: string,
-        signal: AbortSignal,
+        signal: AbortSignal | undefined,
+        matches: (target: MusicItem, candidate: MusicItem) => boolean =
+            matchesRepairTarget,
     ): Promise<NetworkMatch | null> {
-        if (signal.aborted) {
+        if (signal?.aborted) {
             return null;
         }
         const result = await withTimeout(
@@ -449,15 +472,15 @@ export class SourceRepair implements ISourceRepair {
             SEARCH_TIMEOUT_MS,
             { signal },
         ).catch(() => null);
-        if (signal.aborted) {
+        if (signal?.aborted) {
             return null;
         }
         const candidates = (result?.data ?? [])
-            .filter(candidate => matchesRepairTarget(target, candidate))
+            .filter(candidate => matches(target, candidate))
             .sort((a, b) => durationDistance(target, a) - durationDistance(target, b))
             .slice(0, MAX_CANDIDATES);
         for (const candidate of candidates) {
-            if (signal.aborted) {
+            if (signal?.aborted) {
                 return null;
             }
             const match = await this.#playableSource(plugin, candidate, signal);
@@ -508,26 +531,6 @@ export class SourceRepair implements ISourceRepair {
             }
         }
         return null;
-    }
-
-    /**
-     * 历史里若存在这条记录则原位换成新快照；历史按 platform+id 去重，最多命中一条
-     * 返回是否改过，供「三处都没命中」判断
-     */
-    #replaceInHistory(target: MusicItem, item: MusicItem): boolean {
-        const current = this.#history.getHistory();
-        let changed = false;
-        const next = current.map(entry => {
-            if (!isSameMediaRef(entry, target)) {
-                return entry;
-            }
-            changed = true;
-            return item;
-        });
-        if (changed) {
-            this.#history.replace(next);
-        }
-        return changed;
     }
 
     #preferredQuality(): QualityKey {

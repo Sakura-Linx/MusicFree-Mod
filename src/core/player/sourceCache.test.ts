@@ -82,4 +82,39 @@ describe('SourceCache 水合', () => {
             source: { url: 'https://cdn/a.mp3' },
         });
     });
+
+    it('自动换源结果携带替代条目一并落盘与水合', async () => {
+        const replacement = {
+            platform: 'remote',
+            id: 'r1',
+            title: '夜曲',
+            artist: '周杰伦',
+        };
+        const cache = new SourceCache();
+        await cache.resolveWith('k', async () => ({
+            resolved: resolved({ replacement: replacement as never }),
+        }));
+        const written = mockSetObject.mock.calls[0]?.[2];
+        mockPersisted.set('k', written);
+
+        expect(new SourceCache().get('k')).toEqual({
+            ...resolved(),
+            replacement,
+        });
+    });
+
+    it('落盘里的替代条目缺可播身份时整条视为损坏并清掉', () => {
+        mockPersisted.set(
+            'bad',
+            persisted({
+                format: 2,
+                replacement: { platform: '', id: 'x' },
+            }),
+        );
+
+        const cache = new SourceCache();
+
+        expect(cache.get('bad')).toBeUndefined();
+        expect(mockRemove).toHaveBeenCalledWith('bad');
+    });
 });

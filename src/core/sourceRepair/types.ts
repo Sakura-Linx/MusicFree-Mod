@@ -2,7 +2,11 @@ import type { IConfig } from '@/core/config';
 import type { IDownload } from '@/core/download';
 import type { IHistory } from '@/core/history';
 import type { ILocalMusic } from '@/core/localMusic';
-import type { IPlayer, ReplaceQueueItemResult } from '@/core/player';
+import type {
+    AutoSourceMatch,
+    IPlayer,
+    ReplaceQueueItemResult,
+} from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
 import type { IPluginManager } from '@/core/plugin';
 import type { MusicItem } from '@/types';
@@ -85,6 +89,13 @@ export interface ISourceRepair {
         target: MusicItem,
         candidate: MusicItem,
     ): Promise<ManualSourceOutcome>;
+    /**
+     * 自动换源查询：来源不可用时在本地库 / 已启用插件里找匹配的可播替代源；
+     * 匹配规则为标题剥离括号后归一 + 歌手归一全等、双方有效时长 ±5 秒（缺失 / 异常忽略）。
+     * 命中后同步把歌单与历史里的 target 换到新条目；队列写回由播放器按冲突检查处理。
+     * 队列里新身份已存在其它位置（冲突）或没找到可用源时返回 null
+     */
+    findAutoSource(target: MusicItem): Promise<AutoSourceMatch | null>;
 }
 
 /** 修复歌曲源的构造依赖：各类写回、插件搜索、本地库与下载记录、音质偏好 */
@@ -95,7 +106,10 @@ export interface SourceRepairDeps {
         | 'replaceLocalPlaylistMusic'
         | 'replaceMusicEverywhere'
     >;
-    plugins: Pick<IPluginManager, 'getSearchablePlugins' | 'pickSourcePlugin'>;
+    plugins: Pick<
+        IPluginManager,
+        'getSearchablePlugins' | 'pickSourcePlugin' | 'isEnabled'
+    >;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded'>;
     config: Pick<IConfig, 'get'>;

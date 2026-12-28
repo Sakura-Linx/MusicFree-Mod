@@ -249,6 +249,12 @@ export interface IPlaylist {
         refs: MediaRef | readonly MediaRef[],
     ): Promise<RemoveMusicResult>;
     clearLocalPlaylistMusic(playlistId: string): Promise<number>;
+    /** 只读预览：按歌单去重规则会被移除的重复曲目（保持原 manual 顺序） */
+    findLocalPlaylistDuplicates(
+        playlistId: string,
+    ): Promise<readonly MusicItem[]>;
+    /** 删除歌单里按规则判定的重复曲目；返回删除数量，不影响播放队列 */
+    dedupeLocalPlaylistMusic(playlistId: string): Promise<number>;
     /**
      * 原位替换曲目快照（修复音源用）：按 from 的 platform+id 定位，保留 manual 顺序与加入时间；
      * 新身份与歌单其它成员撞键时跳过该条。返回实际替换数

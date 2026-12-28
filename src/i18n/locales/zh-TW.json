@@ -495,6 +495,17 @@
             "stopped": {
                 "other": "已停止配對，共修復 {count} 首"
             }
+        },
+        "dedupe": {
+            "action": "歌單去重",
+            "empty": "沒有重複歌曲",
+            "message": {
+                "other": "找到 {count} 首重複歌曲，確認刪除嗎？\n{preview}"
+            },
+            "more": "…等共 {count} 首",
+            "done": {
+                "other": "已刪除 {count} 首重複歌曲"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1361,7 +1372,15 @@
                 "deselectAll": "取消全選",
                 "uninstall": "解除安裝所選",
                 "update": "更新所選",
-                "entered": "已進入批量管理"
+                "entered": "已進入批量管理",
+                "enable": "批次開啟",
+                "disable": "批次關閉"
+            },
+            "enabledMany": {
+                "other": "已啟用 {count} 個外掛"
+            },
+            "disabledMany": {
+                "other": "已關閉 {count} 個外掛"
             }
         },
         "uninstalled": "已解除安裝「{platform}」",
@@ -1511,7 +1530,10 @@
             "restoring": "正在還原備份",
             "done": "已還原所選內容",
             "failedTitle": "還原失敗",
-            "failedMessage": "還原過程中發生錯誤，部分內容可能已還原，請檢查已還原的內容。"
+            "failedMessage": "還原過程中發生錯誤，部分內容可能已還原，請檢查已還原的內容。",
+            "doneDuplicates": {
+                "other": "已還原所選內容，略過 {count} 首重複歌曲"
+            }
         },
         "a11y": {
             "exportHint": "選擇備份匯出到哪裡",
@@ -1557,7 +1579,7 @@
                 "other": "加入 {count} 首歌曲"
             },
             "musicDuplicates": {
-                "other": "{count} 首已存在"
+                "other": "略過 {count} 首重複歌曲"
             },
             "musicInvalid": {
                 "other": "{count} 首無效"

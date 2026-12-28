@@ -23,6 +23,7 @@ import type {
     RestoreBackupResult,
 } from './types';
 import type { ConfigKey, ConfigSchema } from '@/core/config';
+import type { IErrorLog } from '@/core/errorLog';
 import type { PluginsRestoreResult } from '@/core/plugin';
 import type { TextFileWriter } from '@/infra/fileWriter';
 
@@ -157,6 +158,7 @@ const snapshotMediaMeta = jest.fn();
 const configGet = jest.fn();
 const configGetStored = jest.fn();
 const configIsValid = jest.fn();
+const errorLog = { capture: jest.fn() } as unknown as IErrorLog;
 
 // 类型化 fake：satisfies BackupDeps 锁住端口契约（未用到的 restore/set/subscribe 也须在场）
 const deps = {
@@ -187,6 +189,7 @@ const deps = {
             value: unknown,
         ): value is ConfigSchema[K] => configIsValid(key, value) as boolean,
     },
+    errorLog,
 } satisfies BackupDeps;
 
 function makeBackup(): Backup {
@@ -2004,6 +2007,7 @@ describe('恢复模式敏感段', () => {
             counts: {
                 starredAdded: 0,
                 starredSkipped: 0,
+                musicDuplicatesSkipped: 0,
                 invalidStarredSkipped: 0,
                 invalidMusicSkipped: 0,
             },
@@ -2140,6 +2144,7 @@ describe('恢复模式敏感段', () => {
             counts: {
                 starredAdded: 1,
                 starredSkipped: 1,
+                musicDuplicatesSkipped: 0,
                 invalidStarredSkipped: 2,
                 invalidMusicSkipped: 3,
             },
@@ -2798,6 +2803,123 @@ describe('restoreBackup 编排', () => {
             'starred:end',
             'plugins:start',
         ]);
+    });
+
+    it('v2 导入按 platform + id 在各歌单内部去重，不跨歌单合并，计数并入恢复结果与日志', async () => {
+        deps.playlist.restoreLocalPlaylists.mockResolvedValue({
+            localPlaylistsCreated: 1,
+            localPlaylistsMerged: 0,
+            musicAdded: 4,
+            musicDuplicatesSkipped: 2,
+            invalidMusicSkipped: 0,
+        });
+        const sameRef = { platform: 'p', id: 'a', title: 'A' };
+        const result = await makeBackup().restoreBackup(
+            parsed({
+                musicSheets: [
+                    { id: 's1', title: 'S1', musicList: [sameRef, sameRef] },
+                    { id: 's2', title: 'S2', musicList: [sameRef] },
+                ],
+                starredPlaylists: [
+                    {
+                        platform: 'p',
+                        id: 'star',
+                        musicList: [sameRef, sameRef, { platform: 'p', id: 'b' }],
+                    },
+                ],
+            }),
+            { mode: 'append' },
+        );
+
+        const sheets =
+            deps.playlist.restoreLocalPlaylists.mock.calls[0]![0];
+        expect(sheets[0].musicList).toEqual([sameRef]);
+        expect(sheets[1].musicList).toEqual([sameRef]);
+        const starredArg =
+            deps.playlist.restoreStarredPlaylists.mock.calls[0]![0];
+        expect(starredArg[0].musicList).toEqual([
+            sameRef,
+            { platform: 'p', id: 'b' },
+        ]);
+
+        expect(result.musicSheets).toMatchObject({
+            status: 'ok',
+            counts: { musicDuplicatesSkipped: 3 },
+        });
+        expect(result.starredPlaylists).toMatchObject({
+            status: 'ok',
+            counts: { musicDuplicatesSkipped: 1 },
+        });
+        expect(classifyRestoreResult(result)).toBe('clean');
+        expect(errorLog.capture).toHaveBeenCalledWith(
+            expect.objectContaining({ source: 'localData' }),
+        );
+    });
+
+    it('v3 精简备份按归一 title + artist 内部去重，保留 duration 与首个占位 id', async () => {
+        const parsedResult = makeBackup().parseBackup(
+            JSON.stringify({
+                format: 'musicfree-backup',
+                version: 3,
+                createdAt: 99,
+                sections: {
+                    musicSheets: [
+                        {
+                            title: '我的歌单',
+                            platform: '本地',
+                            musicList: [
+                                {
+                                    title: '  Hello   World ',
+                                    artist: 'A  B',
+                                    interval: 123,
+                                },
+                                {
+                                    title: 'hello world',
+                                    artist: 'a b',
+                                    duration: 456,
+                                },
+                            ],
+                        },
+                    ],
+                },
+            }),
+        );
+        if (!parsedResult.ok) {
+            throw new Error('解析应成功');
+        }
+        deps.playlist.restoreLocalPlaylists.mockResolvedValue({
+            localPlaylistsCreated: 1,
+            localPlaylistsMerged: 0,
+            musicAdded: 1,
+            musicDuplicatesSkipped: 0,
+            invalidMusicSkipped: 0,
+        });
+
+        const result = await makeBackup().restoreBackup(parsedResult, {
+            mode: 'overwrite',
+        });
+
+        const sheets =
+            deps.playlist.restoreLocalPlaylists.mock.calls[0]![0];
+        const received = sheets.find(
+            (sheet: { title?: string }) => sheet.title === '我的歌单',
+        );
+        expect(received?.musicList).toEqual([
+            {
+                platform: '__pending__',
+                id: 'compact-99-0-0',
+                title: '  Hello   World ',
+                artist: 'A  B',
+                album: '',
+                artwork: '',
+                duration: 123,
+            },
+        ]);
+        expect(result.musicSheets).toMatchObject({
+            status: 'ok',
+            counts: { musicDuplicatesSkipped: 1 },
+        });
+        expect(classifyRestoreResult(result)).toBe('clean');
     });
 });
 

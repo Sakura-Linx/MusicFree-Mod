@@ -71,6 +71,38 @@ export function matchesRepairTarget(
     return durationMatches(target.duration, candidate.duration);
 }
 
+/** 时长是否在容差内；任一方缺失 / 异常（非有限正数）时忽略时长比较 */
+function optionalDurationMatches(a: number, b: number): boolean {
+    const validA = Number.isFinite(a) && a > 0;
+    const validB = Number.isFinite(b) && b > 0;
+    if (!validA || !validB) {
+        return true;
+    }
+    return Math.abs(a - b) <= REPAIR_DURATION_TOLERANCE_SEC;
+}
+
+/**
+ * 自动换源的匹配规则：标题剥离括号后归一、歌手归一后全等；
+ * 双方时长都有效时允许 ±5 秒，缺失 / 异常时长忽略时长比较
+ */
+export function matchesAutoSourceTarget(
+    target: MusicItem,
+    candidate: MusicItem,
+): boolean {
+    const targetTitle = normalizeRepairTitle(target.title);
+    const targetArtist = normalizeMatchText(target.artist);
+    if (!targetTitle || !targetArtist) {
+        return false;
+    }
+    if (normalizeRepairTitle(candidate.title) !== targetTitle) {
+        return false;
+    }
+    if (normalizeMatchText(candidate.artist) !== targetArtist) {
+        return false;
+    }
+    return optionalDurationMatches(target.duration, candidate.duration);
+}
+
 /** 两首歌的时长差（无效时长给无穷大，供候选排序用） */
 export function durationDistance(a: MusicItem, b: MusicItem): number {
     return Number.isFinite(a.duration) &&

@@ -9,6 +9,7 @@ import { pickLoudness } from '@/utils/loudness';
 import {
     localAnchorToUri,
     isLocalPlatform,
+    PENDING_MEDIA_PLATFORM,
     pickSimilarMusic,
     QUALITY_KEYS,
     similarSearchTitle,
@@ -24,6 +25,7 @@ import {
     type ResolvedSource,
 } from './sourceCache';
 
+import type { AutoSourceMatch } from './types';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
@@ -190,6 +192,8 @@ export interface SourceResolverDeps {
     cache: SourceCache;
     /** 完整音频文件缓存查询口；缺省用原生桥实现 */
     localCache?: LocalAudioFileCache;
+    /** 自动换源查询：来源不可用（插件禁用 / 缺失 / 待匹配占位）时查可播替代源 */
+    queryAutoSource?: (item: MusicItem) => Promise<AutoSourceMatch | null>;
 }
 
 export interface ResolveOptions {
@@ -230,6 +234,7 @@ export class SourceResolver {
     readonly #config: IConfig;
     readonly #cache: SourceCache;
     readonly #localCache: LocalAudioFileCache;
+    readonly #queryAutoSource: SourceResolverDeps['queryAutoSource'];
     /** 当前网络归类；订阅首报到达前是 unknown，届时按需现查一次 */
     #network: NetworkClass = 'unknown';
 
@@ -239,6 +244,7 @@ export class SourceResolver {
         this.#config = deps.config;
         this.#cache = deps.cache;
         this.#localCache = deps.localCache ?? localAudioFileCache;
+        this.#queryAutoSource = deps.queryAutoSource;
         // 单例常驻，退订函数不保留
         onNetworkClassChange(next => {
             this.#network = next;
@@ -306,6 +312,10 @@ export class SourceResolver {
         // 往下每条路都要花流量——缓存里那条 URL 也一样，放它照样是联网串流
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
+        }
+        // 来源已不可用（插件禁用 / 缺失 / 待匹配）：丢弃旧来源缓存，确保走自动换源而不是回放缓存地址
+        if (this.#queryAutoSource && this.#isSourceUnavailable(item)) {
+            this.#cache.invalidate(cacheKey);
         }
         const resolved = await this.#cache.resolveWith(cacheKey, async () => {
             const candidate = await this.#select(
@@ -386,6 +396,14 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
+        // 0. 来源不可用（禁用 / 缺失 / 待匹配占位）：无论换源开关如何都只走自动换源，
+        // 找不到可用源就交由上层失败处理，不再调用已禁用 / 缺失的插件
+        if (this.#queryAutoSource && this.#isSourceUnavailable(item)) {
+            if (Date.now() >= deadline) {
+                return null;
+            }
+            return this.#tryAutoSource(item, quality, deadline);
+        }
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         const parser = opts.similarOnly
             ? null
@@ -420,6 +438,61 @@ export class SourceResolver {
             }
         }
         return null;
+    }
+
+    /** 歌曲来源是否不可用：待匹配占位、插件不存在或已禁用；本地平台不在此列 */
+    #isSourceUnavailable(item: MusicItem): boolean {
+        if (item.platform === PENDING_MEDIA_PLATFORM) {
+            return true;
+        }
+        if (isLocalPlatform(item.platform)) {
+            return false;
+        }
+        if (!this.#plugins.getByPlatform(item.platform)) {
+            return true;
+        }
+        return !this.#plugins.isEnabled(item.platform);
+    }
+
+    /** 自动换源：查可播替代源并转成解析结果（替代条目随结果回传供写回） */
+    async #tryAutoSource(
+        item: MusicItem,
+        _quality: QualityKey,
+        deadline: number,
+    ): Promise<Candidate | null> {
+        const query = this.#queryAutoSource;
+        if (!query) {
+            return null;
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            return null;
+        }
+        let match: AutoSourceMatch | null;
+        try {
+            match = await withTimeout(query(item), remaining);
+        } catch {
+            return null;
+        }
+        if (!match) {
+            return null;
+        }
+        const source = buildAudioSource(match.source);
+        if (!source) {
+            return null;
+        }
+        return {
+            resolved: {
+                source,
+                streamType: detectStreamType(source.url),
+                quality: match.quality,
+                ...pickLoudness(match.source),
+                replacement: match.item,
+            },
+            ...(match.maxAge !== undefined
+                ? { maxAge: match.maxAge }
+                : {}),
+        };
     }
 
     /** 在给定插件上按音质回退链调 getMediaSource */

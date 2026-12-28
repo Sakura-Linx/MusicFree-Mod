@@ -55,6 +55,7 @@ jest.mock('./slots', () => ({
         seekTo = jest.fn(async () => undefined);
         resume = jest.fn(async () => undefined);
         reloadCurrentWithPreferredQuality = mockReload;
+        refreshNext = jest.fn(async () => undefined);
         updateCurrentMeta = (item: unknown) => mockSlotUpdateMeta(item);
     },
 }));
@@ -572,5 +573,61 @@ describe('内嵌封面回填', () => {
         hooks().onEmbeddedArtwork(item, 'file:///cache/embeddedArtwork/x.jpg');
 
         expect(storeMock.setCurrentMusic).not.toHaveBeenCalled();
+    });
+});
+
+describe('自动换源写回队列', () => {
+    const current = {
+        platform: 'demo',
+        id: 'a',
+        title: '原曲',
+        artist: '歌手',
+    } as MusicItem;
+    const replacement = {
+        platform: 'remote',
+        id: 'r1',
+        title: '原曲',
+        artist: '歌手',
+        album: '新专辑',
+    } as MusicItem;
+    const hooks = () => {
+        if (!mockSlotHooks) {
+            throw new Error('hooks 未捕获');
+        }
+        return mockSlotHooks as unknown as {
+            onCurrentChange: (item: MusicItem | null) => void;
+            onAutoSourceSwitched: (
+                from: MusicItem,
+                to: MusicItem,
+            ) => 'replaced' | 'absent' | 'conflict';
+        };
+    };
+
+    it('命中后原地替换队列槽并同步当前曲', async () => {
+        const { player } = makePlayer();
+        await player.setup();
+        await player.play(current);
+        hooks().onCurrentChange(current);
+
+        const result = hooks().onAutoSourceSwitched(current, replacement);
+
+        expect(result).toBe('replaced');
+        expect(player.getQueue()).toEqual([replacement]);
+        expect(player.getCurrentMusic()).toEqual(replacement);
+    });
+
+    it('新身份已在队列其它位置时冲突，不写队列也不改当前曲', async () => {
+        const { player } = makePlayer();
+        await player.setup();
+        await player.play(current);
+        await player.enqueue(replacement);
+        hooks().onCurrentChange(current);
+        const before = player.getQueue();
+
+        const result = hooks().onAutoSourceSwitched(current, replacement);
+
+        expect(result).toBe('conflict');
+        expect(player.getQueue()).toEqual(before);
+        expect(player.getCurrentMusic()).toEqual(current);
     });
 });

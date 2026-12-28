@@ -508,6 +508,19 @@
                 "one": "Stopped matching; {count} song repaired",
                 "other": "Stopped matching; {count} songs repaired"
             }
+        },
+        "dedupe": {
+            "action": "Deduplicate playlist",
+            "empty": "No duplicate songs found",
+            "message": {
+                "one": "Found {count} duplicate song. Delete it?\n{preview}",
+                "other": "Found {count} duplicate songs. Delete them?\n{preview}"
+            },
+            "more": "…and {count} total",
+            "done": {
+                "one": "Removed {count} duplicate song",
+                "other": "Removed {count} duplicate songs"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1404,7 +1417,17 @@
                 "deselectAll": "Deselect all",
                 "uninstall": "Uninstall selected",
                 "update": "Update selected",
-                "entered": "Batch management mode"
+                "entered": "Batch management mode",
+                "enable": "Batch enable",
+                "disable": "Batch disable"
+            },
+            "enabledMany": {
+                "one": "Enabled {count} plugin",
+                "other": "Enabled {count} plugins"
+            },
+            "disabledMany": {
+                "one": "Disabled {count} plugin",
+                "other": "Disabled {count} plugins"
             }
         },
         "uninstalled": "Uninstalled {platform}",
@@ -1555,7 +1578,11 @@
             "restoring": "Restoring backup",
             "done": "Restored what you picked",
             "failedTitle": "Restore failed",
-            "failedMessage": "An error occurred during the restore. Some content may have been restored; check the restored content."
+            "failedMessage": "An error occurred during the restore. Some content may have been restored; check the restored content.",
+            "doneDuplicates": {
+                "one": "Restored what you picked; skipped {count} duplicate song",
+                "other": "Restored what you picked; skipped {count} duplicate songs"
+            }
         },
         "a11y": {
             "exportHint": "Choose where the backup goes",
@@ -1603,8 +1630,8 @@
                 "other": "{count} songs added"
             },
             "musicDuplicates": {
-                "one": "{count} already there",
-                "other": "{count} already there"
+                "one": "{count} duplicate song skipped",
+                "other": "{count} duplicate songs skipped"
             },
             "musicInvalid": {
                 "one": "{count} invalid",

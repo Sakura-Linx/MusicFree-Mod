@@ -186,6 +186,7 @@ export async function restoreMusicSheetsSection(
     sheets: readonly DeepReadonly<LocalPlaylistTransferItem>[] | undefined,
     mode: BackupRestoreMode,
     invalid: Pick<BackupInvalidEntries, 'playlists' | 'music'>,
+    dedupeSkipped = 0,
 ): Promise<RestoreSectionOutcome<MusicSheetsRestoreResult>> {
     if (sheets === undefined) {
         return { status: 'skipped', reason: 'absent' };
@@ -199,6 +200,8 @@ export async function restoreMusicSheetsSection(
             status: 'ok',
             counts: {
                 ...counts,
+                musicDuplicatesSkipped:
+                    counts.musicDuplicatesSkipped + dedupeSkipped,
                 invalidMusicSkipped: counts.invalidMusicSkipped + invalid.music,
                 invalidPlaylistsSkipped: invalid.playlists,
             },
@@ -217,6 +220,7 @@ export async function restoreStarredPlaylistsSection(
     starred: readonly StarredPlaylist[] | undefined,
     mode: BackupRestoreMode,
     invalid: Pick<BackupInvalidEntries, 'starredPlaylists' | 'starredMusic'>,
+    dedupeSkipped = 0,
 ): Promise<RestoreSectionOutcome<StarredPlaylistsRestoreResult>> {
     if (starred === undefined) {
         return { status: 'skipped', reason: 'absent' };
@@ -233,6 +237,7 @@ export async function restoreStarredPlaylistsSection(
             status: 'ok',
             counts: {
                 ...counts,
+                musicDuplicatesSkipped: dedupeSkipped,
                 invalidStarredSkipped: invalid.starredPlaylists,
                 invalidMusicSkipped: invalid.starredMusic,
             },

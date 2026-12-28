@@ -22,7 +22,11 @@ import { Playlist, providePlaylist } from '@/core/playlist';
 import { PluginManager, providePluginManager } from '@/core/plugin';
 import { provideSessionLyric, SessionLyric } from '@/core/sessionLyric';
 import { SleepTimer, provideSleepTimer } from '@/core/sleepTimer';
-import { provideSourceRepair, SourceRepair } from '@/core/sourceRepair';
+import {
+    provideSourceRepair,
+    SourceRepair,
+    sourceRepair,
+} from '@/core/sourceRepair';
 import { provideTheme, Theme } from '@/core/theme';
 import { getLocale, subscribeLocale } from '@/i18n';
 import {
@@ -70,8 +74,13 @@ export function assembleContainer(): void {
     // —— 主题：依赖 errorLog（偏好损坏时跳过文件清理并留痕）；同步读取持久偏好，文件对账由 bootstrap 后台启动 ——
     provideTheme(new Theme({ errorLog }));
 
-    // —— player：依赖 pluginManager、config 和 mediaMeta ——
-    const player = new Player({ pluginManager, config, mediaMeta });
+    // —— player：依赖 pluginManager、config 和 mediaMeta；自动换源回调延迟取 sourceRepair（下文才装配）——
+    const player = new Player({
+        pluginManager,
+        config,
+        mediaMeta,
+        queryAutoSource: item => sourceRepair.findAutoSource(item),
+    });
     providePlayer(player);
 
     // —— history：仅依赖 config ——
@@ -170,6 +179,7 @@ export function assembleContainer(): void {
         pluginManager,
         mediaMeta,
         config,
+        errorLog,
     });
     provideBackup(backup);
 }

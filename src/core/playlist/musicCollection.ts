@@ -5,6 +5,7 @@
  */
 import { coerceMusicItem, mediaKey, PENDING_MEDIA_PLATFORM } from '@/utils/media';
 
+import { findDuplicateMusicIndices } from './dedupe';
 import { PlaylistMusicSortMode } from './types';
 
 import type { PlaylistMusicEntry } from './storage';
@@ -162,6 +163,40 @@ export class MusicCollection {
         return {
             collection: new MusicCollection(kept, this.sortMode, nextKeys),
             result,
+        };
+    }
+
+    /**
+     * 按歌单去重规则移除重复曲目：保留非待匹配且有真实来源的条目，否则保留最早一条；
+     * 保留项维持原 manual 顺序与加入时间
+     */
+    dedupe(): {
+        collection: MusicCollection;
+        duplicates: readonly MusicItem[];
+        removed: number;
+    } {
+        const removeIndices = findDuplicateMusicIndices(
+            this.entries.map(entry => entry.item),
+        );
+        if (removeIndices.length === 0) {
+            return { collection: this, duplicates: [], removed: 0 };
+        }
+        const removeSet = new Set(removeIndices);
+        const nextEntries = this.entries.filter(
+            (_, index) => !removeSet.has(index),
+        );
+        const duplicates = removeIndices.map(
+            index => this.entries[index]!.item,
+        );
+        const keys = new Set(nextEntries.map(entry => mediaKey(entry.item)));
+        return {
+            collection: new MusicCollection(
+                nextEntries,
+                this.sortMode,
+                keys,
+            ),
+            duplicates,
+            removed: removeIndices.length,
         };
     }
 

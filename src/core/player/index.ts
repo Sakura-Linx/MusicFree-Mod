@@ -130,6 +130,7 @@ export class Player implements IPlayer {
             mediaMeta: deps.mediaMeta,
             config: deps.config,
             cache: this.#cache,
+            queryAutoSource: deps.queryAutoSource,
         });
         this.#slots = new SlotController({
             resolver: this.#resolver,
@@ -147,6 +148,7 @@ export class Player implements IPlayer {
                 onProgress: this.#handleProgress,
                 onPauseAfterCurrentChange: this.#handlePauseAfterCurrentChange,
                 onError: this.#handleError,
+                onAutoSourceSwitched: this.#handleAutoSourceSwitched,
             },
         });
     }
@@ -784,6 +786,30 @@ export class Player implements IPlayer {
         this.#errorListeners.forEach(cb => cb(error));
     };
 
+    /** 自动换源命中：原地替换队列槽并同步当前曲元数据；冲突 / 已不在队列时不动队列 */
+    #handleAutoSourceSwitched = (
+        from: MusicItem,
+        to: MusicItem,
+    ): ReplaceQueueItemResult => {
+        let replaced = false;
+        if (this.#queue.has(from)) {
+            if (this.#queue.has(to) && !isSameMediaRef(from, to)) {
+                return 'conflict';
+            }
+            if (this.#queue.replaceItem(from, to)) {
+                this.#commitQueue();
+                replaced = true;
+            }
+        }
+        if (this.#currentMusic && isSameMediaRef(this.#currentMusic, from)) {
+            this.#currentMusic = to;
+            publishCurrentMusic(to);
+            this.#session.saveCurrentMusic(to);
+            this.#notifyCurrentListeners(to);
+        }
+        return replaced ? 'replaced' : 'absent';
+    };
+
     /**
      * 开播后补充当前曲显示信息：经插件 getMusicInfo 拿封面 / 歌手 / 专辑等
      * 异步渐进增强、不参与音源解析；本地歌走 localPlugin 提取内嵌封面
@@ -967,6 +993,7 @@ export { PlaybackState } from '@/native/audioEngine';
 export { RepeatMode } from './types';
 export type { AdjacentMusic } from './queue';
 export type {
+    AutoSourceMatch,
     ControllerLoadRequest,
     ControllerLoadResult,
     IPlayer,

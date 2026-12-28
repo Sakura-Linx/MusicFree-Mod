@@ -495,6 +495,17 @@
             "stopped": {
                 "other": "已停止匹配，共修复 {count} 首"
             }
+        },
+        "dedupe": {
+            "action": "歌单去重",
+            "empty": "没有重复歌曲",
+            "message": {
+                "other": "找到 {count} 首重复歌曲，确认删除吗？\n{preview}"
+            },
+            "more": "…等共 {count} 首",
+            "done": {
+                "other": "已删除 {count} 首重复歌曲"
+            }
         }
     },
     "repairSourcePanel": {
@@ -1361,7 +1372,15 @@
                 "deselectAll": "取消全选",
                 "uninstall": "卸载所选",
                 "update": "更新所选",
-                "entered": "已进入批量管理"
+                "entered": "已进入批量管理",
+                "enable": "批量开启",
+                "disable": "批量关闭"
+            },
+            "enabledMany": {
+                "other": "已启用 {count} 个插件"
+            },
+            "disabledMany": {
+                "other": "已关闭 {count} 个插件"
             }
         },
         "uninstalled": "已卸载「{platform}」",
@@ -1511,7 +1530,10 @@
             "restoring": "正在恢复备份",
             "done": "已恢复所选内容",
             "failedTitle": "恢复失败",
-            "failedMessage": "恢复过程中发生错误，部分内容可能已恢复，请检查已恢复的内容。"
+            "failedMessage": "恢复过程中发生错误，部分内容可能已恢复，请检查已恢复的内容。",
+            "doneDuplicates": {
+                "other": "已恢复所选内容，跳过 {count} 首重复歌曲"
+            }
         },
         "a11y": {
             "exportHint": "选择备份导出到哪里",
@@ -1557,7 +1579,7 @@
                 "other": "加入 {count} 首歌曲"
             },
             "musicDuplicates": {
-                "other": "{count} 首已存在"
+                "other": "跳过 {count} 首重复歌曲"
             },
             "musicInvalid": {
                 "other": "{count} 首无效"

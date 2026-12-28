@@ -81,6 +81,18 @@ function createResolver(over: {
     localCacheError?: Error;
     /** 相似歌兜底可用的其它插件（给了即打开兜底开关） */
     similarPlugins?: Plugin[];
+    /** 自动换源查询回调 */
+    queryAutoSource?: (
+        item: MusicItem,
+    ) => Promise<{
+        item: MusicItem;
+        source: { url: string };
+        quality: QualityKey;
+        maxAge?: number;
+    } | null>;
+    /** 平台对应插件（用于判断来源是否不可用） */
+    pluginByPlatform?: (platform: string) => Plugin | undefined;
+    isPluginEnabled?: (platform: string) => boolean;
 }) {
     const config = {
         get: (key: string) => {
@@ -105,7 +117,7 @@ function createResolver(over: {
             _key: string,
             factory: () => Promise<{ resolved: unknown } | null>,
         ) => {
-            if (over.plugin || over.similarPlugins) {
+            if (over.plugin || over.similarPlugins || over.queryAutoSource) {
                 return (await factory())?.resolved ?? null;
             }
             return over.cachedUrl
@@ -118,8 +130,10 @@ function createResolver(over: {
         },
     );
     const rememberStreamType = jest.fn();
+    const invalidate = jest.fn();
     const cache = {
         rememberStreamType,
+        invalidate,
         resolveWith,
     } as unknown as SourceCache;
     const findPath = jest.fn(async () => {
@@ -132,10 +146,14 @@ function createResolver(over: {
     const localCache = { findPath, remove };
     const plugins = {
         getAlternative: () => null,
-        getByPlatform: () => undefined,
+        getByPlatform: (platform: string) =>
+            over.pluginByPlatform
+                ? over.pluginByPlatform(platform)
+                : undefined,
         pickSourcePlugin: () => over.plugin,
         getAll: () => over.similarPlugins ?? [],
-        isEnabled: () => true,
+        isEnabled: (platform: string) =>
+            over.isPluginEnabled ? over.isPluginEnabled(platform) : true,
     } as unknown as IPluginManager;
     const resolver = new SourceResolver({
         pluginManager: plugins,
@@ -143,8 +161,9 @@ function createResolver(over: {
         config,
         cache,
         localCache,
+        queryAutoSource: over.queryAutoSource,
     });
-    return { resolver, resolveWith, rememberStreamType, findPath, remove };
+    return { resolver, resolveWith, rememberStreamType, invalidate, findPath, remove };
 }
 
 /** 把订阅推到某个网络归类（模拟 netinfo 首报） */
@@ -897,5 +916,199 @@ describe('缓存键是否精确', () => {
                 approximate: true,
             },
         });
+    });
+});
+
+describe('禁用 / 待匹配来源自动换源', () => {
+    const pendingItem = {
+        platform: '__pending__',
+        id: 'pending-1',
+        title: '夜曲',
+        artist: '周杰伦',
+        duration: 227,
+    } as MusicItem;
+    const replacement = {
+        platform: 'remote',
+        id: 'r1',
+        title: '夜曲',
+        artist: '周杰伦',
+        album: '新专辑',
+        artwork: 'https://cdn/art.jpg',
+        duration: 227,
+    } as MusicItem;
+
+    it('插件已禁用时无视换源开关直接查自动换源，并带回替代条目元数据', async () => {
+        const disabledPlugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource: jest.fn() },
+            definition: {},
+        } as unknown as Plugin;
+        const queryAutoSource = jest.fn(async () => ({
+            item: replacement,
+            source: { url: 'https://cdn/replacement.mp3' },
+            quality: 'high' as const,
+        }));
+        const { resolver } = createResolver({
+            queryAutoSource,
+            pluginByPlatform: platform =>
+                platform === 'demo' ? disabledPlugin : undefined,
+            isPluginEnabled: () => false,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'high');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/replacement.mp3' },
+                quality: 'high',
+                replacement,
+            },
+        });
+        expect(queryAutoSource).toHaveBeenCalledWith(item);
+        expect(disabledPlugin.methods.getMediaSource).not.toHaveBeenCalled();
+    });
+
+    it('待匹配占位与找不到插件同样触发自动换源', async () => {
+        const queryAutoSource = jest.fn(async () => ({
+            item: replacement,
+            source: { url: 'https://cdn/replacement.mp3' },
+            quality: 'standard' as const,
+        }));
+        const { resolver } = createResolver({ queryAutoSource });
+        reportNetwork('nonCellular');
+
+        const pendingOutcome = await resolver.resolve(pendingItem, 'standard');
+        expect(pendingOutcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/replacement.mp3' },
+                replacement,
+            },
+        });
+        expect(queryAutoSource).toHaveBeenCalledWith(pendingItem);
+
+        const missing = { ...item, platform: 'gone' } as MusicItem;
+        const missingOutcome = await resolver.resolve(missing, 'standard');
+        expect(missingOutcome).toMatchObject({ ok: true });
+        expect(queryAutoSource).toHaveBeenCalledWith(missing);
+    });
+
+    it('自动换源找不到可用源时走失败路径，不调用禁用插件', async () => {
+        const disabledPlugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: {
+                getMediaSource: jest.fn(async () => ({
+                    url: 'https://cdn/should-not-use.mp3',
+                })),
+            },
+            definition: {},
+        } as unknown as Plugin;
+        const queryAutoSource = jest.fn(async () => null);
+        const { resolver } = createResolver({
+            queryAutoSource,
+            pluginByPlatform: platform =>
+                platform === 'demo' ? disabledPlugin : undefined,
+            isPluginEnabled: () => false,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
+        expect(queryAutoSource).toHaveBeenCalledTimes(1);
+        expect(disabledPlugin.methods.getMediaSource).not.toHaveBeenCalled();
+    });
+
+    it('来源可用的插件不查自动换源', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValue({ url: 'https://cdn/plugin.mp3' });
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+        const queryAutoSource = jest.fn();
+        const { resolver } = createResolver({
+            plugin,
+            queryAutoSource,
+            pluginByPlatform: () => plugin,
+            isPluginEnabled: () => true,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/plugin.mp3' } },
+        });
+        expect(queryAutoSource).not.toHaveBeenCalled();
+        expect(getMediaSource).toHaveBeenCalled();
+    });
+
+    it('来源不可用时丢弃旧来源缓存，不再回放禁用插件缓存过的地址', async () => {
+        const disabledPlugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource: jest.fn() },
+            definition: {},
+        } as unknown as Plugin;
+        const queryAutoSource = jest.fn(async () => ({
+            item: replacement,
+            source: { url: 'https://cdn/replacement.mp3' },
+            quality: 'standard' as const,
+        }));
+        const { resolver, invalidate } = createResolver({
+            queryAutoSource,
+            pluginByPlatform: platform =>
+                platform === 'demo' ? disabledPlugin : undefined,
+            isPluginEnabled: () => false,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(invalidate).toHaveBeenCalledWith('["demo","s1","standard"]');
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/replacement.mp3' },
+                replacement,
+            },
+        });
+    });
+
+    it('本地平台不触发自动换源', async () => {
+        const localItem = { ...item, platform: '本地' } as MusicItem;
+        const localPlugin = {
+            platform: '本地',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: {
+                getMediaSource: jest.fn(async () => ({
+                    url: 'file:///music/a.mp3',
+                })),
+            },
+            definition: {},
+        } as unknown as Plugin;
+        const queryAutoSource = jest.fn();
+        const { resolver } = createResolver({
+            plugin: localPlugin,
+            queryAutoSource,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(localItem, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'file:///music/a.mp3' } },
+        });
+        expect(queryAutoSource).not.toHaveBeenCalled();
     });
 });

@@ -138,6 +138,10 @@ export default function RestoreResultScreen() {
                     ['restoreResult.counts.starredAdded', c.starredAdded],
                     ['restoreResult.counts.starredSkipped', c.starredSkipped],
                     [
+                        'restoreResult.counts.musicDuplicates',
+                        c.musicDuplicatesSkipped,
+                    ],
+                    [
                         'restoreResult.counts.starredInvalid',
                         c.invalidStarredSkipped,
                     ],

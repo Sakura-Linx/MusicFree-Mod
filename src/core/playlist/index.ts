@@ -562,6 +562,27 @@ export class Playlist
         });
     }
 
+    findLocalPlaylistDuplicates(
+        playlistId: string,
+    ): Promise<readonly MusicItem[]> {
+        return this.#enqueue(() => {
+            this.#assertMusicWritable(playlistId);
+            return this.#collectionOf(playlistId).dedupe().duplicates;
+        });
+    }
+
+    dedupeLocalPlaylistMusic(playlistId: string): Promise<number> {
+        return this.#enqueue(() => {
+            this.#assertMusicWritable(playlistId);
+            const { collection, removed } =
+                this.#collectionOf(playlistId).dedupe();
+            if (removed > 0) {
+                this.#commitMusic(playlistId, collection);
+            }
+            return removed;
+        });
+    }
+
     replaceLocalPlaylistMusic(
         playlistId: string,
         replacements: readonly ReplaceMusicItem[],

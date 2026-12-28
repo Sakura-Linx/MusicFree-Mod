@@ -102,6 +102,7 @@ function setup(options: SetupOptions = {}) {
         plugins: {
             getSearchablePlugins: () => [],
             pickSourcePlugin: () => options.sourcePlugin,
+            isEnabled: () => true,
         },
         localMusic: {
             getMusicList: () => [],
