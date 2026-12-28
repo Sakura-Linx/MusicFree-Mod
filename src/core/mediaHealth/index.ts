@@ -56,4 +56,6 @@ export type {
     PluginTestResult,
 } from './types';
 export { buildPendingItem } from './pending';
+export { checkPluginItemAccess } from './playability';
+export type { PluginItemCheck } from './playability';
 export { shouldKeepPlugin } from './pluginTest';

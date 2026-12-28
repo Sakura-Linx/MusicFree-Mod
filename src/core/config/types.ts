@@ -28,6 +28,10 @@ export interface ConfigSchema {
     'basic.notCheckPluginVersion': boolean;
     /** 启动时自动更新已装插件 */
     'basic.autoUpdatePlugin': boolean;
+    /** 插件测试：连续多首抽样均要求 VIP 时自动关闭插件（默认只标记） */
+    'basic.autoCloseVipPlugin': boolean;
+    /** 插件测试：连续多首抽样均仅试听时自动关闭插件（默认只标记） */
+    'basic.autoCloseTrialPlugin': boolean;
     /** 播放：使用移动网络播放（关则流量下拦截联网播放）；legacy 拼写 Celluar 冻结 */
     'basic.useCelluarNetworkPlay': boolean;
     /** 播放：App 启动时自动续播上次曲目 */
@@ -213,6 +217,8 @@ export interface IConfig {
  */
 export const configDefaults: Partial<ConfigSchema> = {
     'basic.autoUpdatePlugin': false,
+    'basic.autoCloseVipPlugin': false,
+    'basic.autoCloseTrialPlugin': false,
     'basic.notCheckPluginVersion': false,
     'basic.useCelluarNetworkPlay': false,
     'basic.autoPlayWhenAppStart': false,
@@ -308,6 +314,8 @@ export const configRules = {
                 typeof item.url === 'string',
         ),
     'basic.autoUpdatePlugin': isBoolean,
+    'basic.autoCloseVipPlugin': isBoolean,
+    'basic.autoCloseTrialPlugin': isBoolean,
     'basic.notCheckPluginVersion': isBoolean,
     'basic.useCelluarNetworkPlay': isBoolean,
     'basic.autoPlayWhenAppStart': isBoolean,

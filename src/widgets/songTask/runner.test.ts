@@ -81,6 +81,7 @@ const repairDone: SourceRepairResult = {
     checked: 1,
     repaired: 1,
     failed: 0,
+    restricted: 0,
     aborted: false,
 };
 const pendingDone: PendingConversionResult = {
@@ -258,6 +259,7 @@ describe('songTask runner', () => {
             checked: 1,
             repaired: 1,
             failed: 0,
+            restricted: 0,
             aborted: true,
         });
         await flush();

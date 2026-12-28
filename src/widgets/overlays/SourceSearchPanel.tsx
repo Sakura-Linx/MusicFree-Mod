@@ -58,6 +58,13 @@ const PORTRAIT_CONTENT_RATIO = 0.72;
 /** 手动选源只取首页；翻页对「换一首歌」的场景收益很低 */
 const FIRST_PAGE = 1;
 
+const FAILURE_MESSAGES = {
+    sameSource: ['sourceSearchPanel.sameSource', 'info'],
+    conflict: ['sourceSearchPanel.conflict', 'info'],
+    restricted: ['sourceSearchPanel.restricted', 'warning'],
+    noSource: ['sourceSearchPanel.noPlayable', 'error'],
+} as const;
+
 /** 一个可筛选的来源：本地是内建来源，其余为支持搜索且可取值的已启用插件 */
 interface SourceOption {
     platform: string;
@@ -361,15 +368,8 @@ function SourceSearchPanelView({
                     close();
                     return;
                 }
-                const message =
-                    outcome.status === 'sameSource'
-                        ? t('sourceSearchPanel.sameSource')
-                        : outcome.status === 'conflict'
-                          ? t('sourceSearchPanel.conflict')
-                          : t('sourceSearchPanel.noPlayable');
-                showToast(message, {
-                    type: outcome.status === 'noSource' ? 'error' : 'info',
-                });
+                const [message, type] = FAILURE_MESSAGES[outcome.status];
+                showToast(t(message), { type });
             } catch {
                 showToast(t('sourceSearchPanel.failed'), { type: 'error' });
             }

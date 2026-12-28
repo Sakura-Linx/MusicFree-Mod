@@ -175,7 +175,8 @@
             "success": "成功",
             "warning": "警告",
             "error": "错误"
-        }
+        },
+        "sourceRestrictedSkipped": "候选音源含 VIP 或仅试听限制，已跳过未替换原歌"
     },
     "musicDetail": {
         "cover": "封面",
@@ -280,7 +281,8 @@
         "a11y": {
             "input": "搜索歌名或歌手",
             "result": "更换音源：{fields}"
-        }
+        },
+        "restricted": "这条音源受 VIP 或仅试听限制，未替换原歌"
     },
     "editLyric": {
         "title": "编辑歌词",
@@ -494,7 +496,8 @@
             "leaveContinue": "继续匹配",
             "stopped": {
                 "other": "已停止匹配，共修复 {count} 首"
-            }
+            },
+            "partialRestricted": "已修复 {repaired} 首，{failed} 首未找到可用音源（其中 {restricted} 首仅提供 VIP/试听）"
         },
         "dedupe": {
             "action": "歌单去重",
@@ -559,7 +562,8 @@
             "preparing": "正在读取歌单…",
             "progress": "正在修复第 {current} / {total} 首…",
             "resultTitle": "修复完成",
-            "resultStats": "已检查 {checked} 首，修复 {repaired} 首，{failed} 首未找到可用音源"
+            "resultStats": "已检查 {checked} 首，修复 {repaired} 首，{failed} 首未找到可用音源",
+            "resultStatsRestricted": "已检查 {checked} 首，修复 {repaired} 首，{failed} 首未找到可用音源（其中 {restricted} 首仅提供 VIP/试听）"
         },
         "pluginTest": {
             "preparing": "正在收集样本…",
@@ -1056,6 +1060,32 @@
         "uninstallConfirm": {
             "title": "卸载插件",
             "message": "确定卸载「{platform}」吗？此操作不可撤销"
+        },
+        "mainSource": {
+            "label": "平台主源",
+            "title": "平台主源 · {group}",
+            "none": "未设置",
+            "cleared": "已取消平台主源",
+            "redirected": "已将同平台别名指向「{name}」"
+        },
+        "sourceAliases": {
+            "label": "平台别名表",
+            "title": "编辑平台别名表",
+            "message": "每行格式：组名: 别名1, 别名2",
+            "hint": "别名用于归一同平台插件，修改后立即生效",
+            "invalid": "格式有误，请按“组名: 别名1, 别名2”填写",
+            "saved": "别名表已保存"
+        },
+        "sourceGroups": {
+            "label": "自动分组推荐",
+            "title": "应用平台分组推荐",
+            "message": "将按以下分组设置音源重定向：\n{groups}\n已有手动重定向不会被覆盖。",
+            "apply": "应用",
+            "none": "没有可推荐的分组",
+            "needsConfirm": "{platforms} 为模糊匹配，需确认",
+            "applied": {
+                "other": "已设置 {count} 个音源重定向"
+            }
         }
     },
     "pluginDescriptionPanel": {
@@ -1398,6 +1428,15 @@
         "loadFailed": "加载失败，关闭后重新打开可重试",
         "failureStreak": {
             "other": "此插件已连续异常 {count} 次"
+        },
+        "testStatus": {
+            "available": "搜索、播放地址可用 · {elapsedMs} ms",
+            "noResults": "搜索无结果，换个关键词重试",
+            "unavailable": "不可用",
+            "closed": "已关闭",
+            "vipTrialLimit": "含VIP/仅试听限制",
+            "mayTrial": "部分曲目可能仅试听",
+            "testedAt": "检测于 {time}"
         }
     },
     "pluginSubscriptions": {
@@ -1854,7 +1893,11 @@
             "allowDowngrade": "允许旧版本插件覆盖新版本插件",
             "allowDowngradeHint": "打开时，允许较旧版本的同名插件覆盖已安装的较新版本插件",
             "ignoreAppVersion": "忽略插件的应用版本要求",
-            "ignoreAppVersionHint": "插件声明支持的应用版本与当前应用不符时仍允许启用，可能无法正常使用"
+            "ignoreAppVersionHint": "插件声明支持的应用版本与当前应用不符时仍允许启用，可能无法正常使用",
+            "autoCloseVip": "自动关闭仅需 VIP 的插件",
+            "autoCloseVipHint": "抽样连续多首均需 VIP 时才在测试后关闭插件，默认只标记",
+            "autoCloseTrial": "自动关闭仅试听的插件",
+            "autoCloseTrialHint": "抽样连续多首均仅能试听时才在测试后关闭插件，默认只标记"
         },
         "cache": {
             "section": "缓存",

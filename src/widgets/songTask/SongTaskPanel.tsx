@@ -204,18 +204,25 @@ function ResultContent() {
         );
     }
     if (result.kind === 'repair') {
-        const { checked, repaired, failed } = result.result;
+        const { checked, repaired, failed, restricted } = result.result;
         return (
             <>
                 <Text size="lg" weight="bold" numberOfLines={1}>
                     {t('songTask.repair.resultTitle')}
                 </Text>
                 <Text size="sm" color="textSecondary" lineHeight="normal">
-                    {t('songTask.repair.resultStats', {
-                        checked,
-                        repaired,
-                        failed,
-                    })}
+                    {restricted > 0
+                        ? t('songTask.repair.resultStatsRestricted', {
+                              checked,
+                              repaired,
+                              failed,
+                              restricted,
+                          })
+                        : t('songTask.repair.resultStats', {
+                              checked,
+                              repaired,
+                              failed,
+                          })}
                 </Text>
                 <View style={styles.actions}>
                     <Button

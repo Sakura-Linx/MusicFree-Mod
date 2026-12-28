@@ -207,6 +207,8 @@ const SETTINGS_WHITELIST: readonly Exclude<
     `webdav.${string}` | 'basic.downloadPath' | `cast.${string}`
 >[] = [
     'basic.autoUpdatePlugin',
+    'basic.autoCloseVipPlugin',
+    'basic.autoCloseTrialPlugin',
     'basic.notCheckPluginVersion',
     'basic.useCelluarNetworkPlay',
     'basic.autoPlayWhenAppStart',

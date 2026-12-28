@@ -1,4 +1,4 @@
-import { probeHttpSource } from '@/infra/httpProbe';
+import { probeHttpSourceMeta } from '@/infra/httpProbe';
 import { withTimeout } from '@/infra/timer';
 
 import { runPluginTest, shouldKeepPlugin } from './pluginTest';
@@ -12,13 +12,14 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
 }));
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
+    probeHttpSourceMeta: jest.fn(),
 }));
 jest.mock('@/infra/timer', () => ({
     withTimeout: jest.fn((promise: Promise<unknown>) => promise),
 }));
 
 const mockWithTimeout = withTimeout as jest.Mock;
-const mockProbe = probeHttpSource as jest.Mock;
+const mockProbe = probeHttpSourceMeta as jest.Mock;
 
 function music(platform: string, id: string): MusicItem {
     return {
@@ -79,7 +80,7 @@ function deps(
 beforeEach(() => {
     mockWithTimeout.mockImplementation((promise: Promise<unknown>) => promise);
     mockProbe.mockReset();
-    mockProbe.mockResolvedValue(true);
+    mockProbe.mockResolvedValue({ reachable: true });
 });
 
 describe('shouldKeepPlugin', () => {

@@ -1,4 +1,4 @@
-import { probeHttpSource } from '@/infra/httpProbe';
+import { probeHttpSourceMeta } from '@/infra/httpProbe';
 
 import { SourceRepair } from '.';
 
@@ -11,6 +11,7 @@ import type { MusicItem, SearchResult } from '@/types';
 
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
+    probeHttpSourceMeta: jest.fn(),
 }));
 // index 的 barrel 会带出 preferences → infra/storage；本文件不关心偏好读写
 jest.mock('@/infra/storage', () => ({
@@ -22,7 +23,7 @@ jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));
 
-const probe = probeHttpSource as jest.MockedFunction<typeof probeHttpSource>;
+const probe = probeHttpSourceMeta as jest.MockedFunction<typeof probeHttpSourceMeta>;
 
 function music(extra: Partial<MusicItem> = {}): MusicItem {
     return {
@@ -134,7 +135,7 @@ describe('SourceRepair', () => {
         const result = await repair.repairLocalPlaylist('pl');
 
         expect(search).not.toHaveBeenCalled();
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, restricted: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements).toHaveLength(1);
@@ -152,7 +153,7 @@ describe('SourceRepair', () => {
     });
 
     it('本地没有时搜其它插件，探测可播后替换音源', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const candidate = music({
             platform: 'remote',
             id: '2',
@@ -168,7 +169,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, restricted: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements[0]?.item).toMatchObject({
@@ -185,7 +186,7 @@ describe('SourceRepair', () => {
     });
 
     it('网络候选探测失败时不替换', async () => {
-        probe.mockResolvedValue(false);
+        probe.mockResolvedValue({ reachable: false });
         const candidate = music({ platform: 'remote', id: '2', title: '夜曲' });
         const { repair, replaceLocalPlaylistMusic } = setup({
             items: [music()],
@@ -194,7 +195,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 0, failed: 1, aborted: false });
+        expect(result).toEqual({ checked: 1, repaired: 0, failed: 1, restricted: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -207,7 +208,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 1, repaired: 0, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 1, repaired: 0, failed: 0, restricted: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -220,7 +221,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 0, repaired: 0, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 0, repaired: 0, failed: 0, restricted: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).not.toHaveBeenCalled();
     });
 
@@ -238,7 +239,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 250, repaired: 250, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 250, repaired: 250, failed: 0, restricted: 0, aborted: false });
         expect(
             replaceLocalPlaylistMusic.mock.calls.map(
                 ([, replacements]) => replacements.length,
@@ -270,7 +271,7 @@ describe('SourceRepair', () => {
 
         const result = await repair.repairLocalPlaylist('pl');
 
-        expect(result).toEqual({ checked: 2, repaired: 1, failed: 1, aborted: false });
+        expect(result).toEqual({ checked: 2, repaired: 1, failed: 1, restricted: 0, aborted: false });
         expect(replaceLocalPlaylistMusic).toHaveBeenCalledTimes(1);
         expect(
             replaceLocalPlaylistMusic.mock.calls[0]?.[1],
@@ -305,6 +306,7 @@ describe('SourceRepair', () => {
             checked: 2,
             repaired: 1,
             failed: 1,
+            restricted: 0,
             aborted: false,
         });
         expect(progress).toEqual([
@@ -356,6 +358,7 @@ describe('SourceRepair', () => {
             checked: 1,
             repaired: 1,
             failed: 0,
+            restricted: 0,
             aborted: true,
         });
         // 只搜到取消时那一首，后面的歌曲不再触发搜索
@@ -370,7 +373,7 @@ describe('SourceRepair', () => {
 
 describe('优先来源', () => {
     it('勾选插件优先于未勾选插件，命中后不再搜兜底', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const preferred = pluginWith(
             'preferred',
             [music({ platform: 'preferred', id: 'p1', title: '夜曲' })],
@@ -398,7 +401,7 @@ describe('优先来源', () => {
     });
 
     it('勾选插件没有命中时才用未勾选插件兜底', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const preferred = pluginWith('preferred', [], null);
         const fallback = pluginWith(
             'fallback',
@@ -451,7 +454,7 @@ describe('优先来源', () => {
     });
 
     it('本地未勾选时仍会在兜底阶段命中本地，先于未勾选插件', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const local = music({
             platform: '本地',
             id: 'local-1',
@@ -479,7 +482,7 @@ describe('优先来源', () => {
     });
 
     it('优先来源里有已删除的平台 ID 时不报错，照常兜底', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const fallback = pluginWith(
             'fallback',
             [music({ platform: 'fallback', id: 'f1', title: '夜曲' })],
@@ -494,7 +497,7 @@ describe('优先来源', () => {
             'deleted-plugin',
         ]);
 
-        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, aborted: false });
+        expect(result).toEqual({ checked: 1, repaired: 1, failed: 0, restricted: 0, aborted: false });
         const replacements =
             replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
         expect(replacements[0]?.item).toMatchObject({
@@ -503,7 +506,7 @@ describe('优先来源', () => {
     });
 
     it('多个勾选插件并行搜索，先命中先返回，不被慢插件拖住', async () => {
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const slow = pluginWith(
             'slow',
             [music({ platform: 'slow', id: 's1', title: '夜曲' })],

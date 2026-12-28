@@ -19,8 +19,10 @@ function preferencesStore() {
 function readPreferredPlatforms(
     key: string,
     availablePlatforms: readonly string[],
+    normalize?: (platform: string) => string,
 ): string[] | undefined {
-    const available = new Set(availablePlatforms);
+    const normalizeKey = normalize ?? ((platform: string) => platform);
+    const available = new Set(availablePlatforms.map(normalizeKey));
     try {
         const raw = getObject<unknown>(preferencesStore(), key);
         if (raw === undefined) {
@@ -31,7 +33,10 @@ function readPreferredPlatforms(
         }
         const selected = new Set<string>();
         for (const value of raw) {
-            if (typeof value === 'string' && available.has(value)) {
+            if (
+                typeof value === 'string' &&
+                available.has(normalizeKey(value))
+            ) {
                 selected.add(value);
             }
         }
@@ -57,10 +62,12 @@ function writePreferredPlatforms(
 
 export function getPreferredRepairSources(
     availablePlatforms: readonly string[],
+    normalize?: (platform: string) => string,
 ): string[] | undefined {
     return readPreferredPlatforms(
         PREFERRED_PLATFORMS_KEY,
         availablePlatforms,
+        normalize,
     );
 }
 
@@ -73,10 +80,12 @@ export function setPreferredRepairSources(
 /** 手动换源的来源筛选偏好（与批量修复分开保存，互不影响） */
 export function getPreferredSourceSearchPlatforms(
     availablePlatforms: readonly string[],
+    normalize?: (platform: string) => string,
 ): string[] | undefined {
     return readPreferredPlatforms(
         SOURCE_SEARCH_PLATFORMS_KEY,
         availablePlatforms,
+        normalize,
     );
 }
 

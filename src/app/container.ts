@@ -3,6 +3,7 @@
  * 唯一知道各 core 具体实现的地方；只装配、不含业务；随各轮增量补
  */
 
+import { showToast } from '@/components/overlay';
 import { AppWidget, provideAppWidget } from '@/core/appWidget';
 import { AudioEffect, provideAudioEffect } from '@/core/audioEffect';
 import { Backup, provideBackup } from '@/core/backup';
@@ -28,7 +29,7 @@ import {
     sourceRepair,
 } from '@/core/sourceRepair';
 import { provideTheme, Theme } from '@/core/theme';
-import { getLocale, subscribeLocale } from '@/i18n';
+import { getLocale, subscribeLocale, t } from '@/i18n';
 import {
     appVersion,
     buildNumber,
@@ -156,6 +157,11 @@ export function assembleContainer(): void {
             config,
             player,
             history,
+            notifyRestricted: () => {
+                showToast(t('feedback.sourceRestrictedSkipped'), {
+                    type: 'warning',
+                });
+            },
         }),
     );
 

@@ -62,6 +62,8 @@ interface Slot {
     preferredLocalPath?: string;
     /** 本源地址播放出错后的重发：只走相似歌兜底；运行时态，同 preferredLocalPath */
     similarOnly?: boolean;
+    /** 本槽最近一次播放位置（秒），自然结束时用于判断是否约 30 秒早结束 */
+    lastPosition?: number;
 }
 
 /** SlotController 回读 Player 态 + 上报状态的回调 */
@@ -87,6 +89,8 @@ export interface SlotHooks {
         from: MusicItem,
         to: MusicItem,
     ): ReplaceQueueItemResult;
+    /** 当前曲自然播完（非用户切歌）：带上最后播放位置，供识别约 30 秒试听片段 */
+    onNaturalEnd?(item: MusicItem, playedSeconds: number): void;
 }
 
 export interface SlotControllerDeps {
@@ -663,6 +667,7 @@ export class SlotController {
         // #current.slotId，丢弃切歌时迟到的旧 tick，以及过渡窗口中 native 已晋升但 JS 尚未处理的 next tick
         return this.#reconcile(() => {
             if (this.#current?.slotId === slotId) {
+                this.#current.lastPosition = progress.position;
                 this.#hooks.onProgress(progress);
             }
             return Promise.resolve();
@@ -727,9 +732,11 @@ export class SlotController {
         ended: AudioItem,
         promoted: AudioItem | null,
     ): Promise<void> {
-        if (this.#current?.slotId !== ended.slotId) {
+        const endedSlot = this.#current;
+        if (!endedSlot || endedSlot.slotId !== ended.slotId) {
             return; // stale：入队后 current 已被 reset/skip 改掉
         }
+        this.#hooks.onNaturalEnd?.(endedSlot.item, endedSlot.lastPosition ?? 0);
         if (!promoted) {
             // native 未晋升：两种成因
             // ① 主动撤了 next（播完当前曲即停）→ 把逻辑 next 载为 current 但不出声，停在下一首待播

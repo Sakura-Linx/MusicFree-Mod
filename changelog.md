@@ -28,6 +28,8 @@
 - 导入备份时支持自动去掉歌单里的重复歌曲。
 - 插件管理支持多选批量开启、关闭插件。
 - 播放来源已关闭或待匹配的歌曲时自动换源（需要插件支持）。
+- 插件管理显示最近一次检测结果、耗时和 VIP/试听备注。（需要插件支持）
+- 支持编辑平台别名并设置平台主源，一键重定向同平台插件。（需要插件支持）
 
 ### 变更
 
@@ -53,6 +55,8 @@
 - 歌曲自带下载地址时，插件取不到地址也能下载
 - 安装插件不再检查适用的 App 版本
 - 调整了桌面小部件的播放键和进度条配色、封面布局和歌词样式（#788）
+- 设置中可选择在连续多首抽样都仅限 VIP 或试听时自动关闭插件。
+- 修复源、更换音源和自动换源会跳过 VIP/仅试听候选，全部受限时提示用户。
 
 ### 修复
 
@@ -72,6 +76,7 @@
 - 修复暂停时调整均衡器或音效，继续播放后听到的效果和设置不符的问题
 - 修复按住音效参数的滑块不动再松手，数值跳回旧值的问题
 - 修复部分小米手机上输入框文字只显示一半的问题
+- 修复播放到约 30 秒提前结束时未识别为试听片段的问题。
 
 ### 安全
 
@@ -112,6 +117,8 @@
 - Imported backups now remove duplicate songs within each playlist.
 - Plugin Manager can enable or disable selected plugins in batch.
 - Songs whose source is disabled or pending auto-switch to another source (plugins required).
+- Plugin Manager shows latest test result, duration, and VIP/trial notes (plugins required).
+- Edit platform aliases and main source to redirect same-platform plugins (plugins required).
 
 ### Changed
 
@@ -137,9 +144,12 @@
 - Songs with their own download link can be downloaded even if the plugin returns none
 - Plugins can be installed regardless of the app version they declare
 - Updated play button and progress bar colors, cover layout and lyric styling in home screen widgets (#788)
+- Settings can auto-disable a plugin when sampled tracks are all VIP-only or previews.
+- Source repair, switching, and auto fallback skip VIP/preview candidates and warn if all are restricted.
 
 ### Fixed
 
+- Tracks ending naturally around 30 seconds are now recognized as previews.
 - The app failed to launch after a fresh install of 1.0.1 on some emulators (#740)
 - Untimed translations or romanizations became misaligned at blank lines in word-by-word lyrics
 - Plugin installs or subscription syncs failed on slow connections, even after retrying (#731)

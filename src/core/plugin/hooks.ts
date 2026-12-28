@@ -11,17 +11,28 @@ import { getObject } from '@/infra/storage';
 import {
     DISABLED_KEY,
     keyOfAlternative,
+    keyOfTestResult,
+    keyOfTrialObserved,
     keyOfUserVariables,
+    MAIN_SOURCES_KEY,
     ORDER_KEY,
     pluginMetaStore,
+    SOURCE_ALIASES_KEY,
 } from './meta';
+import { mergeSourceAliases } from './sourceAlias';
 import { pluginsAtom } from './store';
 
-import type { Plugin, PluginMethodName } from './types';
+import type {
+    Plugin,
+    PluginMethodName,
+    PluginTestRecord,
+    SourceAliasTable,
+} from './types';
 import type { MediaType } from '@/types';
 
 /** 空变量兜底：冻结 + 稳定引用，避免每次 render 造新对象、也防下游误改污染共享空对象 */
 const EMPTY_VARS: Readonly<Record<string, string>> = Object.freeze({});
+const EMPTY_MAIN_SOURCES: Readonly<Record<string, string>> = Object.freeze({});
 
 /** 已装插件（有序：按用户 order 升序，未排序的新插件排末尾）；不含内建「本地」 */
 export function usePlugins(): Plugin[] {
@@ -126,6 +137,44 @@ export function usePluginAlternative(platform: string): string | null {
         pluginMetaStore,
     );
     return alt ?? null;
+}
+
+/** 单插件最近一次检测结果（per-platform 键，天然细粒度） */
+export function usePluginTestResult(
+    platform: string,
+): PluginTestRecord | undefined {
+    const [record] = useMMKVObject<PluginTestRecord>(
+        keyOfTestResult(platform),
+        pluginMetaStore,
+    );
+    return record ?? undefined;
+}
+
+/** 单插件是否在播放中观察到过仅试听特征（约 30 秒早结束） */
+export function usePluginTrialObserved(platform: string): boolean {
+    const [observed] = useMMKVObject<number>(
+        keyOfTrialObserved(platform),
+        pluginMetaStore,
+    );
+    return observed !== undefined;
+}
+
+/** 可编辑的平台别名表（内置 + 用户覆盖合并后的当前值） */
+export function useSourceAliases(): SourceAliasTable {
+    const [stored] = useMMKVObject<SourceAliasTable>(
+        SOURCE_ALIASES_KEY,
+        pluginMetaStore,
+    );
+    return useMemo(() => mergeSourceAliases(stored), [stored]);
+}
+
+/** 平台组 → 主源 platform 映射 */
+export function useMainSources(): Readonly<Record<string, string>> {
+    const [mainSources] = useMMKVObject<Record<string, string>>(
+        MAIN_SOURCES_KEY,
+        pluginMetaStore,
+    );
+    return mainSources ?? EMPTY_MAIN_SOURCES;
 }
 
 /** 单插件实时实体（按 platform 从内存态取，不存在返 undefined） */

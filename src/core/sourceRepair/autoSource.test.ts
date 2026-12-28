@@ -1,7 +1,7 @@
 /**
  * 禁用 / 待匹配来源自动换源查询：本地优先、优先来源顺序、插件过滤、严格匹配、HTTP 探测与写回
  */
-import { probeHttpSource } from '@/infra/httpProbe';
+import { probeHttpSourceMeta } from '@/infra/httpProbe';
 
 import { SourceRepair } from '.';
 
@@ -13,6 +13,7 @@ const mockPrefs: Record<string, unknown> = {};
 
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
+    probeHttpSourceMeta: jest.fn(),
 }));
 jest.mock('@/infra/storage', () => ({
     getOrCreateMMKV: () => ({}),
@@ -23,7 +24,7 @@ jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));
 
-const probe = probeHttpSource as jest.MockedFunction<typeof probeHttpSource>;
+const probe = probeHttpSourceMeta as jest.MockedFunction<typeof probeHttpSourceMeta>;
 
 function music(extra: Partial<MusicItem> = {}): MusicItem {
     return {
@@ -222,7 +223,7 @@ describe('自动换源查询', () => {
             [music({ platform: 'e', id: 'e1', title: '夜曲' })],
             { sourceUrl: 'https://cdn/e.mp3' },
         );
-        probe.mockImplementation(async url => url === 'https://cdn/e.mp3');
+        probe.mockImplementation(async url => ({ reachable: url === 'https://cdn/e.mp3' }));
         const { repair } = setup({
             target,
             plugins: [searchOnly, disabled, fallback, sourceFirst, preferred],
@@ -257,7 +258,7 @@ describe('自动换源查询', () => {
             [music({ platform: 'second', id: 's1', title: '夜曲' })],
             { sourceUrl: 'https://cdn/second.mp3' },
         );
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const { repair } = setup({
             target,
             plugins: [unsupported, first, second],
@@ -304,7 +305,7 @@ describe('自动换源查询', () => {
             }),
         );
         // 缺失目标时长：忽略时长比较，第一个候选匹配但探测失败后换下一个
-        probe.mockImplementation(async url => url === 'https://cdn/hit.mp3');
+        probe.mockImplementation(async url => ({ reachable: url === 'https://cdn/hit.mp3' }));
         const { repair } = setup({ target, plugins: [remote] });
 
         const match = await repair.findAutoSource(target);
@@ -340,7 +341,7 @@ describe('自动换源查询', () => {
             ],
             { sourceUrl: 'https://cdn/far.mp3' },
         );
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const { repair, replaceMusicEverywhere } = setup({
             target,
             plugins: [remote],
@@ -359,7 +360,7 @@ describe('自动换源查询', () => {
         const target = music();
         const hit = music({ platform: 'remote', id: 'r1', title: '夜曲' });
         const remote = pluginWith('remote', [hit]);
-        probe.mockResolvedValue(true);
+        probe.mockResolvedValue({ reachable: true });
         const { repair, replaceMusicEverywhere, replaceHistory } = setup({
             target,
             plugins: [remote],

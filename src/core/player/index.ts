@@ -19,6 +19,7 @@ import {
     mediaKey,
     QUALITY_KEYS,
 } from '@/utils/media';
+import { isEarlyTrialEnd } from '@/utils/mediaAccess';
 
 import { localAudioFileCache } from './localAudioCache';
 import { PlayQueue } from './queue';
@@ -149,6 +150,7 @@ export class Player implements IPlayer {
                 onPauseAfterCurrentChange: this.#handlePauseAfterCurrentChange,
                 onError: this.#handleError,
                 onAutoSourceSwitched: this.#handleAutoSourceSwitched,
+                onNaturalEnd: this.#handleNaturalEnd,
             },
         });
     }
@@ -784,6 +786,19 @@ export class Player implements IPlayer {
 
     #handleError = (error: PlayerError): void => {
         this.#errorListeners.forEach(cb => cb(error));
+    };
+
+    /** 自然播完若约 30 秒且歌曲时长远大于此，记下该平台可能仅提供试听片段 */
+    #handleNaturalEnd = (item: MusicItem, playedSeconds: number): void => {
+        if (
+            isLocalPlatform(item.platform) ||
+            !isEarlyTrialEnd(playedSeconds, item.duration)
+        ) {
+            return;
+        }
+        if (!this.#pluginManager.isTrialObserved(item.platform)) {
+            this.#pluginManager.markTrialObserved(item.platform);
+        }
     };
 
     /** 自动换源命中：原地替换队列槽并同步当前曲元数据；冲突 / 已不在队列时不动队列 */

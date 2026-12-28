@@ -6,7 +6,13 @@
  */
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 
-import type { PluginMetaRecord } from './types';
+import { mergeSourceAliases } from './sourceAlias';
+
+import type {
+    PluginMetaRecord,
+    PluginTestRecord,
+    SourceAliasTable,
+} from './types';
 
 /**
  * MMKV store id 是持久化契约，沿用 legacy，勿改
@@ -29,6 +35,14 @@ export const keyOfUserVariables = (platform: string) =>
 const ALTERNATIVE_SUFFIX = '.alternativePlugin';
 export const keyOfAlternative = (platform: string) =>
     `${platform}${ALTERNATIVE_SUFFIX}`;
+const TEST_RESULT_SUFFIX = '.testResult';
+export const keyOfTestResult = (platform: string) =>
+    `${platform}${TEST_RESULT_SUFFIX}`;
+const TRIAL_OBSERVED_SUFFIX = '.trialObserved';
+export const keyOfTrialObserved = (platform: string) =>
+    `${platform}${TRIAL_OBSERVED_SUFFIX}`;
+export const SOURCE_ALIASES_KEY = 'sourceAliases';
+export const MAIN_SOURCES_KEY = 'mainSources';
 
 export class PluginMeta {
     // —— 注册表（元数据缓存，新 key）——
@@ -128,6 +142,72 @@ export class PluginMeta {
             keyOfAlternative(platform),
             altPlatform ?? undefined,
         );
+    }
+
+    // —— 插件检测结果 / 试听观察标记 ——
+
+    getTestResult(platform: string): PluginTestRecord | undefined {
+        return getObject<PluginTestRecord>(
+            pluginMetaStore,
+            keyOfTestResult(platform),
+        );
+    }
+
+    setTestResult(platform: string, record: PluginTestRecord): void {
+        setObject(pluginMetaStore, keyOfTestResult(platform), record);
+    }
+
+    removeTestResult(platform: string): void {
+        pluginMetaStore.remove(keyOfTestResult(platform));
+        pluginMetaStore.remove(keyOfTrialObserved(platform));
+    }
+
+    getTrialObserved(platform: string): boolean {
+        return (
+            getObject<number>(
+                pluginMetaStore,
+                keyOfTrialObserved(platform),
+            ) !== undefined
+        );
+    }
+
+    markTrialObserved(platform: string, at = Date.now()): void {
+        setObject(pluginMetaStore, keyOfTrialObserved(platform), at);
+    }
+
+    // —— 平台别名 / 主源 ——
+
+    getSourceAliases(): SourceAliasTable {
+        return mergeSourceAliases(
+            getObject<SourceAliasTable>(pluginMetaStore, SOURCE_ALIASES_KEY),
+        );
+    }
+
+    setSourceAliases(table: SourceAliasTable): void {
+        setObject(pluginMetaStore, SOURCE_ALIASES_KEY, table);
+    }
+
+    getMainSources(): Record<string, string> {
+        return (
+            getObject<Record<string, string>>(
+                pluginMetaStore,
+                MAIN_SOURCES_KEY,
+            ) ?? {}
+        );
+    }
+
+    getMainSource(canonical: string): string | null {
+        return this.getMainSources()[canonical] ?? null;
+    }
+
+    setMainSource(canonical: string, platform: string | null): void {
+        const next = { ...this.getMainSources() };
+        if (platform) {
+            next[canonical] = platform;
+        } else {
+            delete next[canonical];
+        }
+        setObject(pluginMetaStore, MAIN_SOURCES_KEY, next);
     }
 
     /** 枚举全部替代源（platform → altPlatform）；备份快照用，含已卸载 platform 保留的偏好 */

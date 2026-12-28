@@ -16,6 +16,7 @@ import {
 } from './replacement';
 
 import type { LocalCandidate, NetworkMatch } from './replacement';
+import type { SourceAttemptResult } from './sourceAccess';
 import type { IHistory } from '@/core/history';
 import type { AutoSourceMatch } from '@/core/player';
 import type { Plugin } from '@/core/plugin';
@@ -27,14 +28,28 @@ export interface AutoSourceDeps {
     /** 支持搜索的插件（可能含已禁用者，由这里再按启用态过滤） */
     plugins: readonly Plugin[];
     isEnabled(platform: string): boolean;
+    /** 兼容旧调用：可直接返回匹配或返回带受限标记的结果 */
     searchOnPlugin(
         plugin: Plugin,
         target: MusicItem,
         query: string,
-    ): Promise<NetworkMatch | null>;
+    ): Promise<NetworkMatch | SourceAttemptResult | null>;
     queue: readonly MusicItem[];
     replaceMusicEverywhere(from: MusicItem, to: MusicItem): Promise<unknown>;
     replaceHistory(from: MusicItem, to: MusicItem): void;
+    /** 全部候选均受 VIP / 试听限制时的用户提示 */
+    onRestricted?: () => void;
+    /** 平台名归一 / 别名映射（缺省按小写去空白） */
+    normalizePlatform?(platform: string): string;
+}
+
+function normalizeAttempt(
+    result: NetworkMatch | SourceAttemptResult | null,
+): SourceAttemptResult {
+    if (result && 'match' in result) {
+        return result;
+    }
+    return { match: result, restricted: false };
 }
 
 /** 本地命中直接作为自动换源结果 */
@@ -66,34 +81,36 @@ function networkAutoSource(
     };
 }
 
+function defaultNormalize(platform: string): string {
+    return platform.trim().toLowerCase();
+}
+
 /**
  * 自动换源插件顺序：sourceSearchPlatforms → preferredPlatforms → 已启用插件顺序；
- * 只保留传入的可用插件，未知 / 已禁用 ID 忽略
+ * 先按平台别名归一匹配偏好，只保留传入的可用插件，未知 / 已禁用 ID 忽略
  */
 function orderAutoSourcePlugins(
     plugins: readonly Plugin[],
+    normalize: (platform: string) => string,
 ): Plugin[] {
     const candidates = plugins.filter(
         plugin => !isLocalPlatform(plugin.platform),
     );
-    const byPlatform = new Map(
-        candidates.map(plugin => [plugin.platform, plugin] as const),
-    );
     const available = candidates.map(plugin => plugin.platform);
     const sourcePrefs =
-        getPreferredSourceSearchPlatforms(available) ?? [];
-    const repairPrefs = getPreferredRepairSources(available) ?? [];
+        getPreferredSourceSearchPlatforms(available, normalize) ?? [];
+    const repairPrefs = getPreferredRepairSources(available, normalize) ?? [];
     const ordered: Plugin[] = [];
     const seen = new Set<string>();
     for (const platform of [...sourcePrefs, ...repairPrefs, ...available]) {
-        if (seen.has(platform)) {
-            continue;
-        }
-        const plugin = byPlatform.get(platform);
+        const key = normalize(platform);
+        const plugin = candidates.find(
+            item => !seen.has(item.platform) && normalize(item.platform) === key,
+        );
         if (!plugin) {
             continue;
         }
-        seen.add(platform);
+        seen.add(plugin.platform);
         ordered.push(plugin);
     }
     return ordered;
@@ -146,32 +163,38 @@ export async function resolveAutoSource(
     target: MusicItem,
     deps: AutoSourceDeps,
 ): Promise<AutoSourceMatch | null> {
+    const normalize = deps.normalizePlatform ?? defaultNormalize;
     let match = localAutoSource(target, deps.localIndex, deps.quality);
+    let restricted = false;
     if (!match) {
         const query = stripTitleBrackets(target.title);
         if (query) {
+            const targetKey = normalize(target.platform);
             const eligible = deps.plugins.filter(
                 plugin =>
                     plugin.platform !== target.platform &&
+                    normalize(plugin.platform) !== targetKey &&
                     !isLocalPlatform(plugin.platform) &&
                     deps.isEnabled(plugin.platform) &&
                     plugin.supportedMethods.has('search') &&
                     plugin.supportedMethods.has('getMediaSource'),
             );
-            for (const plugin of orderAutoSourcePlugins(eligible)) {
-                const network = await deps.searchOnPlugin(
-                    plugin,
-                    target,
-                    query,
+            for (const plugin of orderAutoSourcePlugins(eligible, normalize)) {
+                const attempt = normalizeAttempt(
+                    await deps.searchOnPlugin(plugin, target, query),
                 );
-                if (network) {
-                    match = networkAutoSource(target, network);
+                if (attempt.match) {
+                    match = networkAutoSource(target, attempt.match);
                     break;
                 }
+                restricted ||= attempt.restricted;
             }
         }
     }
     if (!match) {
+        if (restricted) {
+            deps.onRestricted?.();
+        }
         return null;
     }
     if (hasAutoSourceConflict(deps.queue, target, match.item)) {

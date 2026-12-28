@@ -448,10 +448,11 @@ export class SourceResolver {
         if (isLocalPlatform(item.platform)) {
             return false;
         }
-        if (!this.#plugins.getByPlatform(item.platform)) {
+        const plugin = this.#plugins.pickSourcePlugin(item);
+        if (!plugin) {
             return true;
         }
-        return !this.#plugins.isEnabled(item.platform);
+        return !this.#plugins.isEnabled(plugin.platform);
     }
 
     /** 自动换源：查可播替代源并转成解析结果（替代条目随结果回传供写回） */

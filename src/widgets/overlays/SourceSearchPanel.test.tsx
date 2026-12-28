@@ -37,7 +37,10 @@ jest.mock('@/infra/storage', () => ({
         return true;
     },
 }));
-jest.mock('@/infra/httpProbe', () => ({ probeHttpSource: jest.fn() }));
+jest.mock('@/infra/httpProbe', () => ({
+    probeHttpSource: jest.fn(),
+    probeHttpSourceMeta: jest.fn(async () => ({ reachable: true })),
+}));
 jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));

@@ -16,6 +16,8 @@ import {
     pluginManager,
     usePluginAlternative,
     usePluginEnabled,
+    usePluginTestResult,
+    usePluginTrialObserved,
 } from '@/core/plugin';
 import {
     borderWidth,
@@ -66,6 +68,18 @@ type PluginRowProps =
     | SortingRowProps
     | SelectingRowProps;
 
+/** 检测时间显示为 MM-DD HH:mm（本地时区，避免依赖 Intl） */
+function formatTestTime(at: number): string {
+    if (!Number.isFinite(at) || at <= 0) {
+        return '';
+    }
+    const date = new Date(at);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+        date.getHours(),
+    )}:${pad(date.getMinutes())}`;
+}
+
 /** 行主体：platform、版本与作者、能力摘要或错误状态，以及替代源状态；normal 和 sorting 共用 */
 function RowBodyView({
     plugin,
@@ -77,7 +91,9 @@ function RowBodyView({
     const t = useT();
     const alternative = usePluginAlternative(plugin.platform);
     // 停用会清掉加载超时的状态，跟着重读
-    usePluginEnabled(plugin.platform);
+    const enabled = usePluginEnabled(plugin.platform);
+    const testResult = usePluginTestResult(plugin.platform);
+    const trialObserved = usePluginTrialObserved(plugin.platform);
     const { failureStreak } = plugin;
     const meta = [plugin.version, plugin.author].filter(Boolean).join(' · ');
     const isError = plugin.state === 'error';
@@ -85,6 +101,32 @@ function RowBodyView({
     const summary = capabilitiesOf(plugin.supportedMethods)
         .map(capability => t(`pluginManager.capability.${capability}`))
         .join(' · ');
+    const base = !enabled
+        ? t('pluginManager.testStatus.closed')
+        : testResult
+          ? testResult.status === 'available'
+              ? t('pluginManager.testStatus.available', {
+                    elapsedMs: Math.round(testResult.elapsedMs),
+                })
+              : testResult.status === 'noResults'
+                ? t('pluginManager.testStatus.noResults')
+                : t('pluginManager.testStatus.unavailable')
+          : null;
+    const restrictedNote =
+        testResult &&
+        (testResult.vip || (testResult.allRestricted && testResult.trial))
+            ? t('pluginManager.testStatus.vipTrialLimit')
+            : testResult?.trial || trialObserved
+              ? t('pluginManager.testStatus.mayTrial')
+              : null;
+    const testedAt = testResult ? formatTestTime(testResult.testedAt) : '';
+    const timeNote = testedAt
+        ? t('pluginManager.testStatus.testedAt', { time: testedAt })
+        : null;
+    const parts = [base, restrictedNote, timeNote].filter(
+        (part): part is string => Boolean(part),
+    );
+    const testStatus = parts.length > 0 ? parts.join(' · ') : null;
     return (
         <View style={styles.body} pointerEvents={pointerEvents}>
             <Text size="lg" weight="medium" numberOfLines={1}>
@@ -131,6 +173,15 @@ function RowBodyView({
                             })}
                         </Text>
                     </View>
+                ) : null}
+                {testStatus ? (
+                    <Text
+                        size="sm"
+                        color="textSecondary"
+                        numberOfLines={2}
+                    >
+                        {testStatus}
+                    </Text>
                 ) : null}
                 {alternative ? (
                     <View style={styles.statusLine}>

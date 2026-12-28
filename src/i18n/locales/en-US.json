@@ -176,7 +176,8 @@
             "success": "Success",
             "warning": "Warning",
             "error": "Error"
-        }
+        },
+        "sourceRestrictedSkipped": "Candidate source is VIP/trial-only; skipped without replacing the song"
     },
     "musicDetail": {
         "cover": "Cover",
@@ -281,7 +282,8 @@
         "a11y": {
             "input": "Search a song or artist",
             "result": "Change source: {fields}"
-        }
+        },
+        "restricted": "This source is VIP/trial-only; the song was not replaced"
     },
     "editLyric": {
         "title": "Edit lyrics",
@@ -507,7 +509,8 @@
             "stopped": {
                 "one": "Stopped matching; {count} song repaired",
                 "other": "Stopped matching; {count} songs repaired"
-            }
+            },
+            "partialRestricted": "Repaired {repaired}; {failed} still without a playable source ({restricted} VIP/trial-only)"
         },
         "dedupe": {
             "action": "Deduplicate playlist",
@@ -576,7 +579,8 @@
             "preparing": "Preparing playlist…",
             "progress": "Repairing {current} of {total}…",
             "resultTitle": "Repair complete",
-            "resultStats": "Checked {checked}, repaired {repaired}, {failed} still without a playable source"
+            "resultStats": "Checked {checked}, repaired {repaired}, {failed} still without a playable source",
+            "resultStatsRestricted": "Checked {checked}, repaired {repaired}, {failed} still without a playable source ({restricted} VIP/trial-only)"
         },
         "pluginTest": {
             "preparing": "Collecting samples…",
@@ -1092,6 +1096,33 @@
         "uninstallConfirm": {
             "title": "Uninstall plugin",
             "message": "Uninstall {platform}? This cannot be undone."
+        },
+        "mainSource": {
+            "label": "Platform main source",
+            "title": "Platform main source · {group}",
+            "none": "Not set",
+            "cleared": "Platform main source cleared",
+            "redirected": "Redirected same-platform aliases to “{name}”"
+        },
+        "sourceAliases": {
+            "label": "Platform aliases",
+            "title": "Edit platform aliases",
+            "message": "One per line: group: alias1, alias2",
+            "hint": "Aliases group plugins of the same platform and take effect immediately",
+            "invalid": "Invalid format; use “group: alias1, alias2”",
+            "saved": "Alias table saved"
+        },
+        "sourceGroups": {
+            "label": "Suggest platform groups",
+            "title": "Apply platform group suggestions",
+            "message": "Source redirects will be set for these groups:\n{groups}\nExisting manual redirects will not be overwritten.",
+            "apply": "Apply",
+            "none": "No groups to suggest",
+            "needsConfirm": "{platforms} matched fuzzily and need confirmation",
+            "applied": {
+                "one": "Redirected {count} source",
+                "other": "Redirected {count} sources"
+            }
         }
     },
     "pluginDescriptionPanel": {
@@ -1446,6 +1477,15 @@
         "failureStreak": {
             "one": "This plugin has failed {count} time in a row",
             "other": "This plugin has failed {count} times in a row"
+        },
+        "testStatus": {
+            "available": "Search and playback URL available · {elapsedMs} ms",
+            "noResults": "No search results; try another keyword",
+            "unavailable": "Unavailable",
+            "closed": "Disabled",
+            "vipTrialLimit": "VIP/trial-only",
+            "mayTrial": "Some tracks may be previews only",
+            "testedAt": "Tested at {time}"
         }
     },
     "pluginSubscriptions": {
@@ -1933,7 +1973,11 @@
             "allowDowngrade": "Let older plugins replace newer ones",
             "allowDowngradeHint": "When on, an older build of a plugin can replace the newer one already installed",
             "ignoreAppVersion": "Ignore the plugin's app compatibility requirement",
-            "ignoreAppVersionHint": "Enable plugins even when the app version they declare support for does not match this app; they may not work correctly"
+            "ignoreAppVersionHint": "Enable plugins even when the app version they declare support for does not match this app; they may not work correctly",
+            "autoCloseVip": "Auto-disable VIP-only plugins",
+            "autoCloseVipHint": "Disable a plugin after testing only when multiple samples all require VIP; marking only by default",
+            "autoCloseTrial": "Auto-disable trial-only plugins",
+            "autoCloseTrialHint": "Disable a plugin after testing only when multiple samples are all previews; marking only by default"
         },
         "cache": {
             "section": "Cache",

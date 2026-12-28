@@ -22,6 +22,8 @@ export interface SourceRepairResult {
     readonly checked: number;
     readonly repaired: number;
     readonly failed: number;
+    /** 命中了试听 / 无 VIP 限制候选、但没有可用候选可替换的曲数 */
+    readonly restricted: number;
     /** 被用户取消提前收尾；已匹配的批次仍已写回 */
     readonly aborted: boolean;
 }
@@ -54,6 +56,8 @@ export type ManualSourceOutcome =
     | { readonly status: 'ok'; readonly result: ManualSourceResult }
     /** 候选在所有音质档都取不到可访问的 URL */
     | { readonly status: 'noSource' }
+    /** 候选可达但命中 VIP / 试听限制，未替换原歌 */
+    | { readonly status: 'restricted' }
     /** 新身份已经在播放队列里，继续换会出现两个同身份条目 */
     | { readonly status: 'conflict' }
     /** 选的就是当前音源本身 */
@@ -109,10 +113,18 @@ export interface SourceRepairDeps {
     plugins: Pick<
         IPluginManager,
         'getSearchablePlugins' | 'pickSourcePlugin' | 'isEnabled'
-    >;
+    > &
+        Partial<
+            Pick<
+                IPluginManager,
+                'isTrialObserved' | 'normalizePlatform'
+            >
+        >;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded'>;
     config: Pick<IConfig, 'get'>;
     player: Pick<IPlayer, 'getQueue' | 'replaceQueueItem' | 'play'>;
     history: Pick<IHistory, 'getHistory' | 'replace'>;
+    /** 全部候选均为 VIP / 试听时的用户提示（由组合根注入） */
+    notifyRestricted?: () => void;
 }
