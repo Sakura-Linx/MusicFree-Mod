@@ -40,7 +40,7 @@ export const rendererConfig: Configuration = {
             '@common': path.join(__dirname, '../src/common'),
             '@infra': path.join(__dirname, '../src/infra'),
             '@appTypes': path.join(__dirname, '../src/types'),
-            '@musicfree-mod/core': path.join(__dirname, '../../packages/core/src'),
+            '@musicfree-mod/core': path.join(__dirname, '../../../packages/core/src'),
         },
     },
 };

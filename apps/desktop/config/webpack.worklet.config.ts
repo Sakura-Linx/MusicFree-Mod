@@ -28,7 +28,7 @@ export const workletConfig: Configuration & { devServer?: false } = {
         extensions: ['.js', '.ts'],
         alias: {
             '@common': path.join(__dirname, '../src/common'),
-            '@musicfree-mod/core': path.join(__dirname, '../../packages/core/src'),
+            '@musicfree-mod/core': path.join(__dirname, '../../../packages/core/src'),
         },
     },
 };
