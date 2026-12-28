@@ -145,7 +145,7 @@
 - Plugins can be installed regardless of the app version they declare
 - Updated play button and progress bar colors, cover layout and lyric styling in home screen widgets (#788)
 - Settings can auto-disable a plugin when sampled tracks are all VIP-only or previews.
-- Source repair, switching, and auto fallback skip VIP/preview candidates and warn if all are restricted.
+- Source repair, switching, and auto fallback skip VIP/preview songs and warn if all restricted.
 
 ### Fixed
 
