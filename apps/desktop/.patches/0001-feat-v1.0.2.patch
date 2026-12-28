@@ -1,0 +1,683 @@
+From 8f6841b2cf00eb06cc66ef40774eafdccc15e710 Mon Sep 17 00:00:00 2001
+From: Local <local@example.com>
+Date: Sat, 26 Dec 2026 11:08:42 +0800
+Subject: [PATCH 1/3] =?UTF-8?q?feat:=20=E5=90=88=E5=B9=B6=E4=B8=8A?=
+ =?UTF-8?q?=E6=B8=B8=20v1.0.2=20=E5=B9=B6=E4=BF=9D=E7=95=99=E6=9E=81?=
+ =?UTF-8?q?=E7=AE=80=E5=A4=87=E4=BB=BD=E4=B8=8E=E5=BE=85=E5=8C=B9=E9=85=8D?=
+ =?UTF-8?q?=E5=8A=9F=E8=83=BD?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .npmrc                                        |   2 +
+ pnpm-workspace.yaml                           |   5 +
+ res/lang/en-US.json                           |   5 +-
+ res/lang/zh-CN.json                           |   5 +-
+ res/lang/zh-TW.json                           |   5 +-
+ src/common/musicItemToSlim.ts                 |   1 +
+ src/infra/backup/main.ts                      | 145 +++++++++++++-----
+ src/infra/backup/preload.ts                   |  14 +-
+ src/infra/backup/renderer.ts                  |  16 +-
+ src/infra/playlist/main/index.ts              |  43 +++++-
+ src/infra/playlist/main/queries.ts            |   1 +
+ .../components/business/SongTable/index.scss  |   6 +
+ .../components/business/SongTable/index.tsx   |  16 +-
+ .../SettingPage/sections/BackupSection.tsx    |  18 ++-
+ src/types/infra/backup/index.d.ts             |  17 ++
+ src/types/infra/playlist/index.d.ts           |   3 +
+ src/types/media.d.ts                          |   5 +
+ 17 files changed, 244 insertions(+), 63 deletions(-)
+ create mode 100644 pnpm-workspace.yaml
+
+diff --git a/.npmrc b/.npmrc
+index 17633b5..f32ce54 100644
+--- a/.npmrc
++++ b/.npmrc
+@@ -1 +1,3 @@
+ node-linker = hoisted
++electron_mirror=https://npmmirror.com/mirrors/electron/
++electron_custom_dir={{ version }}
+\ No newline at end of file
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+new file mode 100644
+index 0000000..016be69
+--- /dev/null
++++ b/pnpm-workspace.yaml
+@@ -0,0 +1,5 @@
++allowBuilds:
++    '@parcel/watcher': true
++    better-sqlite3: true
++    unrs-resolver: true
++nodeLinker: hoisted
+diff --git a/res/lang/en-US.json b/res/lang/en-US.json
+index fc00257..a483c78 100644
+--- a/res/lang/en-US.json
++++ b/res/lang/en-US.json
+@@ -215,7 +215,8 @@
+         "artist_empty_albums": "No albums",
+         "fans": "fans",
+         "works_count": "{{count}} songs",
+-        "copy_failed": "Copy failed"
++        "copy_failed": "Copy failed",
++        "pending_match": "Pending match"
+     },
+     "plugin": {
+         "prop_user_variable": "User Variable",
+@@ -516,6 +517,8 @@
+             "resume_mode_overwrite": "Overwrite existing playlist",
+             "backup_mode_label": "Backup Mode",
+             "backup_mode_desc": "Choose backup storage method",
++            "slim_export_label": "Export Slim Backup (Core Info Only)",
++            "slim_export_desc": "Keep only playlist titles and core song info (title, artist, duration, artwork); no sources or lyrics",
+             "backup_by_file": "File Backup",
+             "musicfree_backup_file": "MusicFree Backup File",
+             "backup_to": "Backup to...",
+diff --git a/res/lang/zh-CN.json b/res/lang/zh-CN.json
+index f189f81..b0f63d3 100644
+--- a/res/lang/zh-CN.json
++++ b/res/lang/zh-CN.json
+@@ -215,7 +215,8 @@
+         "artist_empty_albums": "暂无专辑",
+         "fans": "粉丝",
+         "works_count": "{{count}} 首歌曲",
+-        "copy_failed": "复制失败"
++        "copy_failed": "复制失败",
++        "pending_match": "待匹配"
+     },
+     "plugin": {
+         "prop_user_variable": "用户变量",
+@@ -515,6 +516,8 @@
+             "resume_mode_overwrite": "覆盖已有歌单",
+             "backup_mode_label": "备份模式",
+             "backup_mode_desc": "选择备份存储方式",
++            "slim_export_label": "导出精简备份（仅核心信息）",
++            "slim_export_desc": "只保留歌单标题和歌曲核心信息（歌名、歌手、时长、封面），不包含音源与歌词",
+             "backup_by_file": "文件备份",
+             "musicfree_backup_file": "MusicFree 备份文件",
+             "backup_to": "备份到...",
+diff --git a/res/lang/zh-TW.json b/res/lang/zh-TW.json
+index 20ec12c..539488f 100644
+--- a/res/lang/zh-TW.json
++++ b/res/lang/zh-TW.json
+@@ -215,7 +215,8 @@
+         "artist_empty_albums": "暫無專輯",
+         "fans": "粉絲",
+         "works_count": "{{count}} 首歌曲",
+-        "copy_failed": "複製失敗"
++        "copy_failed": "複製失敗",
++        "pending_match": "待匹配"
+     },
+     "plugin": {
+         "prop_user_variable": "用戶變量",
+@@ -515,6 +516,8 @@
+             "resume_mode_overwrite": "覆蓋現有清單",
+             "backup_mode_label": "備份模式",
+             "backup_mode_desc": "選擇備份存儲方式",
++            "slim_export_label": "匯出精簡備份（僅核心資訊）",
++            "slim_export_desc": "只保留歌單標題和歌曲核心資訊（歌名、歌手、時長、封面），不包含音源與歌詞",
+             "backup_by_file": "通過文件備份",
+             "musicfree_backup_file": "MusicFree 備份文件",
+             "backup_to": "備份到...",
+diff --git a/src/common/musicItemToSlim.ts b/src/common/musicItemToSlim.ts
+index 14fcdc9..3d3641e 100644
+--- a/src/common/musicItemToSlim.ts
++++ b/src/common/musicItemToSlim.ts
+@@ -15,6 +15,7 @@ export default function musicItemToSlim(item: IMusic.IMusicItem | IMusicItemSlim
+         album: item.album ?? '',
+         duration: item.duration ?? null,
+         artwork: musicItemArtwork(item),
++        ...(item.pending === true ? { pending: true } : {}),
+         [INTERNAL_SLIM_KEY]: true,
+     };
+ }
+diff --git a/src/infra/backup/main.ts b/src/infra/backup/main.ts
+index 88e3fe7..88b96e3 100644
+--- a/src/infra/backup/main.ts
++++ b/src/infra/backup/main.ts
+@@ -24,6 +24,8 @@ import type {
+     IBackupProvider,
+     IBackupResult,
+     IBackupPlaylist,
++    IBackupMusicItem,
++    IBackupExportOptions,
+     RestoreMode,
+     IBackupProgress,
+ } from '@appTypes/infra/backup';
+@@ -59,9 +61,13 @@ class BackupManager {
+ 
+         ipcMain.handle(
+             IPC.BACKUP_TO_FILE,
+-            async (_evt, filePath: string): Promise<IBackupResult> => {
++            async (
++                _evt,
++                filePath: string,
++                options?: IBackupExportOptions,
++            ): Promise<IBackupResult> => {
+                 try {
+-                    const data = this.buildBackupData();
++                    const data = this.buildBackupData(options);
+                     await fsp.writeFile(filePath, JSON.stringify(data), 'utf-8');
+                     const songsCount = data.musicSheets.reduce(
+                         (sum, s) => sum + s.musicList.length,
+@@ -115,36 +121,42 @@ class BackupManager {
+ 
+         // ─── 备份到 WebDAV ───
+ 
+-        ipcMain.handle(IPC.BACKUP_TO_WEBDAV, async (): Promise<IBackupResult> => {
+-            try {
+-                const client = this.createWebDAVClient();
+-                const data = this.buildBackupData();
+-                const json = JSON.stringify(data);
++        ipcMain.handle(
++            IPC.BACKUP_TO_WEBDAV,
++            async (_evt, options?: IBackupExportOptions): Promise<IBackupResult> => {
++                try {
++                    const client = this.createWebDAVClient();
++                    const data = this.buildBackupData(options);
++                    const json = JSON.stringify(data);
+ 
+-                // 确保目录存在
+-                const dirExists = await client.exists('/MusicFree');
+-                if (!dirExists) {
+-                    await client.createDirectory('/MusicFree');
+-                }
++                    // 确保目录存在
++                    const dirExists = await client.exists('/MusicFree');
++                    if (!dirExists) {
++                        await client.createDirectory('/MusicFree');
++                    }
+ 
+-                await client.putFileContents(WEBDAV_BACKUP_PATH, json, {
+-                    overwrite: true,
+-                    contentLength: Buffer.byteLength(json, 'utf-8'),
+-                });
++                    await client.putFileContents(WEBDAV_BACKUP_PATH, json, {
++                        overwrite: true,
++                        contentLength: Buffer.byteLength(json, 'utf-8'),
++                    });
+ 
+-                const songsCount = data.musicSheets.reduce((sum, s) => sum + s.musicList.length, 0);
+-                return {
+-                    success: true,
+-                    sheetsCount: data.musicSheets.length,
+-                    songsCount,
+-                };
+-            } catch (e) {
+-                return {
+-                    success: false,
+-                    error: e instanceof Error ? e.message : String(e),
+-                };
+-            }
+-        });
++                    const songsCount = data.musicSheets.reduce(
++                        (sum, s) => sum + s.musicList.length,
++                        0,
++                    );
++                    return {
++                        success: true,
++                        sheetsCount: data.musicSheets.length,
++                        songsCount,
++                    };
++                } catch (e) {
++                    return {
++                        success: false,
++                        error: e instanceof Error ? e.message : String(e),
++                    };
++                }
++            },
++        );
+ 
+         // ─── 从 WebDAV 恢复 ───
+ 
+@@ -203,8 +215,13 @@ class BackupManager {
+         });
+     }
+ 
+-    /** 组装备份数据（主进程内直接调用 provider，不经 IPC） */
+-    private buildBackupData(): IBackupData {
++    /**
++     * 组装备份数据（主进程内直接调用 provider，不经 IPC）
++     * 开启精简导出时：歌单只留 id / title（用于识别 favorite 与自建歌单），
++     * 歌曲只留核心字段（见 toSlimBackupMusicItem）；默认导出完整数据。
++     */
++    private buildBackupData(options?: IBackupExportOptions): IBackupData {
++        const slim = options?.slim === true;
+         const playlists = this.backupProvider.getExportablePlaylists();
+         return {
+             version: 1,
+@@ -214,13 +231,16 @@ class BackupManager {
+                 appVersion: globalContext.appVersion,
+                 installationId: getInstallationId(),
+             },
+-            musicSheets: playlists.map((playlist) => ({
+-                id: playlist.id,
+-                title: playlist.title,
+-                musicList: this.backupProvider
+-                    .getPlaylistMusicRaw(playlist.id)
+-                    .map(withoutEmbeddedCover),
+-            })),
++            musicSheets: playlists.map((playlist) => {
++                const raw = this.backupProvider.getPlaylistMusicRaw(playlist.id);
++                return {
++                    id: playlist.id,
++                    title: playlist.title,
++                    musicList: slim
++                        ? raw.map(toSlimBackupMusicItem)
++                        : raw.map(withoutEmbeddedCover),
++                };
++            }),
+         };
+     }
+ 
+@@ -263,6 +283,40 @@ function withoutEmbeddedCover(item: IMusic.IMusicItem): IMusic.IMusicItem {
+     return rest as IMusic.IMusicItem;
+ }
+ 
++/**
++ * 精简备份里的一首歌：只保留展示字段（title / artist / duration / artwork）
++ * 与定位字段（platform / id，导入写库与后续修复需要）。
++ * 不写入 url、source、album、lrc、rawLrc、localPath 等字段；缺失时导入照常入歌单。
++ * duration 缺失时取 interval（兼容手机端备份字段）。
++ * 本地歌曲内嵌的 data URL 封面不写入，只保留普通 artwork URL。
++ */
++function toSlimBackupMusicItem(item: IMusic.IMusicItem): IBackupMusicItem {
++    const minimal: IBackupMusicItem = {
++        platform: item.platform,
++        id: String(item.id),
++        title: typeof item.title === 'string' ? item.title : '',
++        artist: typeof item.artist === 'string' ? item.artist : '',
++    };
++    const duration = toDurationNumber(item.duration) ?? toDurationNumber(item.interval);
++    if (duration !== undefined) {
++        minimal.duration = duration;
++    }
++    if (
++        typeof item.artwork === 'string' &&
++        item.artwork !== '' &&
++        !(item.platform === LOCAL_PLUGIN_NAME && item.artwork.startsWith('data:'))
++    ) {
++        minimal.artwork = item.artwork;
++    }
++    return minimal;
++}
++
++/** 备份里的时长字段：接受有限数字或数字字符串（兼容 interval），其他视为没有 */
++function toDurationNumber(value: unknown): number | undefined {
++    const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
++    return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
++}
++
+ /** 安装标识文件，位于用户数据目录：随应用升级保留，清除数据后重新生成 */
+ const INSTALLATION_ID_FILE = 'installation-id';
+ let installationId: string | null = null;
+@@ -405,10 +459,17 @@ function normalizePlaylists(playlists: any[]): IBackupPlaylist[] {
+     return playlists.map((playlist) => ({
+         id: typeof playlist.id === 'string' ? playlist.id : '',
+         title: toText(playlist.title),
+-        musicList: playlist.musicList.filter(isImportableMusicItem).map((item: any) => ({
+-            ...item,
+-            id: String(item.id),
+-        })),
++        musicList: playlist.musicList.filter(isImportableMusicItem).map((item: any) => {
++            const normalized = { ...item, id: String(item.id) };
++            // 兼容手机端备份：没有 duration 时用 interval 作为时长
++            if (
++                toDurationNumber(normalized.duration) === undefined &&
++                toDurationNumber(normalized.interval) !== undefined
++            ) {
++                normalized.duration = toDurationNumber(normalized.interval);
++            }
++            return normalized;
++        }),
+     }));
+ }
+ 
+diff --git a/src/infra/backup/preload.ts b/src/infra/backup/preload.ts
+index d99f90b..6bb546b 100644
+--- a/src/infra/backup/preload.ts
++++ b/src/infra/backup/preload.ts
+@@ -6,17 +6,23 @@
+  * 暴露名称：'@infra/backup'
+  */
+ import { contextBridge, ipcRenderer } from 'electron';
+-import type { RestoreMode, IBackupResult, IBackupProgress } from '@appTypes/infra/backup';
++import type {
++    RestoreMode,
++    IBackupResult,
++    IBackupProgress,
++    IBackupExportOptions,
++} from '@appTypes/infra/backup';
+ import { IPC, CONTEXT_BRIDGE_KEY } from './common/constant';
+ 
+ const mod = {
+-    backupToFile: (filePath: string): Promise<IBackupResult> =>
+-        ipcRenderer.invoke(IPC.BACKUP_TO_FILE, filePath),
++    backupToFile: (filePath: string, options?: IBackupExportOptions): Promise<IBackupResult> =>
++        ipcRenderer.invoke(IPC.BACKUP_TO_FILE, filePath, options),
+ 
+     restoreFromFile: (filePath: string, mode: RestoreMode): Promise<IBackupResult> =>
+         ipcRenderer.invoke(IPC.RESTORE_FROM_FILE, filePath, mode),
+ 
+-    backupToWebDAV: (): Promise<IBackupResult> => ipcRenderer.invoke(IPC.BACKUP_TO_WEBDAV),
++    backupToWebDAV: (options?: IBackupExportOptions): Promise<IBackupResult> =>
++        ipcRenderer.invoke(IPC.BACKUP_TO_WEBDAV, options),
+ 
+     restoreFromWebDAV: (mode: RestoreMode): Promise<IBackupResult> =>
+         ipcRenderer.invoke(IPC.RESTORE_FROM_WEBDAV, mode),
+diff --git a/src/infra/backup/renderer.ts b/src/infra/backup/renderer.ts
+index 3cc430e..9f7d2c6 100644
+--- a/src/infra/backup/renderer.ts
++++ b/src/infra/backup/renderer.ts
+@@ -3,13 +3,18 @@
+  *
+  * 无状态，仅封装 preload 暴露的 API 为类型安全的函数。
+  */
+-import type { RestoreMode, IBackupResult, IBackupProgress } from '@appTypes/infra/backup';
++import type {
++    RestoreMode,
++    IBackupResult,
++    IBackupProgress,
++    IBackupExportOptions,
++} from '@appTypes/infra/backup';
+ import { CONTEXT_BRIDGE_KEY } from './common/constant';
+ 
+ interface IMod {
+-    backupToFile(filePath: string): Promise<IBackupResult>;
++    backupToFile(filePath: string, options?: IBackupExportOptions): Promise<IBackupResult>;
+     restoreFromFile(filePath: string, mode: RestoreMode): Promise<IBackupResult>;
+-    backupToWebDAV(): Promise<IBackupResult>;
++    backupToWebDAV(options?: IBackupExportOptions): Promise<IBackupResult>;
+     restoreFromWebDAV(mode: RestoreMode): Promise<IBackupResult>;
+     testWebDAV(): Promise<IBackupResult>;
+     onProgress(cb: (progress: IBackupProgress) => void): () => void;
+@@ -18,9 +23,10 @@ interface IMod {
+ const mod = window[CONTEXT_BRIDGE_KEY as any] as unknown as IMod;
+ 
+ const backup = {
+-    backupToFile: mod.backupToFile.bind(mod),
++    backupToFile: (filePath: string, options?: IBackupExportOptions) =>
++        mod.backupToFile(filePath, options),
+     restoreFromFile: mod.restoreFromFile.bind(mod),
+-    backupToWebDAV: mod.backupToWebDAV.bind(mod),
++    backupToWebDAV: (options?: IBackupExportOptions) => mod.backupToWebDAV(options),
+     restoreFromWebDAV: mod.restoreFromWebDAV.bind(mod),
+     testWebDAV: mod.testWebDAV.bind(mod),
+     onProgress: mod.onProgress.bind(mod),
+diff --git a/src/infra/playlist/main/index.ts b/src/infra/playlist/main/index.ts
+index a537818..8b363aa 100644
+--- a/src/infra/playlist/main/index.ts
++++ b/src/infra/playlist/main/index.ts
+@@ -282,7 +282,9 @@ class PlaylistManager {
+                 const playlist = this.queries.getPlaylistById.get(playlistId) as
+                     ILocalPlaylistMeta | undefined;
+                 if (!playlist) return null;
+-                const musicList = this.queries.getPlaylistMusicSlim.all(playlistId);
++                const musicList = (
++                    this.queries.getPlaylistMusicSlim.all(playlistId) as unknown[]
++                ).map(toSlimWithPending);
+                 return { ...playlist, musicList } as ILocalPlaylistDetail;
+             },
+         );
+@@ -524,7 +526,9 @@ class PlaylistManager {
+         // ─── 播放队列 ────────────────────────
+ 
+         ipcMain.handle(IPC.PLAY_QUEUE_GET_ALL, () => {
+-            return this.queries.getPlaylistMusicSlim.all(PLAY_QUEUE_PLAYLIST_ID);
++            return (this.queries.getPlaylistMusicSlim.all(PLAY_QUEUE_PLAYLIST_ID) as unknown[]).map(
++                toSlimWithPending,
++            );
+         });
+ 
+         ipcMain.handle(
+@@ -756,9 +760,44 @@ function mergeRestoredItem(item: IMusic.IMusicItem, existing?: IStoredMusicRow):
+     );
+     if (artwork === null) delete merged.artwork;
+     else merged.artwork = artwork;
++    // 待匹配：最终合并结果有可用音源就清掉标记，否则标为待匹配（精简备份缺 url/source）
++    if (hasUsableSource(merged)) delete merged.pending;
++    else merged.pending = true;
+     return merged as unknown as IMusic.IMusicItem;
+ }
+ 
++/**
++ * 歌曲是否有可用音源：
++ * - 非空 url（含本地歌曲的 file:// 地址）
++ * - 本地歌曲的 localPath
++ * - 内嵌 source 中任一条目带非空 url
++ */
++function hasUsableSource(item: Record<string, unknown>): boolean {
++    if (typeof item.url === 'string' && item.url.trim() !== '') return true;
++    if (typeof item.localPath === 'string' && item.localPath.trim() !== '') return true;
++    const source = item.source;
++    if (source && typeof source === 'object') {
++        for (const entry of Object.values(source as Record<string, unknown>)) {
++            if (entry && typeof entry === 'object') {
++                const url = (entry as Record<string, unknown>).url;
++                if (typeof url === 'string' && url.trim() !== '') return true;
++            }
++        }
++    }
++    return false;
++}
++
++/**
++ * slim 列表行的 pending 来自 SQL 派生列（json_extract 返回 0/1/NULL），
++ * 转成布尔标记；没有标记时不带该字段。
++ */
++function toSlimWithPending(row: unknown): IMusicItemSlim {
++    const { pending, ...rest } = row as Record<string, unknown>;
++    return (pending === 1 || pending === true
++        ? { ...rest, pending: true }
++        : rest) as unknown as IMusicItemSlim;
++}
++
+ function nonEmpty(value: string | null): string | null {
+     return value !== null && value.trim() !== '' ? value : null;
+ }
+diff --git a/src/infra/playlist/main/queries.ts b/src/infra/playlist/main/queries.ts
+index df347f7..674e04a 100644
+--- a/src/infra/playlist/main/queries.ts
++++ b/src/infra/playlist/main/queries.ts
+@@ -80,6 +80,7 @@ export function createQueries(db: Database.Database) {
+         /** 全量加载歌单内歌曲（slim 列，不含 raw；含 $slim 标记供 upsert 判断） */
+         getPlaylistMusicSlim: db.prepare(`
+             SELECT m.platform, CAST(m.id AS TEXT) AS id, m.title, m.artist, m.album, m.duration, m.artwork,
++                   CASE WHEN json_valid(m.raw) THEN json_extract(m.raw, '$.pending') ELSE NULL END AS pending,
+                    1 AS "$slim"
+             FROM music_items m
+             JOIN sheet_music_relation r ON m.platform = r.platform AND m.id = r.music_id
+diff --git a/src/renderer/mainWindow/components/business/SongTable/index.scss b/src/renderer/mainWindow/components/business/SongTable/index.scss
+index 8f58e6b..a55e3bb 100644
+--- a/src/renderer/mainWindow/components/business/SongTable/index.scss
++++ b/src/renderer/mainWindow/components/business/SongTable/index.scss
+@@ -210,6 +210,12 @@
+     white-space: nowrap;
+ }
+ 
++// 待匹配徽章（来源列）
++.song-table__pending-badge {
++    flex-shrink: 0;
++    white-space: nowrap;
++}
++
+ // ── 状态图标 ──
+ 
+ .song-table__status-icon {
+diff --git a/src/renderer/mainWindow/components/business/SongTable/index.tsx b/src/renderer/mainWindow/components/business/SongTable/index.tsx
+index 3d96793..79c89dc 100644
+--- a/src/renderer/mainWindow/components/business/SongTable/index.tsx
++++ b/src/renderer/mainWindow/components/business/SongTable/index.tsx
+@@ -31,6 +31,7 @@ import downloadManager from '@infra/downloadManager/renderer';
+ import { useCurrentMusic } from '../../../core/trackPlayer/hooks';
+ import { ListFooter } from '../../ui/ListFooter';
+ import { StatusPlaceholder } from '../../ui/StatusPlaceholder';
++import { Badge } from '../../ui/Badge';
+ import './index.scss';
+ import { isSameMedia } from '@common/mediaKey';
+ import formatDuration from '@common/formatDuration';
+@@ -472,9 +473,18 @@ export function SongTable({
+                 id: 'platform',
+                 header: t('media.platform'),
+                 width: 88,
+-                render: (item) => (
+-                    <span className="song-table__platform-badge">{item.platform}</span>
+-                ),
++                render: (item) =>
++                    (item as IMusic.IMusicItem).pending === true ? (
++                        <Badge
++                            variant="outline"
++                            colorScheme="warn"
++                            className="song-table__pending-badge"
++                        >
++                            {t('media.pending_match')}
++                        </Badge>
++                    ) : (
++                        <span className="song-table__platform-badge">{item.platform}</span>
++                    ),
+             });
+         }
+ 
+diff --git a/src/renderer/mainWindow/pages/SettingPage/sections/BackupSection.tsx b/src/renderer/mainWindow/pages/SettingPage/sections/BackupSection.tsx
+index d9153f8..afa25fb 100644
+--- a/src/renderer/mainWindow/pages/SettingPage/sections/BackupSection.tsx
++++ b/src/renderer/mainWindow/pages/SettingPage/sections/BackupSection.tsx
+@@ -6,6 +6,7 @@ import { RadioGroup } from '@renderer/mainWindow/components/ui/RadioGroup';
+ import { Input } from '@renderer/mainWindow/components/ui/Input';
+ import { Select } from '@renderer/mainWindow/components/ui/Select';
+ import { Button } from '@renderer/mainWindow/components/ui/Button';
++import { Toggle } from '@renderer/mainWindow/components/ui/Toggle';
+ import { useConfigValue } from '@renderer/common/hooks/useConfigValue';
+ import { useBufferedConfigInput } from '../hooks/useBufferedConfigInput';
+ import { showToast } from '@renderer/mainWindow/components/ui/Toast';
+@@ -28,6 +29,7 @@ export function BackupSection() {
+     const webdavPassword = useBufferedConfigInput('backup.webdav.password');
+ 
+     const [backupMode, setBackupMode] = useState<'file' | 'webdav'>('file');
++    const [slimExport, setSlimExport] = useState(false);
+     const [operating, setOperating] = useState(false);
+ 
+     /** 统一处理恢复结果 */
+@@ -110,7 +112,7 @@ export function BackupSection() {
+ 
+         setOperating(true);
+         try {
+-            const result = await backup.backupToFile(dialogResult.filePath);
++            const result = await backup.backupToFile(dialogResult.filePath, { slim: slimExport });
+             if (result.success) {
+                 showToast(t('settings.backup.backup_success'), { type: 'success' });
+             } else if (result.error) {
+@@ -128,7 +130,7 @@ export function BackupSection() {
+         } finally {
+             setOperating(false);
+         }
+-    }, [t]);
++    }, [t, slimExport]);
+ 
+     const handleRestoreFromFile = useCallback(async () => {
+         const dialogResult = await systemUtil.showOpenDialog({
+@@ -171,7 +173,7 @@ export function BackupSection() {
+     const handleBackupToWebDAV = useCallback(async () => {
+         setOperating(true);
+         try {
+-            const result = await backup.backupToWebDAV();
++            const result = await backup.backupToWebDAV({ slim: slimExport });
+             if (result.success) {
+                 showToast(t('settings.backup.backup_success'), { type: 'success' });
+             } else if (result.error) {
+@@ -192,7 +194,7 @@ export function BackupSection() {
+         } finally {
+             setOperating(false);
+         }
+-    }, [t]);
++    }, [t, slimExport]);
+ 
+     const handleRestoreFromWebDAV = useCallback(() => {
+         return executeRestore(backup.restoreFromWebDAV);
+@@ -244,6 +246,14 @@ export function BackupSection() {
+                 }
+             />
+ 
++            <SettingRow
++                label={t('settings.backup.slim_export_label')}
++                description={t('settings.backup.slim_export_desc')}
++                control={
++                    <Toggle checked={slimExport} onChange={setSlimExport} disabled={operating} />
++                }
++            />
++
+             {backupMode === 'file' ? (
+                 <div className="p-setting__action-row">
+                     <Button
+diff --git a/src/types/infra/backup/index.d.ts b/src/types/infra/backup/index.d.ts
+index b6baf2c..d1b4e84 100644
+--- a/src/types/infra/backup/index.d.ts
++++ b/src/types/infra/backup/index.d.ts
+@@ -16,10 +16,27 @@ export interface IBackupOrigin {
+     installationId?: string;
+ }
+ 
++/** 导出选项 */
++export interface IBackupExportOptions {
++    /** 精简导出：歌单仅保留 id / title，歌曲仅保留 IBackupMusicItem 的字段 */
++    slim?: boolean;
++}
++
++/**
++ * 极简备份里导出的歌曲：只保留展示字段（title / artist / duration / artwork）
++ * 和定位字段（platform / id）。url、source、歌词等播放信息不写入备份，
++ * 导入时缺失这些字段的歌曲照常入歌单。duration 兼容 interval。
++ */
++export type IBackupMusicItem = Pick<
++    IMusic.IMusicItem,
++    'platform' | 'id' | 'title' | 'artist' | 'duration' | 'artwork'
++>;
++
+ /** 备份中的单个歌单 */
+ export interface IBackupPlaylist {
+     id: string;
+     title: string;
++    /** 导出时是极简条目（见 IBackupMusicItem）；导入时兼容其他端带完整字段的条目 */
+     musicList: IMusic.IMusicItem[];
+ }
+ 
+diff --git a/src/types/infra/playlist/index.d.ts b/src/types/infra/playlist/index.d.ts
+index 6bd55d3..9660571 100644
+--- a/src/types/infra/playlist/index.d.ts
++++ b/src/types/infra/playlist/index.d.ts
+@@ -9,6 +9,7 @@ export type PlaylistType = 'user' | 'system';
+  * - IMusicItemSlim：仅保留列表展示所需的 7 个固定字段
+  *
+  * 完整原始数据通过 `music_items.raw` 列以 JSON 存储，按需读取。
++ * `pending` 不是独立列，列表查询时从 raw 中派生，用于展示待匹配标识。
+  */
+ export interface IMusicItemSlim {
+     platform: string;
+@@ -18,6 +19,8 @@ export interface IMusicItemSlim {
+     album: string;
+     duration: number | null;
+     artwork: string | null;
++    /** 歌曲待匹配（完整数据缺少可用 url / source） */
++    pending?: boolean;
+     /** 内部标记：该对象为精简版，不含完整 raw 数据 */
+     readonly $slim?: true;
+ }
+diff --git a/src/types/media.d.ts b/src/types/media.d.ts
+index 9e3467e..8c73734 100644
+--- a/src/types/media.d.ts
++++ b/src/types/media.d.ts
+@@ -53,6 +53,11 @@ declare namespace IMusic {
+         url?: string;
+         /** 按音质内嵌的音源：插件取不到音源时按音质回退顺序使用 */
+         source?: Partial<Record<IQualityKey, IPlugin.IMediaSourceResult>>;
++        /**
++         * 待匹配：导入恢复时没有可用的 url / source 音源结果（本地文件视为可用）。
++         * 仅由导入/修复流程维护，platform、id 始终是真实音源标识。
++         */
++        pending?: boolean;
+         // todo: 格式化
+         /** 歌词URL */
+         lrc?: string;
+-- 
+2.56.1.windows.2
+

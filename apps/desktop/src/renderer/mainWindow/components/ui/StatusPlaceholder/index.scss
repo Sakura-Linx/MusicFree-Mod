@@ -1,0 +1,118 @@
+// ============================================================================
+// StatusPlaceholder — 模式组件样式
+// ============================================================================
+//
+// 根据 RequestStatus 驱动的全区域占位组件。
+//
+// 设计稿还原（像素级，「文字色」为 --color-text-primary，按比例混合透明）：
+//   容器: flex-col, items-center, justify-center, py-80, min-h-240
+//   图标: 48×48, strokeWidth 1.5, color 文字色/15, mb-20
+//   标题: 15px, color 文字色/50, font-weight medium
+//   描述: 13px, color 文字色/25, mt-6, max-w-300, text-center, leading-relaxed
+//   按钮: mt-20, px-16 py-6, rounded-lg(8px), 13px,
+//          text 文字色/60 hover 文字色, bg 文字色/5 hover 文字色/10,
+//          border 文字色/6 hover 文字色/10
+//   Pending: Loader2 36×36 旋转, mb-16, "加载中…" 13px 文字色/25
+//
+
+.status-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 0;
+    min-height: 240px;
+
+    // ── 旋转图标（Pending 态） ──
+    &__spinner {
+        width: 36px;
+        height: 36px;
+        color: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
+        margin-bottom: 16px;
+        animation: status-placeholder-spin 1s linear infinite;
+    }
+
+    // ── 图标（Error / Empty 态） ──
+    &__icon {
+        width: 48px;
+        height: 48px;
+        color: color-mix(in srgb, var(--color-text-primary) 15%, transparent);
+        margin-bottom: 20px;
+        flex-shrink: 0;
+    }
+
+    // ── 标题 ──
+    &__title {
+        font-size: 15px;
+        color: color-mix(in srgb, var(--color-text-primary) 50%, transparent);
+        font-weight: var(--font-weight-medium);
+    }
+
+    // Pending 态标题 — 更浅色
+    &--pending &__title {
+        font-size: var(--text-label-size);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+        font-weight: normal;
+    }
+
+    // ── 描述 ──
+    &__desc {
+        font-size: var(--text-label-size);
+        color: color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+        margin-top: 6px;
+        max-width: 300px;
+        text-align: center;
+        line-height: var(--text-label-leading);
+    }
+
+    // ── 操作按钮 ──
+    &__action {
+        // button 重置
+        border: none;
+        background: none;
+        text-align: left;
+
+        margin-top: 20px;
+        padding: 6px 16px;
+        border-radius: var(--radius-control);
+        font-size: var(--text-label-size);
+        color: color-mix(in srgb, var(--color-text-primary) 60%, transparent);
+        background-color: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+        border: 1px solid color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+        cursor: pointer;
+        white-space: nowrap;
+
+        transition:
+            background-color var(--duration-normal) var(--ease-standard),
+            border-color var(--duration-normal) var(--ease-standard),
+            color var(--duration-normal) var(--ease-standard),
+            opacity var(--duration-instant) var(--ease-standard);
+
+        &:hover {
+            color: var(--color-text-primary);
+            background-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+            border-color: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+        }
+
+        &:active {
+            opacity: var(--opacity-pressed);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow:
+                0 0 0 var(--focus-ring-offset) var(--color-bg-base),
+                var(--focus-ring);
+        }
+    }
+}
+
+// ── spin 动画 ──
+@keyframes status-placeholder-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}

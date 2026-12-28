@@ -1,0 +1,218 @@
+// ============================================================================
+// Sidebar — 侧边栏样式
+// ============================================================================
+
+.l-sidebar {
+    width: var(--size-sidebar-w);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    background-color: var(--color-bg-sidebar);
+    backdrop-filter: blur(var(--blur-md));
+    border-right: 1px solid var(--color-border-default);
+    z-index: var(--z-sidebar);
+    padding: var(--space-6) 0 var(--space-6) var(--space-4);
+
+    // 没了毛玻璃，侧栏下面直接是动态背景：底色不透明度至少 0.85，色相不变
+    @supports (color: rgb(from red r g b / max(alpha, 0.5))) {
+        :root.no-backdrop & {
+            background-color: rgb(from var(--color-bg-sidebar) r g b / max(alpha, 0.85));
+        }
+    }
+
+    // ── Logo ──
+
+    &__logo {
+        display: flex;
+        align-items: center;
+        // Linux 系统按钮（WCO）在左侧时，Logo 让到按钮右边 20px（减去侧栏自身 16px 内边距）；
+        // Windows 没有 titlebar-area，取默认值
+        padding: 0 var(--space-4) 0
+            max(var(--space-3), calc(env(titlebar-area-x, 0px) + var(--space-1)));
+        margin-bottom: var(--space-8);
+        -webkit-app-region: drag;
+        cursor: pointer;
+
+        // macOS：红绿灯占 x=20～80（14px 按钮 × 3，间距 9px，原生尺寸），Logo 从 x=108 开始，
+        // 与红绿灯隔 28px（= 侧栏内容的左边距）。用 padding 而不是 margin，让出的空白仍可拖动窗口。
+        // 全屏时 titlebar-area-x 清空，Logo 回到侧栏内容的左边距（Electron 22 旧版不清空，仍留在 108）。
+        // 只用它判断有没有红绿灯（×10 后必然超过 92px），不依赖具体数值
+        &--mac {
+            padding-left: max(var(--space-3), min(92px, calc(env(titlebar-area-x, 0px) * 10)));
+        }
+    }
+
+    &__logo-svg {
+        height: 16px;
+        width: auto;
+        color: var(--color-text-brand);
+    }
+
+    // ── 导航 ──
+
+    &__nav {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: var(--space-2);
+    }
+
+    &__group {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin-bottom: var(--space-6);
+    }
+
+    &__group-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 var(--space-3);
+        margin-bottom: var(--space-1);
+    }
+
+    &__group-title {
+        font-size: var(--text-overline-size);
+        color: var(--color-text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        padding: 0 var(--space-3);
+        margin-bottom: var(--space-1);
+        user-select: none;
+
+        .l-sidebar__group-header > & {
+            padding: 0;
+            margin-bottom: 0;
+        }
+    }
+
+    &__group-actions {
+        display: flex;
+        gap: var(--space-1);
+    }
+
+    &__group-action {
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: var(--radius-badge);
+        background: transparent;
+        color: var(--color-text-muted);
+        cursor: pointer;
+        transition: color var(--duration-fast) var(--ease-standard);
+
+        &:hover {
+            color: var(--color-text-primary);
+        }
+    }
+
+    &__nav-item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        width: 100%;
+        height: var(--size-control-lg);
+        padding: 0 var(--space-3);
+        border: none;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-text-secondary);
+        font-size: var(--text-body-size);
+        font-weight: var(--font-weight-medium);
+        cursor: pointer;
+        transition:
+            background-color var(--duration-fast) var(--ease-standard),
+            color var(--duration-fast) var(--ease-standard);
+
+        &:hover {
+            background-color: var(--color-fill-subtle);
+            color: var(--color-text-primary);
+        }
+
+        &.is-active {
+            background-color: var(--color-fill-brand-muted);
+            color: var(--color-text-brand);
+        }
+
+        // 拖动排序中：浮在同组其他项之上，用不透明底色盖住下面的项（选中项保留选中文字色）
+        &.is-dragging {
+            position: relative;
+            z-index: 1;
+            background-color: var(--color-bg-popover);
+            box-shadow: var(--shadow-md);
+            cursor: grabbing;
+        }
+    }
+
+    &__nav-icon {
+        flex-shrink: 0;
+
+        &--muted {
+            opacity: var(--opacity-muted);
+        }
+    }
+
+    &__nav-label {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // ── 占位 ──
+
+    &__placeholder {
+        padding: var(--space-2) var(--space-3);
+        font-size: var(--text-caption-size);
+        color: var(--color-text-muted);
+    }
+
+    // ── 底部工具栏 ──
+
+    &__footer {
+        display: flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin-top: var(--space-4);
+        padding: var(--space-4) var(--space-2) 0;
+        margin-right: var(--space-4);
+        border-top: 1px solid var(--color-border-subtle);
+    }
+
+    &__tool-btn {
+        width: var(--size-control-sm);
+        height: var(--size-control-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+        transition:
+            color var(--duration-fast) var(--ease-standard),
+            background-color var(--duration-fast) var(--ease-standard);
+
+        &:hover {
+            color: var(--color-text-primary);
+            background-color: var(--color-fill-subtle);
+        }
+
+        // Dev 模式专属：靠右推到末尾
+        &--dev {
+            margin-left: auto;
+            color: var(--color-text-brand);
+            opacity: 0.6;
+
+            &:hover {
+                opacity: 1;
+                color: var(--color-text-brand);
+            }
+        }
+    }
+}

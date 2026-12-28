@@ -1,0 +1,4767 @@
+From 90e25b9f3f74e6f55a7f853913611d62e3b92c63 Mon Sep 17 00:00:00 2001
+From: Local <local@example.com>
+Date: Sun, 27 Dec 2026 10:57:55 +0800
+Subject: [PATCH 3/3] =?UTF-8?q?feat(playlist):=20=E6=94=AF=E6=8C=81?=
+ =?UTF-8?q?=E6=AD=8C=E5=8D=95=E6=89=B9=E9=87=8F=E4=BF=AE=E5=A4=8D=E6=AD=8C?=
+ =?UTF-8?q?=E6=9B=B2=E6=BA=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ CHANGELOG.md                                  |   2 +
+ res/lang/en-US.json                           |  27 +-
+ res/lang/zh-CN.json                           |  27 +-
+ res/lang/zh-TW.json                           |  27 +-
+ src/common/hasUsableMusicSource.ts            |  22 +
+ src/infra/playlist/common/constant.ts         |   2 +
+ src/infra/playlist/main/index.ts              |  32 +-
+ src/infra/playlist/main/replaceMusicSource.ts | 403 ++++++------------
+ .../playlist/main/replaceMusicSourceCore.ts   | 299 +++++++++++++
+ src/infra/playlist/preload/index.ts           |   7 +
+ src/infra/playlist/renderer/index.ts          |  35 ++
+ src/renderer/common/kvStore.ts                |   7 +
+ src/renderer/mainWindow/App.tsx               |   3 +
+ .../business/SongTaskPanel/index.scss         | 210 +++++++++
+ .../business/SongTaskPanel/index.tsx          | 284 ++++++++++++
+ .../contextMenus/LocalPlaylistActionMenu.tsx  |  23 +
+ .../business/contextMenus/registry.ts         |   2 +
+ .../SourceRepairConfirmModal/index.scss       |  44 ++
+ .../modals/SourceRepairConfirmModal/index.tsx | 152 +++++++
+ .../components/business/modals/registry.ts    |   2 +
+ .../core/playlistSourceRepair/limiter.test.ts |  67 +++
+ .../core/playlistSourceRepair/limiter.ts      |  50 +++
+ .../core/playlistSourceRepair/match.test.ts   | 156 +++++++
+ .../core/playlistSourceRepair/match.ts        |  66 +++
+ .../playlistSourceRepair/preference.test.ts   |  74 ++++
+ .../core/playlistSourceRepair/preference.ts   |  43 ++
+ .../core/playlistSourceRepair/runtime.ts      | 230 ++++++++++
+ .../playlistSourceRepair/sourceSearch.test.ts | 307 +++++++++++++
+ .../core/playlistSourceRepair/sourceSearch.ts | 332 +++++++++++++++
+ .../core/playlistSourceRepair/targets.ts      |   8 +
+ .../core/playlistSourceRepair/task.test.ts    | 381 +++++++++++++++++
+ .../core/playlistSourceRepair/task.ts         | 295 +++++++++++++
+ .../core/playlistSourceRepair/testEnv.ts      |  17 +
+ .../mainWindow/core/songTask/hooks.ts         |  11 +
+ .../mainWindow/core/songTask/index.ts         |  13 +
+ .../mainWindow/core/songTask/manager.test.ts  | 242 +++++++++++
+ .../mainWindow/core/songTask/manager.ts       | 285 +++++++++++++
+ .../mainWindow/core/songTask/types.ts         |  57 +++
+ .../pages/LocalPlaylistPage/index.tsx         |  18 +-
+ src/types/infra/playlist/index.d.ts           |   4 +
+ 40 files changed, 3969 insertions(+), 297 deletions(-)
+ create mode 100644 src/common/hasUsableMusicSource.ts
+ create mode 100644 src/infra/playlist/main/replaceMusicSourceCore.ts
+ create mode 100644 src/renderer/mainWindow/components/business/SongTaskPanel/index.scss
+ create mode 100644 src/renderer/mainWindow/components/business/SongTaskPanel/index.tsx
+ create mode 100644 src/renderer/mainWindow/components/business/contextMenus/LocalPlaylistActionMenu.tsx
+ create mode 100644 src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.scss
+ create mode 100644 src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.tsx
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/limiter.test.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/limiter.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/match.test.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/match.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/preference.test.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/preference.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/runtime.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.test.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/targets.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/task.test.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/task.ts
+ create mode 100644 src/renderer/mainWindow/core/playlistSourceRepair/testEnv.ts
+ create mode 100644 src/renderer/mainWindow/core/songTask/hooks.ts
+ create mode 100644 src/renderer/mainWindow/core/songTask/index.ts
+ create mode 100644 src/renderer/mainWindow/core/songTask/manager.test.ts
+ create mode 100644 src/renderer/mainWindow/core/songTask/manager.ts
+ create mode 100644 src/renderer/mainWindow/core/songTask/types.ts
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 4929b9e..0b057c2 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
+ - 支持在音效设置里调高音量（[#780](https://github.com/maotoumao/MusicFree/discussions/780)）
+ - 支持在歌曲右键菜单更换音源
+ - 待匹配歌曲播放成功后自动恢复为可用音源
++- 本地歌单支持批量修复歌曲音源
+ 
+ ### 变更
+ 
+@@ -55,6 +56,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
+ - You can now boost the volume in Sound Effects ([#780](https://github.com/maotoumao/MusicFree/discussions/780))
+ - You can now change the source of a single song from its context menu
+ - Pending songs become playable automatically after playing successfully
++- Batch repair unavailable song sources in local playlists
+ 
+ ### Changed
+ 
+diff --git a/res/lang/en-US.json b/res/lang/en-US.json
+index cc9243a..cf6867f 100644
+--- a/res/lang/en-US.json
++++ b/res/lang/en-US.json
+@@ -107,7 +107,32 @@
+         "local_load_error": "Failed to load playlist",
+         "reorder_error": "Couldn't save the playlist order",
+         "add_to_favorites": "Add to favorites",
+-        "remove_from_favorites": "Remove from favorites"
++        "remove_from_favorites": "Remove from favorites",
++        "source_repair": "Repair Song Sources",
++        "source_repair_confirm_message": "Re-match songs in this playlist that have no playable URL on other enabled plugins and replace their sources. Only sources confirmed playable are used. {{count}} online songs to check.",
++        "source_repair_preferred_sources": "Preferred Sources",
++        "source_repair_local": "Local",
++        "source_repair_select_at_least_one": "Select at least one preferred source",
++        "source_repair_start": "Start Repair",
++        "source_repair_checking": "Counting songs to check...",
++        "source_repair_count_failed": "Failed to read playlist songs",
++        "source_repair_reading": "Reading playlist...",
++        "source_repair_progress": "Repairing song {{current}} of {{total}}...",
++        "source_repair_stopping": "Stopping...",
++        "source_repair_completed": "Repair complete. {{count}} songs repaired.",
++        "source_repair_stopped": "Stopped matching. {{count}} songs repaired.",
++        "source_repair_failed": "Repair failed",
++        "source_repair_result_counts": "{{succeeded}} succeeded, {{failed}} failed",
++        "source_repair_exit_title": "Leave Repair",
++        "source_repair_exit_message": "Repair is still running. Continue matching in the background?",
++        "source_repair_stop": "Stop Matching",
++        "source_repair_continue": "Continue Matching",
++        "source_repair_hide": "Hide to Background"
++    },
++    "song_task": {
++        "conflict_title": "Task Conflict",
++        "conflict_message": "{{active}} is running. Interrupt it and run {{next}}?",
++        "wait": "Wait to Run"
+     },
+     "playback": {
+         "queue_title": "Play Queue",
+diff --git a/res/lang/zh-CN.json b/res/lang/zh-CN.json
+index 6634376..7b94210 100644
+--- a/res/lang/zh-CN.json
++++ b/res/lang/zh-CN.json
+@@ -107,7 +107,32 @@
+         "local_load_error": "歌单加载失败",
+         "reorder_error": "歌单顺序保存失败",
+         "add_to_favorites": "添加到我喜欢",
+-        "remove_from_favorites": "从我喜欢中移除"
++        "remove_from_favorites": "从我喜欢中移除",
++        "source_repair": "修复歌曲源",
++        "source_repair_confirm_message": "为歌单里取不到播放地址的歌曲，在其他已启用的插件上重新匹配并替换音源。只有确认能播的源才会被采用。共 {{count}} 首在线歌曲待检查。",
++        "source_repair_preferred_sources": "优先来源",
++        "source_repair_local": "本地",
++        "source_repair_select_at_least_one": "请至少选择一个优先来源",
++        "source_repair_start": "开始修复",
++        "source_repair_checking": "正在统计待检查歌曲…",
++        "source_repair_count_failed": "读取歌单歌曲失败",
++        "source_repair_reading": "正在读取歌单…",
++        "source_repair_progress": "正在修复第 {{current}} / {{total}} 首…",
++        "source_repair_stopping": "正在停止匹配…",
++        "source_repair_completed": "修复完成，共修复 {{count}} 首",
++        "source_repair_stopped": "已停止匹配，共修复 {{count}} 首",
++        "source_repair_failed": "修复失败",
++        "source_repair_result_counts": "成功 {{succeeded}} 首，失败 {{failed}} 首",
++        "source_repair_exit_title": "退出修复",
++        "source_repair_exit_message": "修复仍在进行中，是否继续在后台匹配？",
++        "source_repair_stop": "停止匹配",
++        "source_repair_continue": "继续匹配",
++        "source_repair_hide": "隐藏到后台"
++    },
++    "song_task": {
++        "conflict_title": "任务冲突",
++        "conflict_message": "{{active}}任务进行中，是否中断并执行{{next}}？",
++        "wait": "等待执行"
+     },
+     "playback": {
+         "queue_title": "播放队列",
+diff --git a/res/lang/zh-TW.json b/res/lang/zh-TW.json
+index cdba038..eb64574 100644
+--- a/res/lang/zh-TW.json
++++ b/res/lang/zh-TW.json
+@@ -107,7 +107,32 @@
+         "local_load_error": "歌單載入失敗",
+         "reorder_error": "歌單順序儲存失敗",
+         "add_to_favorites": "加入我喜歡",
+-        "remove_from_favorites": "從我喜歡中移除"
++        "remove_from_favorites": "從我喜歡中移除",
++        "source_repair": "修復歌曲源",
++        "source_repair_confirm_message": "為歌單裡取不到播放位址的歌曲，在其他已啟用的插件上重新比對並替換音源。只有確認能播的源才會被採用。共 {{count}} 首線上歌曲待檢查。",
++        "source_repair_preferred_sources": "優先來源",
++        "source_repair_local": "本地",
++        "source_repair_select_at_least_one": "請至少選擇一個優先來源",
++        "source_repair_start": "開始修復",
++        "source_repair_checking": "正在統計待檢查歌曲…",
++        "source_repair_count_failed": "讀取歌單歌曲失敗",
++        "source_repair_reading": "正在讀取歌單…",
++        "source_repair_progress": "正在修復第 {{current}} / {{total}} 首…",
++        "source_repair_stopping": "正在停止比對…",
++        "source_repair_completed": "修復完成，共修復 {{count}} 首",
++        "source_repair_stopped": "已停止比對，共修復 {{count}} 首",
++        "source_repair_failed": "修復失敗",
++        "source_repair_result_counts": "成功 {{succeeded}} 首，失敗 {{failed}} 首",
++        "source_repair_exit_title": "退出修復",
++        "source_repair_exit_message": "修復仍在進行中，是否繼續在背景比對？",
++        "source_repair_stop": "停止比對",
++        "source_repair_continue": "繼續比對",
++        "source_repair_hide": "隱藏至背景"
++    },
++    "song_task": {
++        "conflict_title": "任務衝突",
++        "conflict_message": "{{active}}任務進行中，是否中斷並執行{{next}}？",
++        "wait": "等待執行"
+     },
+     "playback": {
+         "queue_title": "播放佇列",
+diff --git a/src/common/hasUsableMusicSource.ts b/src/common/hasUsableMusicSource.ts
+new file mode 100644
+index 0000000..6f39941
+--- /dev/null
++++ b/src/common/hasUsableMusicSource.ts
+@@ -0,0 +1,22 @@
++/**
++ * 歌曲是否已有可用音源：
++ * - 非空 url（含本地歌曲的 file:// 地址）
++ * - 本地歌曲的 localPath
++ * - 内嵌 source 中任一条目带非空 url
++ *
++ * 导入恢复与批量修复共用这一判定，避免待匹配定义漂移。
++ */
++export function hasUsableMusicSource(item: Record<string, unknown>): boolean {
++    if (typeof item.url === 'string' && item.url.trim() !== '') return true;
++    if (typeof item.localPath === 'string' && item.localPath.trim() !== '') return true;
++    const source = item.source;
++    if (source && typeof source === 'object') {
++        for (const entry of Object.values(source as Record<string, unknown>)) {
++            if (entry && typeof entry === 'object') {
++                const url = (entry as Record<string, unknown>).url;
++                if (typeof url === 'string' && url.trim() !== '') return true;
++            }
++        }
++    }
++    return false;
++}
+diff --git a/src/infra/playlist/common/constant.ts b/src/infra/playlist/common/constant.ts
+index 27970c1..d932a95 100644
+--- a/src/infra/playlist/common/constant.ts
++++ b/src/infra/playlist/common/constant.ts
+@@ -51,6 +51,8 @@ export const IPC = {
+     GET_RAW_MUSIC_ITEM: '@infra/playlist/get-raw-music-item',
+     GET_RAW_MUSIC_ITEMS: '@infra/playlist/get-raw-music-items',
+     REPLACE_MUSIC_SOURCE: '@infra/playlist/replace-music-source',
++    REPLACE_MUSIC_SOURCE_BATCH: '@infra/playlist/replace-music-source-batch',
++    PROBE_MUSIC_SOURCE: '@infra/playlist/probe-music-source',
+ 
+     // ─── 星标远程歌单 ───
+     GET_STARRED_PLAYLISTS: '@infra/playlist/get-starred-playlists',
+diff --git a/src/infra/playlist/main/index.ts b/src/infra/playlist/main/index.ts
+index fffb35b..b7599f6 100644
+--- a/src/infra/playlist/main/index.ts
++++ b/src/infra/playlist/main/index.ts
+@@ -35,6 +35,7 @@ import { registerLegacyOrderFix } from './legacyOrderFix';
+ import { registerPlaylistOrder } from './playlistOrder';
+ import { registerReplaceMusicSource } from './replaceMusicSource';
+ import { musicItemArtwork, musicItemRaw, withShownArtwork } from '@common/musicItemToSlim';
++import { hasUsableMusicSource } from '@common/hasUsableMusicSource';
+ import { safeStringify, safeParse } from '@common/safeSerialize';
+ import type { IBackupProvider, IBackupPlaylist, RestoreMode } from '@appTypes/infra/backup';
+ 
+@@ -492,10 +493,10 @@ class PlaylistManager {
+                 const results: IMusic.IMusicItem[] = [];
+                 for (const k of keys) {
+                     const row = this.queries.getMusicItemRaw.get(k.platform, k.id) as
+-                        { raw: string } | undefined;
+-                    if (row) {
+-                        results.push(JSON.parse(row.raw));
+-                    }
++                        { raw: string | null } | undefined;
++                    if (!row?.raw) continue;
++                    const parsed = safeParse<IMusic.IMusicItem>(row.raw);
++                    if (parsed) results.push(parsed);
+                 }
+                 return results;
+             },
+@@ -763,32 +764,11 @@ function mergeRestoredItem(item: IMusic.IMusicItem, existing?: IStoredMusicRow):
+     if (artwork === null) delete merged.artwork;
+     else merged.artwork = artwork;
+     // 待匹配：最终合并结果有可用音源就清掉标记，否则标为待匹配（精简备份缺 url/source）
+-    if (hasUsableSource(merged)) delete merged.pending;
++    if (hasUsableMusicSource(merged)) delete merged.pending;
+     else merged.pending = true;
+     return merged as unknown as IMusic.IMusicItem;
+ }
+ 
+-/**
+- * 歌曲是否有可用音源：
+- * - 非空 url（含本地歌曲的 file:// 地址）
+- * - 本地歌曲的 localPath
+- * - 内嵌 source 中任一条目带非空 url
+- */
+-function hasUsableSource(item: Record<string, unknown>): boolean {
+-    if (typeof item.url === 'string' && item.url.trim() !== '') return true;
+-    if (typeof item.localPath === 'string' && item.localPath.trim() !== '') return true;
+-    const source = item.source;
+-    if (source && typeof source === 'object') {
+-        for (const entry of Object.values(source as Record<string, unknown>)) {
+-            if (entry && typeof entry === 'object') {
+-                const url = (entry as Record<string, unknown>).url;
+-                if (typeof url === 'string' && url.trim() !== '') return true;
+-            }
+-        }
+-    }
+-    return false;
+-}
+-
+ /**
+  * slim 列表行的 pending 来自 SQL 派生列（json_extract 返回 0/1/NULL），
+  * 转成布尔标记；没有标记时不带该字段。
+diff --git a/src/infra/playlist/main/replaceMusicSource.ts b/src/infra/playlist/main/replaceMusicSource.ts
+index ba213da..2dc96a1 100644
+--- a/src/infra/playlist/main/replaceMusicSource.ts
++++ b/src/infra/playlist/main/replaceMusicSource.ts
+@@ -5,299 +5,168 @@
+  * - 先校验原行/目标行并做幂等短路，再在事务外探测新音源可播放（网络请求不能放进同步事务）
+  * - 事务内二次校验后合并展示列与 raw（保留扩展字段、清理 pending），迁移全部歌单关系（含播放队列）
+  * - 不同标识且目标已存在时合并到目标，避免重复行和主键冲突
+- * - 提交后清理孤儿并广播 internal 事件，失败回滚并向上抛错
++ * - 批量写回共用同一核心，一条事务写整批，失败回滚并向上抛错；一批只广播一次
++ * - 探测单首接口保持不变；新增探测 IPC 供批量匹配前使用
+  */
+ import { ipcMain } from 'electron';
+-import type Database from 'better-sqlite3';
+-import { safeParse, safeStringify } from '@common/safeSerialize';
+-import type { IMusicItemSlim, IReplaceMusicSourceResult } from '@appTypes/infra/playlist';
++import type { IReplaceMusicSourceBatchResultItem } from '@appTypes/infra/playlist';
+ import { IPC, type IPlaylistEvent } from '../common/constant';
+ import { probePlayableUrl } from './probePlayableUrl';
+-import { createReplaceSourceQueries, type IPlaylistQueries } from './queries';
+-
+-interface IStoredMusicRow {
+-    platform: string;
+-    id: string;
+-    title: string | null;
+-    artist: string | null;
+-    album: string | null;
+-    duration: number | null;
+-    artwork: string | null;
+-    raw: string | null;
+-}
+-
+-interface INormalizedReplaceParams {
+-    oldPlatform: string;
+-    oldId: string;
+-    newPlatform: string;
+-    newId: string;
+-    source: Record<string, unknown>;
+-    sourceUrl: string;
+-}
+-
+-function toPlatform(value: unknown): string | null {
+-    return typeof value === 'string' && value.trim() !== '' ? value : null;
+-}
+-
+-function toId(value: unknown): string | null {
+-    if (typeof value === 'string') return value.trim() !== '' ? value : null;
+-    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+-    return null;
+-}
+-
+-function toText(value: unknown): string | null {
+-    if (typeof value === 'string') return value.trim() !== '' ? value : null;
+-    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+-    return null;
+-}
+-
+-function toDuration(value: unknown, requirePositive = false): number | null {
+-    const duration =
+-        typeof value === 'number'
+-            ? value
+-            : typeof value === 'string' && value.trim() !== ''
+-              ? Number(value)
+-              : NaN;
+-    if (!Number.isFinite(duration)) return null;
+-    if (requirePositive && duration <= 0) return null;
+-    return duration;
+-}
+-
+-function pickSourceUrl(source: Record<string, unknown>): string | null {
+-    const direct = typeof source.url === 'string' ? source.url.trim() : '';
+-    if (direct) return direct;
+-    const sourceMap = source.source;
+-    if (!sourceMap || typeof sourceMap !== 'object' || Array.isArray(sourceMap)) return null;
+-    for (const entry of Object.values(sourceMap as Record<string, unknown>)) {
+-        if (!entry || typeof entry !== 'object') continue;
+-        const url = (entry as Record<string, unknown>).url;
+-        if (typeof url === 'string' && url.trim() !== '') return url.trim();
+-    }
+-    return null;
+-}
+-
+-function normalizeParams(input: unknown): INormalizedReplaceParams {
+-    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+-        throw new Error('Invalid replace music source params');
+-    }
+-    const params = input as Record<string, unknown>;
+-    const oldPlatform = toPlatform(params.platform);
+-    const oldId = toId(params.id);
+-    if (!oldPlatform || !oldId) throw new Error('Invalid original music identity');
+-
+-    const rawSource = params.source;
+-    if (!rawSource || typeof rawSource !== 'object' || Array.isArray(rawSource)) {
+-        throw new Error('Invalid new music source');
+-    }
+-    const source = { ...(rawSource as Record<string, unknown>) };
+-    const newPlatform = toPlatform(source.platform);
+-    const newId = toId(source.id);
+-    if (!newPlatform || !newId) throw new Error('Invalid new music identity');
+-    const sourceUrl = pickSourceUrl(source);
+-    if (!sourceUrl) throw new Error('Missing playable media url');
+-
+-    return { oldPlatform, oldId, newPlatform, newId, source, sourceUrl };
+-}
+-
+-function parseRaw(raw: string | null): Record<string, unknown> {
+-    const parsed = raw ? safeParse<unknown>(raw) : null;
+-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+-        ? (parsed as Record<string, unknown>)
+-        : {};
+-}
+-
+-function isPendingRow(row: IStoredMusicRow): boolean {
+-    return parseRaw(row.raw).pending === true;
+-}
+-
+-function artworkOf(row: IStoredMusicRow | undefined, raw: Record<string, unknown>): string | null {
+-    if (row && typeof row.artwork === 'string') return row.artwork;
+-    return typeof raw.artwork === 'string' ? raw.artwork : null;
+-}
+-
+-/**
+- * 合并原歌曲、新来源（以及已存在的目标歌曲）为最终写库行：
+- * - 原 title / artist 保留，仅原值为空时用新来源补
+- * - album / duration / artwork 新来源非空值优先，缺失时保留原值（目标已有也作兜底）
+- * - url / source 与待匹配标记随新来源同步，扩展字段保留
+- */
+-function mergeReplacedRow(
+-    oldRow: IStoredMusicRow,
+-    params: INormalizedReplaceParams,
+-    targetRow?: IStoredMusicRow,
+-): IStoredMusicRow {
+-    const oldRaw = parseRaw(oldRow.raw);
+-    const targetRaw = targetRow ? parseRaw(targetRow.raw) : {};
+-    const newRaw = params.source;
+-    const mergedRaw: Record<string, unknown> = { ...targetRaw, ...oldRaw, ...newRaw };
+-
+-    const oldTitle = toText(oldRow.title) ?? toText(oldRaw.title);
+-    const newTitle = toText(newRaw.title);
+-    const targetTitle = targetRow ? (toText(targetRow.title) ?? toText(targetRaw.title)) : null;
+-    const title = oldTitle ?? newTitle ?? targetTitle ?? '';
+-
+-    const oldArtist = toText(oldRow.artist) ?? toText(oldRaw.artist);
+-    const newArtist = toText(newRaw.artist);
+-    const targetArtist = targetRow ? (toText(targetRow.artist) ?? toText(targetRaw.artist)) : null;
+-    const artist = oldArtist ?? newArtist ?? targetArtist ?? '';
+-
+-    const oldAlbum = toText(oldRow.album) ?? toText(oldRaw.album);
+-    const newAlbum = toText(newRaw.album);
+-    const targetAlbum = targetRow ? (toText(targetRow.album) ?? toText(targetRaw.album)) : null;
+-    const album = newAlbum ?? oldAlbum ?? targetAlbum ?? '';
+-
+-    const oldDuration = toDuration(oldRow.duration ?? oldRaw.duration);
+-    const newDuration = toDuration(newRaw.duration, true);
+-    const targetDuration = targetRow ? toDuration(targetRow.duration ?? targetRaw.duration) : null;
+-    const duration = newDuration ?? oldDuration ?? targetDuration;
+-
+-    const oldArtwork = artworkOf(oldRow, oldRaw);
+-    const newArtwork =
+-        typeof newRaw.artwork === 'string' && newRaw.artwork.trim() !== '' ? newRaw.artwork : null;
+-    const targetArtwork = targetRow
+-        ? artworkOf(
+-              targetRow,
+-              typeof targetRaw.artwork === 'string' ? { artwork: targetRaw.artwork } : {},
+-          )
+-        : null;
+-    const artwork = newArtwork ?? oldArtwork ?? targetArtwork;
+-
+-    mergedRaw.platform = params.newPlatform;
+-    mergedRaw.id = params.newId;
+-    mergedRaw.title = title;
+-    if (artist) mergedRaw.artist = artist;
+-    else delete mergedRaw.artist;
+-    if (album) mergedRaw.album = album;
+-    else delete mergedRaw.album;
+-    if (duration !== null) mergedRaw.duration = duration;
+-    else delete mergedRaw.duration;
+-    if (artwork !== null) mergedRaw.artwork = artwork;
+-    else delete mergedRaw.artwork;
+-    mergedRaw.url = params.sourceUrl;
+-    if (
+-        newRaw.source &&
+-        typeof newRaw.source === 'object' &&
+-        !Array.isArray(newRaw.source) &&
+-        Object.keys(newRaw.source as Record<string, unknown>).length > 0
+-    ) {
+-        mergedRaw.source = newRaw.source;
+-    } else if (oldRow.platform !== params.newPlatform || String(oldRow.id) !== params.newId) {
+-        // 换到新身份时旧来源的内嵌音源不再适用；同身份只清 pending 时保留
+-        delete mergedRaw.source;
+-    }
+-    delete mergedRaw.pending;
+-
+-    return {
+-        platform: params.newPlatform,
+-        id: params.newId,
+-        title,
+-        artist,
+-        album,
+-        duration,
+-        artwork,
+-        raw: safeStringify(mergedRaw),
++import type { IPlaylistQueries } from './queries';
++import {
++    applyReplaceInTransaction,
++    getReplaceQueries,
++    normalizeReplaceParams,
++    precheckReplace,
++    toReplaceResult,
++    type INormalizedReplaceParams,
++    type ReplaceSourceQueries,
++} from './replaceMusicSourceCore';
++
++const MAX_BATCH_SIZE = 100;
++const PROBE_CONCURRENCY = 4;
++
++async function mapLimited<T, R>(
++    items: T[],
++    limit: number,
++    worker: (item: T, index: number) => Promise<R>,
++): Promise<R[]> {
++    const results = new Array<R>(items.length);
++    let next = 0;
++    const run = async () => {
++        while (true) {
++            const index = next++;
++            if (index >= items.length) return;
++            results[index] = await worker(items[index], index);
++        }
+     };
++    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
++    return results;
+ }
+ 
+-function toSlimRow(row: IStoredMusicRow): IMusicItemSlim {
+-    return {
+-        platform: row.platform,
+-        id: row.id,
+-        title: row.title ?? '',
+-        artist: row.artist ?? '',
+-        album: row.album ?? '',
+-        duration: row.duration ?? null,
+-        artwork: row.artwork ?? null,
+-    };
++function errorMessage(error: unknown): string {
++    return error instanceof Error ? error.message : String(error);
+ }
+ 
+ export function registerReplaceMusicSource(
+-    database: { getDatabase(): Database.Database },
++    database: { getDatabase(): import('better-sqlite3').Database },
+     queries: IPlaylistQueries,
+     broadcast: (event: IPlaylistEvent) => void,
+ ): void {
+-    let replaceQueries: ReturnType<typeof createReplaceSourceQueries> | null = null;
++    let replaceQueries: ReplaceSourceQueries | null = null;
++
++    ipcMain.handle(IPC.REPLACE_MUSIC_SOURCE, async (_evt, rawParams: unknown) => {
++        const params = normalizeReplaceParams(rawParams);
++        const db = database.getDatabase();
++        replaceQueries = getReplaceQueries(db, replaceQueries);
++        const q = replaceQueries;
++
++        const precheck = precheckReplace(params, queries);
++        if (precheck.idempotentResult) return precheck.idempotentResult;
++
++        // 网络/文件探测放在事务外；better-sqlite3 的事务回调必须同步
++        await probePlayableUrl(params.sourceUrl);
++
++        let outcome: ReturnType<typeof applyReplaceInTransaction> | undefined;
++        db.transaction(() => {
++            outcome = applyReplaceInTransaction(params, queries, q);
++        })();
++
++        if (!outcome) throw new Error('Failed to replace music source');
++        if (outcome.wrote) {
++            queries.cleanOrphanMusic.run();
++            broadcast({ origin: 'internal' });
++        }
++        return toReplaceResult(params, outcome);
++    });
++
++    ipcMain.handle(IPC.PROBE_MUSIC_SOURCE, async (_evt, rawUrl: unknown) => {
++        if (typeof rawUrl !== 'string') throw new Error('Invalid media url');
++        await probePlayableUrl(rawUrl);
++    });
+ 
+     ipcMain.handle(
+-        IPC.REPLACE_MUSIC_SOURCE,
+-        async (_evt, rawParams: unknown): Promise<IReplaceMusicSourceResult> => {
+-            const params = normalizeParams(rawParams);
++        IPC.REPLACE_MUSIC_SOURCE_BATCH,
++        async (_evt, rawItems: unknown): Promise<IReplaceMusicSourceBatchResultItem[]> => {
++            if (!Array.isArray(rawItems)) throw new Error('Invalid batch params');
++            if (rawItems.length > MAX_BATCH_SIZE) throw new Error('Batch size exceeded');
++            if (rawItems.length === 0) return [];
++
++            const paramsList: INormalizedReplaceParams[] = rawItems.map(normalizeReplaceParams);
+             const db = database.getDatabase();
+-            replaceQueries ??= createReplaceSourceQueries(db);
++            replaceQueries = getReplaceQueries(db, replaceQueries);
+             const q = replaceQueries;
+-            const from = { platform: params.oldPlatform, id: params.oldId };
+-            const to = { platform: params.newPlatform, id: params.newId };
+ 
+-            // 幂等：原行已不在且目标已有可用音源时直接成功，不再重复探测/写入
+-            const originalRow = queries.getMusicItemRow.get(from.platform, from.id) as
+-                IStoredMusicRow | undefined;
+-            if (!originalRow) {
+-                const targetRow = queries.getMusicItemRow.get(to.platform, to.id) as
+-                    IStoredMusicRow | undefined;
+-                if (!targetRow) throw new Error('Original music item not found');
+-                if (!isPendingRow(targetRow)) {
+-                    return { item: toSlimRow(targetRow), from, to, merged: true };
++            // 先做与单首相同的幂等预检，找出确实需要探测的项
++            type Prepared =
++                | { kind: 'result'; result: IReplaceMusicSourceBatchResultItem }
++                | { kind: 'ready'; params: INormalizedReplaceParams; index: number };
++            const prepared: Prepared[] = paramsList.map((params, index) => {
++                const precheck = precheckReplace(params, queries);
++                if (precheck.idempotentResult) {
++                    return {
++                        kind: 'result',
++                        result: { success: true, result: precheck.idempotentResult },
++                    };
+                 }
+-            }
+-
+-            // 网络/文件探测放在事务外；better-sqlite3 的事务回调必须同步
+-            await probePlayableUrl(params.sourceUrl);
+-
+-            let finalRow: IStoredMusicRow | null = null;
+-            let wrote = false;
+-            let merged = false;
+-
+-            db.transaction(() => {
+-                const oldRow = queries.getMusicItemRow.get(from.platform, from.id) as
+-                    IStoredMusicRow | undefined;
+-                const targetRow = queries.getMusicItemRow.get(to.platform, to.id) as
+-                    IStoredMusicRow | undefined;
+-                const sameKey = from.platform === to.platform && from.id === to.id;
+-
+-                if (!oldRow) {
+-                    if (!targetRow) throw new Error('Original music item not found');
+-                    if (!isPendingRow(targetRow)) {
+-                        finalRow = targetRow;
+-                        merged = true;
+-                        return;
+-                    }
+-                    const mergedRow = mergeReplacedRow(targetRow, params);
+-                    q.upsertReplacedMusicItem.run(mergedRow);
+-                    finalRow = mergedRow;
+-                    wrote = true;
+-                    merged = true;
+-                    return;
++                return { kind: 'ready', params, index };
++            });
++
++            const ready = prepared.filter(
++                (item): item is Extract<Prepared, { kind: 'ready' }> => item.kind === 'ready',
++            );
++
++            // 探测失败只淘汰这一条；不把网络探测错误当写库失败
++            const probeResults = await mapLimited(ready, PROBE_CONCURRENCY, async (item) => {
++                try {
++                    await probePlayableUrl(item.params.sourceUrl);
++                    return { ok: true as const };
++                } catch (error) {
++                    return { ok: false as const, error: errorMessage(error) };
+                 }
++            });
+ 
+-                const extraTarget = sameKey ? undefined : targetRow;
+-                const mergedRow = mergeReplacedRow(oldRow, params, extraTarget);
+-                q.upsertReplacedMusicItem.run(mergedRow);
+-                if (!sameKey) {
+-                    q.moveRelations.run({
+-                        oldPlatform: from.platform,
+-                        oldId: from.id,
+-                        newPlatform: to.platform,
+-                        newId: to.id,
+-                    });
+-                    q.deleteRelations.run({ oldPlatform: from.platform, oldId: from.id });
+-                    q.deleteMusicItem.run({ platform: from.platform, id: from.id });
++            const outcomeAt = new Map<number, IReplaceMusicSourceBatchResultItem>();
++            for (let i = 0; i < prepared.length; i++) {
++                const entry = prepared[i];
++                if (entry.kind === 'result') outcomeAt.set(i, entry.result);
++            }
++            const writable: Array<{ index: number; params: INormalizedReplaceParams }> = [];
++            for (let i = 0; i < ready.length; i++) {
++                const item = ready[i];
++                const probe = probeResults[i];
++                if (!probe.ok) {
++                    outcomeAt.set(item.index, { success: false, error: probe.error });
++                } else {
++                    writable.push({ index: item.index, params: item.params });
+                 }
+-                finalRow = mergedRow;
+-                wrote = true;
+-                merged = !sameKey && !!targetRow;
+-            })();
++            }
++
++            let anyWrote = false;
++            if (writable.length > 0) {
++                // 整批写库：任何数据库/状态错误抛出，事务回滚，向上抛错
++                db.transaction(() => {
++                    for (const { index, params } of writable) {
++                        const outcome = applyReplaceInTransaction(params, queries, q);
++                        if (outcome.wrote) anyWrote = true;
++                        outcomeAt.set(index, {
++                            success: true,
++                            result: toReplaceResult(params, outcome),
++                        });
++                    }
++                })();
++            }
+ 
+-            if (!finalRow) throw new Error('Failed to replace music source');
+-            if (wrote) {
++            if (anyWrote) {
+                 queries.cleanOrphanMusic.run();
+                 broadcast({ origin: 'internal' });
+             }
+-            return {
+-                item: toSlimRow(finalRow as IStoredMusicRow),
+-                from,
+-                to,
+-                merged,
+-            };
++
++            return paramsList.map((_, index) => {
++                const result = outcomeAt.get(index);
++                if (!result) throw new Error('Failed to replace music source');
++                return result;
++            });
+         },
+     );
+ }
+diff --git a/src/infra/playlist/main/replaceMusicSourceCore.ts b/src/infra/playlist/main/replaceMusicSourceCore.ts
+new file mode 100644
+index 0000000..5f13292
+--- /dev/null
++++ b/src/infra/playlist/main/replaceMusicSourceCore.ts
+@@ -0,0 +1,299 @@
++/**
++ * 音源写回共享核心：参数校验、合并规则与事务内写入。
++ * 单首与批量 IPC 共用，批量只负责探测调度和把多条写入包进同一事务。
++ */
++import type Database from 'better-sqlite3';
++import { safeParse, safeStringify } from '@common/safeSerialize';
++import type { IMusicItemSlim, IReplaceMusicSourceResult } from '@appTypes/infra/playlist';
++import { createReplaceSourceQueries, type IPlaylistQueries } from './queries';
++
++export interface IStoredMusicRow {
++    platform: string;
++    id: string;
++    title: string | null;
++    artist: string | null;
++    album: string | null;
++    duration: number | null;
++    artwork: string | null;
++    raw: string | null;
++}
++
++export interface INormalizedReplaceParams {
++    oldPlatform: string;
++    oldId: string;
++    newPlatform: string;
++    newId: string;
++    source: Record<string, unknown>;
++    sourceUrl: string;
++}
++
++export type ReplaceSourceQueries = ReturnType<typeof createReplaceSourceQueries>;
++
++export interface IApplyReplaceOutcome {
++    finalRow: IStoredMusicRow;
++    wrote: boolean;
++    merged: boolean;
++}
++
++function toPlatform(value: unknown): string | null {
++    return typeof value === 'string' && value.trim() !== '' ? value : null;
++}
++
++function toId(value: unknown): string | null {
++    if (typeof value === 'string') return value.trim() !== '' ? value : null;
++    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
++    return null;
++}
++
++function toText(value: unknown): string | null {
++    if (typeof value === 'string') return value.trim() !== '' ? value : null;
++    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
++    return null;
++}
++
++function toDuration(value: unknown, requirePositive = false): number | null {
++    const duration =
++        typeof value === 'number'
++            ? value
++            : typeof value === 'string' && value.trim() !== ''
++              ? Number(value)
++              : NaN;
++    if (!Number.isFinite(duration)) return null;
++    if (requirePositive && duration <= 0) return null;
++    return duration;
++}
++
++function pickSourceUrl(source: Record<string, unknown>): string | null {
++    const direct = typeof source.url === 'string' ? source.url.trim() : '';
++    if (direct) return direct;
++    const sourceMap = source.source;
++    if (!sourceMap || typeof sourceMap !== 'object' || Array.isArray(sourceMap)) return null;
++    for (const entry of Object.values(sourceMap as Record<string, unknown>)) {
++        if (!entry || typeof entry !== 'object') continue;
++        const url = (entry as Record<string, unknown>).url;
++        if (typeof url === 'string' && url.trim() !== '') return url.trim();
++    }
++    return null;
++}
++
++export function normalizeReplaceParams(input: unknown): INormalizedReplaceParams {
++    if (!input || typeof input !== 'object' || Array.isArray(input)) {
++        throw new Error('Invalid replace music source params');
++    }
++    const params = input as Record<string, unknown>;
++    const oldPlatform = toPlatform(params.platform);
++    const oldId = toId(params.id);
++    if (!oldPlatform || !oldId) throw new Error('Invalid original music identity');
++
++    const rawSource = params.source;
++    if (!rawSource || typeof rawSource !== 'object' || Array.isArray(rawSource)) {
++        throw new Error('Invalid new music source');
++    }
++    const source = { ...(rawSource as Record<string, unknown>) };
++    const newPlatform = toPlatform(source.platform);
++    const newId = toId(source.id);
++    if (!newPlatform || !newId) throw new Error('Invalid new music identity');
++    const sourceUrl = pickSourceUrl(source);
++    if (!sourceUrl) throw new Error('Missing playable media url');
++
++    return { oldPlatform, oldId, newPlatform, newId, source, sourceUrl };
++}
++
++function parseRaw(raw: string | null): Record<string, unknown> {
++    const parsed = raw ? safeParse<unknown>(raw) : null;
++    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
++        ? (parsed as Record<string, unknown>)
++        : {};
++}
++
++function isPendingRow(row: IStoredMusicRow): boolean {
++    return parseRaw(row.raw).pending === true;
++}
++
++function artworkOf(row: IStoredMusicRow | undefined, raw: Record<string, unknown>): string | null {
++    if (row && typeof row.artwork === 'string') return row.artwork;
++    return typeof raw.artwork === 'string' ? raw.artwork : null;
++}
++
++/**
++ * 合并原歌曲、新来源（以及已存在的目标歌曲）为最终写库行：
++ * - 原 title / artist 保留，仅原值为空时用新来源补
++ * - album / duration / artwork 新来源非空值优先，缺失时保留原值（目标已有也作兜底）
++ * - url / source 与待匹配标记随新来源同步，扩展字段保留
++ */
++export function mergeReplacedRow(
++    oldRow: IStoredMusicRow,
++    params: INormalizedReplaceParams,
++    targetRow?: IStoredMusicRow,
++): IStoredMusicRow {
++    const oldRaw = parseRaw(oldRow.raw);
++    const targetRaw = targetRow ? parseRaw(targetRow.raw) : {};
++    const newRaw = params.source;
++    const mergedRaw: Record<string, unknown> = { ...targetRaw, ...oldRaw, ...newRaw };
++
++    const oldTitle = toText(oldRow.title) ?? toText(oldRaw.title);
++    const newTitle = toText(newRaw.title);
++    const targetTitle = targetRow ? (toText(targetRow.title) ?? toText(targetRaw.title)) : null;
++    const title = oldTitle ?? newTitle ?? targetTitle ?? '';
++
++    const oldArtist = toText(oldRow.artist) ?? toText(oldRaw.artist);
++    const newArtist = toText(newRaw.artist);
++    const targetArtist = targetRow ? (toText(targetRow.artist) ?? toText(targetRaw.artist)) : null;
++    const artist = oldArtist ?? newArtist ?? targetArtist ?? '';
++
++    const oldAlbum = toText(oldRow.album) ?? toText(oldRaw.album);
++    const newAlbum = toText(newRaw.album);
++    const targetAlbum = targetRow ? (toText(targetRow.album) ?? toText(targetRaw.album)) : null;
++    const album = newAlbum ?? oldAlbum ?? targetAlbum ?? '';
++
++    const oldDuration = toDuration(oldRow.duration ?? oldRaw.duration);
++    const newDuration = toDuration(newRaw.duration, true);
++    const targetDuration = targetRow ? toDuration(targetRow.duration ?? targetRaw.duration) : null;
++    const duration = newDuration ?? oldDuration ?? targetDuration;
++
++    const oldArtwork = artworkOf(oldRow, oldRaw);
++    const newArtwork =
++        typeof newRaw.artwork === 'string' && newRaw.artwork.trim() !== '' ? newRaw.artwork : null;
++    const targetArtwork = targetRow
++        ? artworkOf(
++              targetRow,
++              typeof targetRaw.artwork === 'string' ? { artwork: targetRaw.artwork } : {},
++          )
++        : null;
++    const artwork = newArtwork ?? oldArtwork ?? targetArtwork;
++
++    mergedRaw.platform = params.newPlatform;
++    mergedRaw.id = params.newId;
++    mergedRaw.title = title;
++    if (artist) mergedRaw.artist = artist;
++    else delete mergedRaw.artist;
++    if (album) mergedRaw.album = album;
++    else delete mergedRaw.album;
++    if (duration !== null) mergedRaw.duration = duration;
++    else delete mergedRaw.duration;
++    if (artwork !== null) mergedRaw.artwork = artwork;
++    else delete mergedRaw.artwork;
++    mergedRaw.url = params.sourceUrl;
++    if (
++        newRaw.source &&
++        typeof newRaw.source === 'object' &&
++        !Array.isArray(newRaw.source) &&
++        Object.keys(newRaw.source as Record<string, unknown>).length > 0
++    ) {
++        mergedRaw.source = newRaw.source;
++    } else if (oldRow.platform !== params.newPlatform || String(oldRow.id) !== params.newId) {
++        // 换到新身份时旧来源的内嵌音源不再适用；同身份只清 pending 时保留
++        delete mergedRaw.source;
++    }
++    delete mergedRaw.pending;
++
++    return {
++        platform: params.newPlatform,
++        id: params.newId,
++        title,
++        artist,
++        album,
++        duration,
++        artwork,
++        raw: safeStringify(mergedRaw),
++    };
++}
++
++export function toSlimRow(row: IStoredMusicRow): IMusicItemSlim {
++    return {
++        platform: row.platform,
++        id: row.id,
++        title: row.title ?? '',
++        artist: row.artist ?? '',
++        album: row.album ?? '',
++        duration: row.duration ?? null,
++        artwork: row.artwork ?? null,
++    };
++}
++
++/**
++ * 探测前预检：原行已不在但目标已有可用音源时直接幂等返回，不重复探测。
++ * 返回 idempotentResult 时无需探测/写入。
++ */
++export function precheckReplace(
++    params: INormalizedReplaceParams,
++    queries: IPlaylistQueries,
++): { idempotentResult?: IReplaceMusicSourceResult } {
++    const originalRow = queries.getMusicItemRow.get(params.oldPlatform, params.oldId) as
++        IStoredMusicRow | undefined;
++    if (originalRow) return {};
++    const targetRow = queries.getMusicItemRow.get(params.newPlatform, params.newId) as
++        IStoredMusicRow | undefined;
++    if (!targetRow) throw new Error('Original music item not found');
++    if (!isPendingRow(targetRow)) {
++        return {
++            idempotentResult: {
++                item: toSlimRow(targetRow),
++                from: { platform: params.oldPlatform, id: params.oldId },
++                to: { platform: params.newPlatform, id: params.newId },
++                merged: true,
++            },
++        };
++    }
++    return {};
++}
++
++/** 事务内二次校验并写入单个写回项；调用方负责事务与广播 */
++export function applyReplaceInTransaction(
++    params: INormalizedReplaceParams,
++    queries: IPlaylistQueries,
++    replaceQueries: ReplaceSourceQueries,
++): IApplyReplaceOutcome {
++    const oldRow = queries.getMusicItemRow.get(params.oldPlatform, params.oldId) as
++        IStoredMusicRow | undefined;
++    const targetRow = queries.getMusicItemRow.get(params.newPlatform, params.newId) as
++        IStoredMusicRow | undefined;
++    const sameKey = params.oldPlatform === params.newPlatform && params.oldId === params.newId;
++
++    if (!oldRow) {
++        if (!targetRow) throw new Error('Original music item not found');
++        if (!isPendingRow(targetRow)) {
++            return { finalRow: targetRow, wrote: false, merged: true };
++        }
++        const mergedRow = mergeReplacedRow(targetRow, params);
++        replaceQueries.upsertReplacedMusicItem.run(mergedRow);
++        return { finalRow: mergedRow, wrote: true, merged: true };
++    }
++
++    const extraTarget = sameKey ? undefined : targetRow;
++    const mergedRow = mergeReplacedRow(oldRow, params, extraTarget);
++    replaceQueries.upsertReplacedMusicItem.run(mergedRow);
++    if (!sameKey) {
++        replaceQueries.moveRelations.run({
++            oldPlatform: params.oldPlatform,
++            oldId: params.oldId,
++            newPlatform: params.newPlatform,
++            newId: params.newId,
++        });
++        replaceQueries.deleteRelations.run({
++            oldPlatform: params.oldPlatform,
++            oldId: params.oldId,
++        });
++        replaceQueries.deleteMusicItem.run({ platform: params.oldPlatform, id: params.oldId });
++    }
++    return { finalRow: mergedRow, wrote: true, merged: !sameKey && !!targetRow };
++}
++
++export function toReplaceResult(
++    params: INormalizedReplaceParams,
++    outcome: IApplyReplaceOutcome,
++): IReplaceMusicSourceResult {
++    return {
++        item: toSlimRow(outcome.finalRow),
++        from: { platform: params.oldPlatform, id: params.oldId },
++        to: { platform: params.newPlatform, id: params.newId },
++        merged: outcome.merged,
++    };
++}
++
++export function getReplaceQueries(
++    db: Database.Database,
++    cache: ReplaceSourceQueries | null,
++): ReplaceSourceQueries {
++    return cache ?? createReplaceSourceQueries(db);
++}
+diff --git a/src/infra/playlist/preload/index.ts b/src/infra/playlist/preload/index.ts
+index 7c99dbe..621af57 100644
+--- a/src/infra/playlist/preload/index.ts
++++ b/src/infra/playlist/preload/index.ts
+@@ -13,6 +13,7 @@ import type {
+     IAddMusicOptions,
+     IReplaceMusicSourceParams,
+     IReplaceMusicSourceResult,
++    IReplaceMusicSourceBatchResultItem,
+ } from '@appTypes/infra/playlist';
+ import { IPC, CONTEXT_BRIDGE_KEY, type IPlaylistEvent } from '../common/constant';
+ import './legacyOrderFix';
+@@ -49,6 +50,12 @@ const mod = {
+         ipcRenderer.invoke(IPC.GET_RAW_MUSIC_ITEMS, keys),
+     replaceMusicSource: (params: IReplaceMusicSourceParams): Promise<IReplaceMusicSourceResult> =>
+         ipcRenderer.invoke(IPC.REPLACE_MUSIC_SOURCE, params),
++    replaceMusicSourceBatch: (
++        params: IReplaceMusicSourceParams[],
++    ): Promise<IReplaceMusicSourceBatchResultItem[]> =>
++        ipcRenderer.invoke(IPC.REPLACE_MUSIC_SOURCE_BATCH, params),
++    probeMusicSource: (url: string): Promise<void> =>
++        ipcRenderer.invoke(IPC.PROBE_MUSIC_SOURCE, url),
+ 
+     // ─── 星标远程歌单 ───
+     getStarredPlaylists: () => ipcRenderer.invoke(IPC.GET_STARRED_PLAYLISTS),
+diff --git a/src/infra/playlist/renderer/index.ts b/src/infra/playlist/renderer/index.ts
+index b67fc08..c7dec8c 100644
+--- a/src/infra/playlist/renderer/index.ts
++++ b/src/infra/playlist/renderer/index.ts
+@@ -23,6 +23,7 @@ import type {
+     IAddMusicOptions,
+     IReplaceMusicSourceParams,
+     IReplaceMusicSourceResult,
++    IReplaceMusicSourceBatchResultItem,
+     IMusicSourceChangedEvent,
+ } from '@appTypes/infra/playlist';
+ 
+@@ -56,6 +57,10 @@ interface IMod {
+     getRawMusicItem(platform: string, id: string): Promise<IMusic.IMusicItem | null>;
+     getRawMusicItems(keys: IMedia.IMediaBase[]): Promise<IMusic.IMusicItem[]>;
+     replaceMusicSource(params: IReplaceMusicSourceParams): Promise<IReplaceMusicSourceResult>;
++    replaceMusicSourceBatch(
++        params: IReplaceMusicSourceParams[],
++    ): Promise<IReplaceMusicSourceBatchResultItem[]>;
++    probeMusicSource(url: string): Promise<void>;
+     getStarredPlaylists(): Promise<IStarredPlaylistItem[]>;
+     starPlaylist(playlist: IMusic.IPlaylistItem): Promise<void>;
+     unstarPlaylist(platform: string, id: string): Promise<void>;
+@@ -517,6 +522,36 @@ class PlaylistRenderer {
+         return result;
+     }
+ 
++    /** 探测音源地址是否可播放（与统一写回使用同一主进程探测） */
++    async probeMusicSource(url: string): Promise<void> {
++        return mod.probeMusicSource(url);
++    }
++
++    /** 批量写回：主进程按一批提交并只广播一次；这里成功后只刷新一次列表 */
++    async replaceMusicSourceBatch(
++        params: IReplaceMusicSourceParams[],
++    ): Promise<IReplaceMusicSourceBatchResultItem[]> {
++        const results = await mod.replaceMusicSourceBatch(params);
++        const successes = results.filter(
++            (entry): entry is Extract<IReplaceMusicSourceBatchResultItem, { success: true }> =>
++                entry.success,
++        );
++        if (successes.length > 0) {
++            await this.reloadState().catch((e) => {
++                this.events.emit('error', e instanceof Error ? e : new Error(String(e)));
++            });
++            for (const entry of successes) {
++                this.events.emit('sourceChanged', {
++                    from: entry.result.from,
++                    to: entry.result.to,
++                    item: entry.result.item,
++                    oldPlatform: entry.result.from.platform,
++                });
++            }
++        }
++        return results;
++    }
++
+     // ─── 星标远程歌单 ───
+     // TODO [P2]: 乐观更新 — 先同步更新 starredIdSet + starredPlaylistsAtom，再异步写 DB，
+     //            失败时回滚（与 favorite 路径一致）。当前实现等待两次 IPC 后才更新 UI。
+diff --git a/src/renderer/common/kvStore.ts b/src/renderer/common/kvStore.ts
+index 1b7684f..d2778b3 100644
+--- a/src/renderer/common/kvStore.ts
++++ b/src/renderer/common/kvStore.ts
+@@ -19,6 +19,11 @@ export interface ISongTableSort {
+     direction: 'asc' | 'desc';
+ }
+ 
++export interface ISourceRepairPreferences {
++    includeLocal: boolean;
++    pluginHashes: string[];
++}
++
+ /** 同步 KV Schema（localStorage） */
+ export interface ISyncKVSchema {
+     'player.volume': number;
+@@ -43,6 +48,8 @@ export interface ISyncKVSchema {
+     'migration.v1Completed': boolean;
+     /** 1.0.0 迁移的歌单顺序（旧版追加为旧 → 新）是否已修正；新迁移的歌单已直接按新 → 旧导入 */
+     'migration.v1OrderFixed': boolean;
++    /** 歌单批量修复歌曲源的优先来源选择 */
++    'playlistSourceRepair.preferredSources': ISourceRepairPreferences;
+ }
+ 
+ /** 异步 KV Schema（IndexedDB） */
+diff --git a/src/renderer/mainWindow/App.tsx b/src/renderer/mainWindow/App.tsx
+index 8bfe00a..f9a798f 100644
+--- a/src/renderer/mainWindow/App.tsx
++++ b/src/renderer/mainWindow/App.tsx
+@@ -22,6 +22,7 @@ import FullscreenPlayer from './components/layout/FullscreenPlayer';
+ import { ToastContainer } from './components/ui/Toast';
+ import { ModalContainer } from './components/ui/Modal/ModalContainer';
+ import { ContextMenuContainer } from './components/ui/ContextMenu/ContextMenuContainer';
++import { SongTaskPanel, SongTaskConflictModal } from './components/business/SongTaskPanel';
+ import { useFileDrop } from './hooks/useFileDrop';
+ import { useEffectPackImportPrompt } from './hooks/useEffectPackImportPrompt';
+ 
+@@ -47,6 +48,8 @@ export default function App() {
+             <PlayerBar />
+             <QueueDrawer />
+             <FullscreenPlayer />
++            <SongTaskPanel />
++            <SongTaskConflictModal />
+             <ToastContainer />
+             <ModalContainer />
+             <ContextMenuContainer />
+diff --git a/src/renderer/mainWindow/components/business/SongTaskPanel/index.scss b/src/renderer/mainWindow/components/business/SongTaskPanel/index.scss
+new file mode 100644
+index 0000000..b7a84bd
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/SongTaskPanel/index.scss
+@@ -0,0 +1,210 @@
++// ============================================================================
++// SongTaskPanel — 全局歌曲任务浮动面板样式
++// ============================================================================
++
++.b-song-task-panel {
++    position: fixed;
++    right: var(--space-4);
++    bottom: calc(var(--size-player-h) + var(--space-4));
++    z-index: calc(var(--z-fullscreen) + 1);
++    width: 320px; // 浮动面板固定宽度
++    display: flex;
++    flex-direction: column;
++    background-color: var(--color-bg-popover);
++    border: 1px solid var(--color-border-default);
++    border-radius: var(--radius-card);
++    box-shadow: var(--shadow-md);
++    color: var(--color-text-primary);
++    overflow: hidden;
++
++    &--minimized {
++        width: auto;
++        max-width: 280px; // 最小化入口最宽值
++        flex-direction: row;
++        align-items: center;
++        gap: var(--space-2);
++        padding: var(--space-3) var(--space-4);
++        cursor: pointer;
++        text-align: left;
++        font: inherit;
++        transition: background-color var(--duration-fast) var(--ease-standard);
++
++        &:hover {
++            background-color: var(--color-fill-subtle-hover);
++        }
++    }
++
++    &__header {
++        display: flex;
++        align-items: center;
++        justify-content: space-between;
++        gap: var(--space-2);
++        padding: var(--space-3) var(--space-4);
++        border-bottom: 1px solid var(--color-border-subtle);
++    }
++
++    &__title {
++        font-size: var(--text-body-size);
++        line-height: var(--text-body-leading);
++        font-weight: var(--font-weight-semibold);
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
++    }
++
++    &__actions {
++        display: flex;
++        align-items: center;
++        gap: var(--space-1);
++        flex-shrink: 0;
++    }
++
++    &__icon-btn {
++        display: inline-flex;
++        align-items: center;
++        justify-content: center;
++        width: 28px;
++        height: 28px;
++        padding: 0;
++        border: none;
++        border-radius: var(--radius-pill);
++        background: transparent;
++        color: var(--color-text-secondary);
++        cursor: pointer;
++        transition:
++            background-color var(--duration-fast) var(--ease-standard),
++            color var(--duration-fast) var(--ease-standard);
++
++        &:hover {
++            background-color: var(--color-fill-subtle-hover);
++            color: var(--color-text-primary);
++        }
++    }
++
++    &__body {
++        display: flex;
++        flex-direction: column;
++        gap: var(--space-2);
++        padding: var(--space-3) var(--space-4);
++    }
++
++    &__status {
++        font-size: var(--text-label-size);
++        line-height: var(--text-label-leading);
++        color: var(--color-text-primary);
++
++        &.is-error {
++            color: var(--color-status-danger-text);
++        }
++    }
++
++    &__error {
++        font-size: var(--text-caption-size);
++        line-height: var(--text-caption-leading);
++        color: var(--color-status-danger-text);
++        word-break: break-word;
++    }
++
++    &__progress {
++        &.progress-bar {
++            width: 100%;
++        }
++
++        &.is-indeterminate {
++            position: relative;
++            height: 6px; // 与 ProgressBar thick 轨道高度一致
++            border-radius: var(--radius-pill);
++            background-color: var(--color-fill-subtle);
++            overflow: hidden;
++
++            &::after {
++                content: '';
++                position: absolute;
++                top: 0;
++                bottom: 0;
++                left: -40%;
++                width: 40%;
++                border-radius: var(--radius-pill);
++                background-color: var(--color-fill-brand);
++                animation: b-song-task-indeterminate 1.2s ease-in-out infinite;
++            }
++        }
++    }
++
++    &__counts {
++        font-size: var(--text-caption-size);
++        line-height: var(--text-caption-leading);
++        color: var(--color-text-secondary);
++    }
++
++    &__footer {
++        display: flex;
++        justify-content: flex-end;
++        gap: var(--space-2);
++        padding: var(--space-3) var(--space-4);
++        border-top: 1px solid var(--color-border-subtle);
++    }
++
++    &__entry-text {
++        display: flex;
++        flex-direction: column;
++        gap: var(--space-0-5);
++        min-width: 0;
++    }
++
++    &__entry-title {
++        font-size: var(--text-label-size);
++        line-height: var(--text-label-leading);
++        font-weight: var(--font-weight-semibold);
++    }
++
++    &__entry-sub {
++        font-size: var(--text-caption-size);
++        line-height: var(--text-caption-leading);
++        color: var(--color-text-secondary);
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
++    }
++
++    &__entry-icon {
++        flex-shrink: 0;
++        color: var(--color-text-secondary);
++
++        &.is-success {
++            color: var(--color-status-success-text);
++        }
++
++        &.is-error {
++            color: var(--color-status-danger-text);
++        }
++    }
++
++    &__spin {
++        flex-shrink: 0;
++        animation: b-song-task-spin 0.8s linear infinite;
++    }
++
++    &__exit-message {
++        margin: 0;
++        font-size: var(--text-body-size);
++        line-height: var(--text-body-leading);
++        color: var(--color-text-primary);
++    }
++}
++
++@keyframes b-song-task-spin {
++    to {
++        transform: rotate(360deg);
++    }
++}
++
++@keyframes b-song-task-indeterminate {
++    from {
++        left: -40%;
++    }
++
++    to {
++        left: 100%;
++    }
++}
+diff --git a/src/renderer/mainWindow/components/business/SongTaskPanel/index.tsx b/src/renderer/mainWindow/components/business/SongTaskPanel/index.tsx
+new file mode 100644
+index 0000000..a85a54f
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/SongTaskPanel/index.tsx
+@@ -0,0 +1,284 @@
++import { useCallback, useEffect, useState } from 'react';
++import { useTranslation } from 'react-i18next';
++import { AlertTriangle, CircleCheck, CircleX, Loader2, Minus, X } from 'lucide-react';
++import Modal from '@renderer/mainWindow/components/ui/Modal';
++import { Button } from '@renderer/mainWindow/components/ui/Button';
++import { ProgressBar } from '@renderer/mainWindow/components/ui/ProgressBar';
++import { showToast } from '@renderer/mainWindow/components/ui/Toast';
++import i18n from '@infra/i18n/renderer';
++import songTaskManager from '@renderer/mainWindow/core/songTask/manager';
++import { useSongTaskConflict, useSongTaskSnapshot } from '@renderer/mainWindow/core/songTask/hooks';
++import type { ISongTaskSnapshot } from '@renderer/mainWindow/core/songTask/types';
++import './index.scss';
++
++function isActiveStatus(status: ISongTaskSnapshot['status']): boolean {
++    return status === 'running' || status === 'stopping';
++}
++
++/** 全局歌曲任务浮动面板：运行进度、结束结果、后台入口与退出确认 */
++export function SongTaskPanel() {
++    const { t } = useTranslation();
++    const snapshot = useSongTaskSnapshot();
++    const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
++
++    // 全局完成/停止/失败 Toast；进度 atom 只在这里订阅，不影响歌单页面
++    useEffect(
++        () =>
++            songTaskManager.onFinished(({ snapshot: finished }) => {
++                if (finished.status === 'completed') {
++                    showToast(
++                        finished.resultText ??
++                            i18n.t('playlist.source_repair_completed', {
++                                count: finished.succeeded,
++                            }),
++                        { type: 'success' },
++                    );
++                } else if (finished.status === 'stopped') {
++                    showToast(
++                        finished.resultText ??
++                            i18n.t('playlist.source_repair_stopped', {
++                                count: finished.succeeded,
++                            }),
++                        { type: 'info' },
++                    );
++                } else if (finished.status === 'failed') {
++                    showToast(i18n.t('playlist.source_repair_failed'), {
++                        type: 'error',
++                        description: finished.errorText,
++                    });
++                }
++            }),
++        [],
++    );
++
++    const handleCloseClick = useCallback(() => {
++        if (!snapshot) return;
++        if (isActiveStatus(snapshot.status)) {
++            setExitConfirmOpen(true);
++            return;
++        }
++        songTaskManager.dismissResult();
++    }, [snapshot]);
++
++    const handleStopFromExit = useCallback(() => {
++        songTaskManager.requestStopCurrent();
++        songTaskManager.minimizePanel();
++        setExitConfirmOpen(false);
++    }, []);
++
++    const handleContinueInBackground = useCallback(() => {
++        songTaskManager.minimizePanel();
++        setExitConfirmOpen(false);
++    }, []);
++
++    if (!snapshot) return null;
++
++    const active = isActiveStatus(snapshot.status);
++    const progressPercent =
++        snapshot.total > 0 ? Math.round((snapshot.current / snapshot.total) * 100) : 0;
++
++    const statusText = (() => {
++        if (snapshot.status === 'running') {
++            if (snapshot.indeterminate) return t('playlist.source_repair_reading');
++            return t('playlist.source_repair_progress', {
++                current: snapshot.current,
++                total: snapshot.total,
++            });
++        }
++        if (snapshot.status === 'stopping') {
++            return t('playlist.source_repair_stopping');
++        }
++        if (snapshot.status === 'completed') {
++            return (
++                snapshot.resultText ??
++                t('playlist.source_repair_completed', { count: snapshot.succeeded })
++            );
++        }
++        if (snapshot.status === 'stopped') {
++            return (
++                snapshot.resultText ??
++                t('playlist.source_repair_stopped', { count: snapshot.succeeded })
++            );
++        }
++        return t('playlist.source_repair_failed');
++    })();
++
++    const countsText = t('playlist.source_repair_result_counts', {
++        succeeded: snapshot.succeeded,
++        failed: snapshot.failed,
++    });
++
++    if (!snapshot.panelOpen) {
++        return (
++            <button
++                type="button"
++                className="b-song-task-panel b-song-task-panel--minimized"
++                onClick={() => songTaskManager.openPanel()}
++                title={t('playlist.source_repair')}
++            >
++                {active ? (
++                    <Loader2 size={16} className="b-song-task-panel__spin" />
++                ) : snapshot.status === 'completed' ? (
++                    <CircleCheck size={16} className="b-song-task-panel__entry-icon is-success" />
++                ) : snapshot.status === 'failed' ? (
++                    <CircleX size={16} className="b-song-task-panel__entry-icon is-error" />
++                ) : (
++                    <AlertTriangle size={16} className="b-song-task-panel__entry-icon" />
++                )}
++                <span className="b-song-task-panel__entry-text">
++                    <span className="b-song-task-panel__entry-title">{snapshot.title}</span>
++                    <span className="b-song-task-panel__entry-sub">{statusText}</span>
++                </span>
++            </button>
++        );
++    }
++
++    return (
++        <>
++            <aside className="b-song-task-panel" role="status" aria-live="polite">
++                <div className="b-song-task-panel__header">
++                    <span className="b-song-task-panel__title">{snapshot.title}</span>
++                    <div className="b-song-task-panel__actions">
++                        <button
++                            type="button"
++                            className="b-song-task-panel__icon-btn"
++                            onClick={() => songTaskManager.minimizePanel()}
++                            aria-label={t('playlist.source_repair_hide')}
++                            title={t('playlist.source_repair_hide')}
++                        >
++                            <Minus size={16} />
++                        </button>
++                        <button
++                            type="button"
++                            className="b-song-task-panel__icon-btn"
++                            onClick={handleCloseClick}
++                            aria-label={t('common.close')}
++                            title={t('common.close')}
++                        >
++                            <X size={16} />
++                        </button>
++                    </div>
++                </div>
++
++                <div className="b-song-task-panel__body">
++                    {active ? (
++                        <>
++                            <div className="b-song-task-panel__status">{statusText}</div>
++                            {snapshot.indeterminate ? (
++                                <div className="b-song-task-panel__progress is-indeterminate" />
++                            ) : (
++                                <ProgressBar
++                                    variant="thick"
++                                    interactive={false}
++                                    value={progressPercent}
++                                    className="b-song-task-panel__progress"
++                                />
++                            )}
++                            <div className="b-song-task-panel__counts">{countsText}</div>
++                        </>
++                    ) : (
++                        <>
++                            <div
++                                className={`b-song-task-panel__status${
++                                    snapshot.status === 'failed' ? ' is-error' : ''
++                                }`}
++                            >
++                                {statusText}
++                            </div>
++                            {snapshot.status === 'failed' && snapshot.errorText && (
++                                <div className="b-song-task-panel__error">{snapshot.errorText}</div>
++                            )}
++                            <div className="b-song-task-panel__counts">{countsText}</div>
++                        </>
++                    )}
++                </div>
++
++                <div className="b-song-task-panel__footer">
++                    {active ? (
++                        <Button
++                            variant="secondary"
++                            size="sm"
++                            danger
++                            onClick={() => songTaskManager.requestStopCurrent()}
++                            disabled={snapshot.status === 'stopping'}
++                        >
++                            {t('playlist.source_repair_stop')}
++                        </Button>
++                    ) : (
++                        <Button
++                            variant="primary"
++                            size="sm"
++                            onClick={() => songTaskManager.dismissResult()}
++                        >
++                            {t('common.close')}
++                        </Button>
++                    )}
++                </div>
++            </aside>
++
++            <Modal
++                open={exitConfirmOpen}
++                onClose={() => setExitConfirmOpen(false)}
++                title={t('playlist.source_repair_exit_title')}
++                size="sm"
++                footer={
++                    <>
++                        <Button variant="secondary" danger onClick={handleStopFromExit}>
++                            {t('playlist.source_repair_stop')}
++                        </Button>
++                        <Button variant="primary" onClick={handleContinueInBackground}>
++                            {t('playlist.source_repair_continue')}
++                        </Button>
++                    </>
++                }
++            >
++                <p className="b-song-task-panel__exit-message">
++                    {t('playlist.source_repair_exit_message')}
++                </p>
++            </Modal>
++        </>
++    );
++}
++
++/** 任务冲突弹窗：确认中断当前任务 / 取消 / 等待当前任务结束后执行 */
++export function SongTaskConflictModal() {
++    const { t } = useTranslation();
++    const conflict = useSongTaskConflict();
++
++    if (!conflict) return null;
++
++    const resolve = (action: 'confirm' | 'cancel' | 'wait') => {
++        songTaskManager.resolveConflict(action);
++    };
++
++    return (
++        <Modal
++            open
++            onClose={() => resolve('cancel')}
++            title={t('song_task.conflict_title')}
++            size="sm"
++            footer={
++                <>
++                    <Button variant="primary" onClick={() => resolve('confirm')}>
++                        {t('common.confirm')}
++                    </Button>
++                    <Button variant="secondary" onClick={() => resolve('cancel')}>
++                        {t('common.cancel')}
++                    </Button>
++                    <Button variant="secondary" onClick={() => resolve('wait')}>
++                        {t('song_task.wait')}
++                    </Button>
++                </>
++            }
++        >
++            <p className="b-song-task-panel__exit-message">
++                {t('song_task.conflict_message', {
++                    active: conflict.activeTitle,
++                    next: conflict.nextTitle,
++                })}
++            </p>
++        </Modal>
++    );
++}
++
++export default SongTaskPanel;
+diff --git a/src/renderer/mainWindow/components/business/contextMenus/LocalPlaylistActionMenu.tsx b/src/renderer/mainWindow/components/business/contextMenus/LocalPlaylistActionMenu.tsx
+new file mode 100644
+index 0000000..ecda322
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/contextMenus/LocalPlaylistActionMenu.tsx
+@@ -0,0 +1,23 @@
++import type { ContextMenuEntry } from '../../ui/ContextMenu';
++import { showModal } from '../../ui/Modal/modalManager';
++import i18n from '@infra/i18n/renderer';
++import { Wrench } from 'lucide-react';
++
++export interface LocalPlaylistActionMenuContext {
++    playlistId: string;
++}
++
++/** LocalPlaylistActionMenu — 本地歌单详情页工具栏操作菜单 */
++export function LocalPlaylistActionMenu(ctx: LocalPlaylistActionMenuContext): ContextMenuEntry[] {
++    const { playlistId } = ctx;
++    return [
++        {
++            id: 'repair-source',
++            icon: <Wrench />,
++            label: i18n.t('playlist.source_repair'),
++            onClick() {
++                showModal('SourceRepairConfirmModal', { playlistId });
++            },
++        },
++    ];
++}
+diff --git a/src/renderer/mainWindow/components/business/contextMenus/registry.ts b/src/renderer/mainWindow/components/business/contextMenus/registry.ts
+index c517135..80be4f5 100644
+--- a/src/renderer/mainWindow/components/business/contextMenus/registry.ts
++++ b/src/renderer/mainWindow/components/business/contextMenus/registry.ts
+@@ -23,6 +23,7 @@ import { ExampleMenu } from './ExampleMenu';
+ import { MusicItemMenu } from './MusicItemMenu';
+ import { StarredPlaylistMenu } from './StarredPlaylistMenu';
+ import { LocalPlaylistMenu } from './LocalPlaylistMenu';
++import { LocalPlaylistActionMenu } from './LocalPlaylistActionMenu';
+ import { LocalThemeMenu } from './LocalThemeMenu';
+ import { RemoteThemeMenu } from './RemoteThemeMenu';
+ 
+@@ -31,6 +32,7 @@ export const contextMenuRegistry = {
+     MusicItemMenu,
+     StarredPlaylistMenu: StarredPlaylistMenu,
+     LocalPlaylistMenu: LocalPlaylistMenu,
++    LocalPlaylistActionMenu,
+     LocalThemeMenu,
+     RemoteThemeMenu,
+     CommentMenu,
+diff --git a/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.scss b/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.scss
+new file mode 100644
+index 0000000..b9556fa
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.scss
+@@ -0,0 +1,44 @@
++// ============================================================================
++// SourceRepairConfirmModal — 歌单批量修复歌曲源确认弹窗样式
++// ============================================================================
++
++.b-source-repair-modal {
++    display: flex;
++    flex-direction: column;
++    gap: var(--space-4);
++
++    &__message {
++        margin: 0;
++        font-size: var(--text-body-size);
++        line-height: var(--text-body-leading);
++        color: var(--color-text-primary);
++    }
++
++    &__section {
++        display: flex;
++        flex-direction: column;
++        gap: var(--space-2);
++    }
++
++    &__label {
++        font-size: var(--text-label-size);
++        line-height: var(--text-label-leading);
++        color: var(--color-text-secondary);
++    }
++
++    &__sources {
++        .checkbox-group {
++            display: flex;
++            flex-wrap: wrap;
++            align-items: center;
++            row-gap: var(--space-3);
++            column-gap: var(--space-4);
++        }
++    }
++
++    &__hint {
++        font-size: var(--text-caption-size);
++        line-height: var(--text-caption-leading);
++        color: var(--color-text-secondary);
++    }
++}
+diff --git a/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.tsx b/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.tsx
+new file mode 100644
+index 0000000..a58f33b
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/modals/SourceRepairConfirmModal/index.tsx
+@@ -0,0 +1,152 @@
++import { useCallback, useEffect, useMemo, useState } from 'react';
++import { useTranslation } from 'react-i18next';
++import Modal from '@renderer/mainWindow/components/ui/Modal';
++import { Button } from '@renderer/mainWindow/components/ui/Button';
++import { CheckboxGroup } from '@renderer/mainWindow/components/ui/CheckboxGroup';
++import songTaskManager from '@renderer/mainWindow/core/songTask/manager';
++import {
++    filterSourcePreferences,
++    getSourceRepairPluginOptions,
++    loadSourceRepairPreferences,
++    saveSourceRepairPreferences,
++} from '@renderer/mainWindow/core/playlistSourceRepair/preference';
++import {
++    countSourceRepairCandidates,
++    createSourceRepairTaskDefinition,
++} from '@renderer/mainWindow/core/playlistSourceRepair/runtime';
++import './index.scss';
++
++const LOCAL_SOURCE_VALUE = '__local__';
++const PLUGIN_SOURCE_PREFIX = 'plugin:';
++
++function pluginValue(hash: string): string {
++    return `${PLUGIN_SOURCE_PREFIX}${hash}`;
++}
++
++export interface SourceRepairConfirmModalProps {
++    close: () => void;
++    playlistId: string;
++}
++
++/**
++ * SourceRepairConfirmModal — 确认修复歌单歌曲源并选择优先来源
++ */
++export default function SourceRepairConfirmModal({
++    close,
++    playlistId,
++}: SourceRepairConfirmModalProps) {
++    const { t } = useTranslation();
++
++    const pluginOptions = useMemo(() => getSourceRepairPluginOptions(), []);
++    const availableHashes = useMemo(
++        () => new Set(pluginOptions.map((plugin) => plugin.hash)),
++        [pluginOptions],
++    );
++
++    const [selected, setSelected] = useState<string[]>(() => {
++        const preferences = loadSourceRepairPreferences(availableHashes);
++        const values: string[] = [];
++        if (preferences.includeLocal) values.push(LOCAL_SOURCE_VALUE);
++        for (const plugin of pluginOptions) {
++            if (preferences.pluginHashes.includes(plugin.hash)) {
++                values.push(pluginValue(plugin.hash));
++            }
++        }
++        if (values.length === 0) values.push(LOCAL_SOURCE_VALUE);
++        return values;
++    });
++    const [count, setCount] = useState<number | null>(null);
++    const [countError, setCountError] = useState(false);
++
++    useEffect(() => {
++        let cancelled = false;
++        setCount(null);
++        setCountError(false);
++        countSourceRepairCandidates(playlistId)
++            .then((value) => {
++                if (!cancelled) setCount(value);
++            })
++            .catch(() => {
++                if (!cancelled) setCountError(true);
++            });
++        return () => {
++            cancelled = true;
++        };
++    }, [playlistId]);
++
++    const checkboxOptions = useMemo(
++        () => [
++            { value: LOCAL_SOURCE_VALUE, label: t('playlist.source_repair_local') },
++            ...pluginOptions.map((plugin) => ({
++                value: pluginValue(plugin.hash),
++                label: plugin.platform,
++            })),
++        ],
++        [pluginOptions, t],
++    );
++
++    const handleConfirm = useCallback(() => {
++        if (selected.length === 0 || count === null) return;
++        const includeLocal = selected.includes(LOCAL_SOURCE_VALUE);
++        const pluginHashes = pluginOptions
++            .filter((plugin) => selected.includes(pluginValue(plugin.hash)))
++            .map((plugin) => plugin.hash);
++        const preferences = filterSourcePreferences(
++            { includeLocal, pluginHashes },
++            availableHashes,
++        );
++        saveSourceRepairPreferences(preferences);
++        songTaskManager.start(createSourceRepairTaskDefinition(playlistId, preferences));
++        close();
++    }, [selected, count, pluginOptions, availableHashes, playlistId, close]);
++
++    const message = countError
++        ? t('playlist.source_repair_count_failed')
++        : count === null
++          ? t('playlist.source_repair_checking')
++          : t('playlist.source_repair_confirm_message', { count });
++
++    return (
++        <Modal
++            open
++            onClose={close}
++            title={t('playlist.source_repair')}
++            size="sm"
++            footer={
++                <>
++                    <Button variant="secondary" onClick={close}>
++                        {t('common.cancel')}
++                    </Button>
++                    <Button
++                        variant="primary"
++                        onClick={handleConfirm}
++                        disabled={selected.length === 0 || count === null}
++                    >
++                        {t('playlist.source_repair_start')}
++                    </Button>
++                </>
++            }
++        >
++            <div className="b-source-repair-modal">
++                <p className="b-source-repair-modal__message">{message}</p>
++                <div className="b-source-repair-modal__section">
++                    <div className="b-source-repair-modal__label">
++                        {t('playlist.source_repair_preferred_sources')}
++                    </div>
++                    <div className="b-source-repair-modal__sources">
++                        <CheckboxGroup
++                            value={selected}
++                            options={checkboxOptions}
++                            onChange={setSelected}
++                        />
++                    </div>
++                    {selected.length === 0 && (
++                        <div className="b-source-repair-modal__hint">
++                            {t('playlist.source_repair_select_at_least_one')}
++                        </div>
++                    )}
++                </div>
++            </div>
++        </Modal>
++    );
++}
+diff --git a/src/renderer/mainWindow/components/business/modals/registry.ts b/src/renderer/mainWindow/components/business/modals/registry.ts
+index d84dbc6..f65aefb 100644
+--- a/src/renderer/mainWindow/components/business/modals/registry.ts
++++ b/src/renderer/mainWindow/components/business/modals/registry.ts
+@@ -29,6 +29,7 @@ import LegacyMigrationModal from './LegacyMigrationModal';
+ import EditMusicMetaModal from './EditMusicMetaModal';
+ import MusicInfoModal from './MusicInfoModal';
+ import EffectPackImportModal from './EffectPackImportModal';
++import SourceRepairConfirmModal from './SourceRepairConfirmModal';
+ 
+ export const modalRegistry = {
+     ExampleModal,
+@@ -53,4 +54,5 @@ export const modalRegistry = {
+     EditMusicMetaModal,
+     MusicInfoModal,
+     EffectPackImportModal,
++    SourceRepairConfirmModal,
+ } as const;
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/limiter.test.ts b/src/renderer/mainWindow/core/playlistSourceRepair/limiter.test.ts
+new file mode 100644
+index 0000000..e639d4f
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/limiter.test.ts
+@@ -0,0 +1,67 @@
++/**
++ * 插件调用并发限流器：并发上限、FIFO 排队、超时释放名额与异常释放
++ */
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import { CallTimeoutError, createCallLimiter } from './limiter';
++
++function tick(ms = 0): Promise<void> {
++    return new Promise((resolve) => setTimeout(resolve, ms));
++}
++
++describe('createCallLimiter', () => {
++    it('并发执行不超过上限，结束后释放名额', async () => {
++        const run = createCallLimiter(2);
++        let active = 0;
++        let peak = 0;
++        const order: number[] = [];
++
++        const tasks = [1, 2, 3, 4].map((n) =>
++            run(async () => {
++                active++;
++                peak = Math.max(peak, active);
++                order.push(n);
++                await tick(5);
++                active--;
++                return n;
++            }, 1000),
++        );
++
++        const results = await Promise.all(tasks);
++        assert.deepEqual(results, [1, 2, 3, 4]);
++        assert.equal(peak, 2);
++        assert.deepEqual(order, [1, 2, 3, 4]);
++    });
++
++    it('任务抛错或超时后仍释放名额，后续调用可以继续', async () => {
++        const run = createCallLimiter(1);
++
++        await assert.rejects(
++            () =>
++                run(async () => {
++                    throw new Error('boom');
++                }, 1000),
++            /boom/,
++        );
++
++        await assert.rejects(
++            () => run(() => new Promise<void>(() => {}), 10),
++            (error: unknown) => error instanceof CallTimeoutError,
++        );
++
++        const value = await run(async () => 42, 100);
++        assert.equal(value, 42);
++    });
++
++    it('支持同步抛错并继续释放名额', async () => {
++        const run = createCallLimiter(1);
++        await assert.rejects(
++            () =>
++                run(() => {
++                    throw new Error('sync');
++                }, 100),
++            /sync/,
++        );
++        assert.equal(await run(async () => 'ok', 100), 'ok');
++    });
++});
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/limiter.ts b/src/renderer/mainWindow/core/playlistSourceRepair/limiter.ts
+new file mode 100644
+index 0000000..b2fa21d
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/limiter.ts
+@@ -0,0 +1,50 @@
++/**
++ * 并发限流器：全局插件调用共用，避免多个歌曲同时轰炸插件运行时。
++ * 每个任务从开始占用名额时计时，超时按失败处理并释放名额，防止单个插件卡死后堵住整队。
++ */
++export class CallTimeoutError extends Error {
++    constructor() {
++        super('Call timed out');
++        this.name = 'CallTimeoutError';
++    }
++}
++
++export function createCallLimiter(limit: number) {
++    let active = 0;
++    const queue: Array<() => void> = [];
++
++    const acquire = (): Promise<void> => {
++        if (active < limit) {
++            active++;
++            return Promise.resolve();
++        }
++        return new Promise<void>((resolve) => {
++            queue.push(resolve);
++        });
++    };
++
++    const release = () => {
++        const next = queue.shift();
++        if (next) {
++            next();
++        } else {
++            active--;
++        }
++    };
++
++    return async function run<T>(fn: () => Promise<T>, timeoutMs: number): Promise<T> {
++        await acquire();
++        let timer: ReturnType<typeof setTimeout> | undefined;
++        try {
++            const timeout = new Promise<never>((_, reject) => {
++                timer = setTimeout(() => reject(new CallTimeoutError()), timeoutMs);
++            });
++            return await Promise.race([fn(), timeout]);
++        } finally {
++            if (timer) clearTimeout(timer);
++            release();
++        }
++    };
++}
++
++export type CallLimiter = ReturnType<typeof createCallLimiter>;
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/match.test.ts b/src/renderer/mainWindow/core/playlistSourceRepair/match.test.ts
+new file mode 100644
+index 0000000..9fa0302
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/match.test.ts
+@@ -0,0 +1,156 @@
++/**
++ * 歌单批量修复的严格匹配规则
++ */
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import {
++    matchesStrictTarget,
++    normalizeArtistForMatch,
++    normalizeTitleForMatch,
++    searchQueryForTarget,
++    stripTitleBrackets,
++} from './match';
++
++const target = {
++    title: '晴天',
++    artist: '周杰伦',
++    duration: 269,
++};
++
++describe('stripTitleBrackets', () => {
++    it('去掉半角/全角圆括号、方括号、中文方头括号及内容', () => {
++        assert.equal(stripTitleBrackets('晴天 (Live)'), '晴天');
++        assert.equal(stripTitleBrackets('晴天（现场版）'), '晴天');
++        assert.equal(stripTitleBrackets('晴天 [伴奏]'), '晴天');
++        assert.equal(stripTitleBrackets('晴天［伴奏］'), '晴天');
++        assert.equal(stripTitleBrackets('晴天【DJ版】'), '晴天');
++    });
++
++    it('支持嵌套括号，一直剥到没有括号为止', () => {
++        assert.equal(stripTitleBrackets('晴天 (Live (2024))'), '晴天');
++        assert.equal(stripTitleBrackets('晴天（现场（新版））'), '晴天');
++    });
++
++    it('没有括号时保留原歌名大小写', () => {
++        assert.equal(stripTitleBrackets('  Hello World  '), 'Hello World');
++    });
++});
++
++describe('归一化', () => {
++    it('歌名与歌手忽略大小写、全半角与空白差异', () => {
++        assert.equal(normalizeTitleForMatch('Ｈｅｌｌｏ  (Live)'), 'hello');
++        assert.equal(normalizeArtistForMatch(' 周杰伦 '), '周杰伦');
++        assert.equal(normalizeArtistForMatch('ＡＢＣ　ｄｅｆ'), 'abcdef');
++    });
++
++    it('搜索词用去掉括号内容的歌名加歌手', () => {
++        assert.equal(
++            searchQueryForTarget({ title: '晴天 (Live)', artist: ' 周杰伦 ' }),
++            '晴天 周杰伦',
++        );
++    });
++});
++
++describe('matchesStrictTarget', () => {
++    it('括号内容不影响歌名匹配，但歌手必须完全相等', () => {
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天 (Live)', artist: '周杰伦', duration: 270 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦 ', duration: 264 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦/费玉清', duration: 269 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦 Jay', duration: 269 }),
++            false,
++        );
++    });
++
++    it('不做别名或相似匹配', () => {
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天 (现场)', artist: '周杰伦', duration: 269 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天2', artist: '周杰伦', duration: 269 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴 天', artist: '周杰伦', duration: 269 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '七里香', artist: '周杰伦', duration: 269 }),
++            false,
++        );
++    });
++
++    it('任一端时长缺失或为 0 都不匹配，差值不超过 5 秒才匹配', () => {
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 269 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 264 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 274 }),
++            true,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 263.9 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 274.1 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: 0 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '周杰伦', duration: undefined }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(
++                { ...target, duration: 0 },
++                { title: '晴天', artist: '周杰伦', duration: 269 },
++            ),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(
++                { ...target, duration: undefined },
++                { title: '晴天', artist: '周杰伦', duration: 269 },
++            ),
++            false,
++        );
++    });
++
++    it('任一端歌名或歌手为空时不匹配', () => {
++        assert.equal(
++            matchesStrictTarget(target, { title: '', artist: '周杰伦', duration: 269 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '(Live)', artist: '周杰伦', duration: 269 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget(target, { title: '晴天', artist: '', duration: 269 }),
++            false,
++        );
++        assert.equal(
++            matchesStrictTarget({ title: '', artist: '周杰伦', duration: 269 }, { ...target }),
++            false,
++        );
++    });
++});
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/match.ts b/src/renderer/mainWindow/core/playlistSourceRepair/match.ts
+new file mode 100644
+index 0000000..89d4d40
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/match.ts
+@@ -0,0 +1,66 @@
++/**
++ * 歌单批量修复的严格匹配规则（纯函数）：
++ * - 歌名剥离括号内容（Live版/弹唱版等）再归一化，必须完全相等
++ * - 歌手归一化后必须完全相等，不做相似度、不拆分工序
++ * - 时长双方都必须为正数，误差不超过 5 秒
++ */
++const DURATION_TOLERANCE_SECONDS = 5;
++
++function normalizeText(value: unknown): string {
++    if (typeof value !== 'string') return '';
++    return value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
++}
++
++/** 去掉歌名中的括号及括号内内容，保留原大小写供搜索使用；支持嵌套括号 */
++export function stripTitleBrackets(value: unknown): string {
++    if (typeof value !== 'string') return '';
++    let text = value.normalize('NFKC').trim();
++    let previous = '';
++    while (text !== previous) {
++        previous = text;
++        text = text.replace(/\([^()]*\)|\[[^[\]]*\]|【[^【】]*】/g, ' ');
++    }
++    return text.replace(/\s+/g, ' ').trim();
++}
++
++export function normalizeTitleForMatch(value: unknown): string {
++    return normalizeText(stripTitleBrackets(value));
++}
++
++export function normalizeArtistForMatch(value: unknown): string {
++    return normalizeText(value);
++}
++
++function parseDuration(value: unknown): number | null {
++    const duration =
++        typeof value === 'number'
++            ? value
++            : typeof value === 'string' && value.trim() !== ''
++              ? Number(value)
++              : NaN;
++    return Number.isFinite(duration) && duration > 0 ? duration : null;
++}
++
++/** 歌名、歌手与时长全部通过才命中 */
++export function matchesStrictTarget(
++    target: Pick<IMusic.IMusicItem, 'title' | 'artist' | 'duration'>,
++    candidate: Pick<IMusic.IMusicItem, 'title' | 'artist' | 'duration'>,
++): boolean {
++    const targetTitle = normalizeTitleForMatch(target.title);
++    const targetArtist = normalizeArtistForMatch(target.artist);
++    if (!targetTitle || !targetArtist) return false;
++    if (normalizeTitleForMatch(candidate.title) !== targetTitle) return false;
++    if (normalizeArtistForMatch(candidate.artist) !== targetArtist) return false;
++
++    const targetDuration = parseDuration(target.duration);
++    const candidateDuration = parseDuration(candidate.duration);
++    if (targetDuration === null || candidateDuration === null) return false;
++    return Math.abs(targetDuration - candidateDuration) <= DURATION_TOLERANCE_SECONDS;
++}
++
++/** 插件搜索关键词：去掉括号内容的歌名 + 歌手 */
++export function searchQueryForTarget(target: Pick<IMusic.IMusicItem, 'title' | 'artist'>): string {
++    const title = stripTitleBrackets(target.title);
++    const artist = typeof target.artist === 'string' ? target.artist.trim() : '';
++    return [title, artist].filter(Boolean).join(' ').trim();
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/preference.test.ts b/src/renderer/mainWindow/core/playlistSourceRepair/preference.test.ts
+new file mode 100644
+index 0000000..e5e4e35
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/preference.test.ts
+@@ -0,0 +1,74 @@
++/**
++ * 优先来源偏好：可用插件过滤、全部失效回退本地与读写持久化
++ */
++import { describe, it, beforeEach } from 'node:test';
++import assert from 'node:assert/strict';
++import { testStorage } from './testEnv';
++import {
++    filterSourcePreferences,
++    loadSourceRepairPreferences,
++    saveSourceRepairPreferences,
++} from './preference';
++
++beforeEach(() => {
++    testStorage.clear();
++});
++
++describe('filterSourcePreferences', () => {
++    it('没保存过偏好时默认只勾选本地', () => {
++        assert.deepEqual(filterSourcePreferences(null, new Set(['a'])), {
++            includeLocal: true,
++            pluginHashes: [],
++        });
++    });
++
++    it('过滤已删除/禁用/不再支持取源的插件并去重', () => {
++        assert.deepEqual(
++            filterSourcePreferences(
++                { includeLocal: false, pluginHashes: ['a', 'gone', 'b', 'a', 'bad'] },
++                new Set(['a', 'b', 'c']),
++            ),
++            { includeLocal: false, pluginHashes: ['a', 'b'] },
++        );
++    });
++
++    it('本地未勾选且过滤后没有可用插件时回退只勾选本地', () => {
++        assert.deepEqual(
++            filterSourcePreferences(
++                { includeLocal: false, pluginHashes: ['deleted'] },
++                new Set(['a']),
++            ),
++            { includeLocal: true, pluginHashes: [] },
++        );
++        assert.deepEqual(
++            filterSourcePreferences({ includeLocal: false, pluginHashes: [] }, new Set()),
++            { includeLocal: true, pluginHashes: [] },
++        );
++    });
++
++    it('保持本地勾选时即使没有插件也保留本地', () => {
++        assert.deepEqual(
++            filterSourcePreferences(
++                { includeLocal: true, pluginHashes: ['gone', 'a'] },
++                new Set(['a']),
++            ),
++            { includeLocal: true, pluginHashes: ['a'] },
++        );
++    });
++});
++
++describe('偏好持久化', () => {
++    it('保存后可读回，并按当前可用插件过滤', () => {
++        saveSourceRepairPreferences({ includeLocal: false, pluginHashes: ['a', 'gone'] });
++        const loaded = loadSourceRepairPreferences(new Set(['a', 'b']));
++        assert.deepEqual(loaded, { includeLocal: false, pluginHashes: ['a'] });
++    });
++
++    it('存储内容损坏时回退默认本地', () => {
++        testStorage.set('playlistSourceRepair.preferredSources', '{bad json');
++        assert.deepEqual(loadSourceRepairPreferences(new Set(['a'])), {
++            includeLocal: true,
++            pluginHashes: [],
++        });
++    });
++});
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/preference.ts b/src/renderer/mainWindow/core/playlistSourceRepair/preference.ts
+new file mode 100644
+index 0000000..fc1cba6
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/preference.ts
+@@ -0,0 +1,43 @@
++import pluginManager from '@infra/pluginManager/renderer';
++import { syncKV, type ISourceRepairPreferences } from '@renderer/common/kvStore';
++
++export interface ISourceRepairPluginOption {
++    hash: string;
++    platform: string;
++}
++
++/** 当前可用来源插件：已启用、支持音乐搜索且能取音源，按用户配置顺序 */
++export function getSourceRepairPluginOptions(): ISourceRepairPluginOption[] {
++    return pluginManager
++        .getSortedSearchablePlugins('music')
++        .filter((plugin) => plugin.supportedMethod.includes('getMediaSource'))
++        .map((plugin) => ({ hash: plugin.hash, platform: plugin.platform }));
++}
++
++/** 过滤已删除/禁用/不再支持能力的插件；过滤后为空则回退为只勾本地 */
++export function filterSourcePreferences(
++    stored: Partial<ISourceRepairPreferences> | null | undefined,
++    availablePluginHashes: ReadonlySet<string>,
++): ISourceRepairPreferences {
++    const includeLocal = typeof stored?.includeLocal === 'boolean' ? stored.includeLocal : true;
++    const hashes = Array.isArray(stored?.pluginHashes)
++        ? stored.pluginHashes.filter(
++              (hash): hash is string => typeof hash === 'string' && availablePluginHashes.has(hash),
++          )
++        : [];
++    if (!includeLocal && hashes.length === 0) {
++        return { includeLocal: true, pluginHashes: [] };
++    }
++    return { includeLocal, pluginHashes: [...new Set(hashes)] };
++}
++
++export function loadSourceRepairPreferences(
++    availablePluginHashes: ReadonlySet<string>,
++): ISourceRepairPreferences {
++    const raw = syncKV.get('playlistSourceRepair.preferredSources');
++    return filterSourcePreferences(raw, availablePluginHashes);
++}
++
++export function saveSourceRepairPreferences(preferences: ISourceRepairPreferences): void {
++    syncKV.set('playlistSourceRepair.preferredSources', preferences);
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/runtime.ts b/src/renderer/mainWindow/core/playlistSourceRepair/runtime.ts
+new file mode 100644
+index 0000000..ce73e7b
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/runtime.ts
+@@ -0,0 +1,230 @@
++/**
++ * 歌单批量修复的运行装配：本地/已下载索引、插件搜索与取源（全局并发限制 + 超时）、
++ * 统一探测/批量写回，以及待检查歌曲统计与任务定义。
++ */
++import { LOCAL_PLUGIN_NAME, QUALITY_KEYS } from '@common/constant';
++import { compositeKey } from '@common/mediaKey';
++import type { IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
++import type {
++    IMusicItemSlim,
++    IReplaceMusicSourceBatchResultItem,
++    IReplaceMusicSourceParams,
++} from '@appTypes/infra/playlist';
++import appConfig from '@infra/appConfig/renderer';
++import downloadManager from '@infra/downloadManager/renderer';
++import fsUtil from '@infra/fsUtil/renderer';
++import i18n from '@infra/i18n/renderer';
++import localMusic from '@infra/localMusic/renderer';
++import pluginManager from '@infra/pluginManager/renderer';
++import playlistManager from '@infra/playlist/renderer';
++import { DOWNLOADED_PLAYLIST_ID } from '@infra/playlist/common/constant';
++import type { ISourceRepairPreferences } from '@renderer/common/kvStore';
++import type { ISongTaskDefinition } from '../songTask/types';
++import { createCallLimiter } from './limiter';
++import {
++    filterSourcePreferences,
++    getSourceRepairPluginOptions,
++    type ISourceRepairPluginOption,
++} from './preference';
++import { isRepairCandidate } from './targets';
++import { runSourceRepairTask, SOURCE_REPAIR_BATCH_SIZE, type ISourceRepairTaskDeps } from './task';
++
++export const SOURCE_REPAIR_PLUGIN_CONCURRENCY = 4;
++export const SOURCE_REPAIR_PLUGIN_SEARCH_TIMEOUT_MS = 15000;
++export const SOURCE_REPAIR_PLUGIN_SOURCE_TIMEOUT_MS = 30000;
++export const SOURCE_REPAIR_PROBE_CONCURRENCY = 4;
++export const SOURCE_REPAIR_PROBE_TIMEOUT_MS = 15000;
++
++const pluginCallLimiter = createCallLimiter(SOURCE_REPAIR_PLUGIN_CONCURRENCY);
++const probeLimiter = createCallLimiter(SOURCE_REPAIR_PROBE_CONCURRENCY);
++
++export interface ISourceRepairPlan {
++    preferences: ISourceRepairPreferences;
++    includeLocal: boolean;
++    checkedPlugins: ISourceRepairPluginOption[];
++    fallbackPlugins: ISourceRepairPluginOption[];
++}
++
++/** 按当前可用插件再次过滤优先来源，并拆成勾选插件与未勾选兜底插件 */
++export function buildSourceRepairPlan(preferences: ISourceRepairPreferences): ISourceRepairPlan {
++    const options = getSourceRepairPluginOptions();
++    const available = new Set(options.map((plugin) => plugin.hash));
++    const filtered = filterSourcePreferences(preferences, available);
++    const checked = new Set(filtered.pluginHashes);
++    return {
++        preferences: filtered,
++        includeLocal: filtered.includeLocal,
++        checkedPlugins: options.filter((plugin) => checked.has(plugin.hash)),
++        fallbackPlugins: options.filter((plugin) => !checked.has(plugin.hash)),
++    };
++}
++
++/** 本地音乐（含已扫描到的下载文件）与已下载索引，统一带上可探测的地址 */
++export async function loadSourceRepairLocalCandidates(): Promise<IMusic.IMusicItem[]> {
++    const byKey = new Map<string, IMusic.IMusicItem>();
++
++    const put = (item: IMusic.IMusicItem) => {
++        if (!item || typeof item.platform !== 'string' || item.platform === '') return;
++        if (typeof item.id !== 'string' && typeof item.id !== 'number') return;
++        const id = String(item.id);
++        if (!id) return;
++        const key = compositeKey(item.platform, id);
++        if (!byKey.has(key)) byKey.set(key, item);
++    };
++
++    try {
++        const items = await localMusic.getAllMusicItems();
++        for (const item of items) {
++            if (!item || typeof item !== 'object') continue;
++            const localPath = typeof item.localPath === 'string' ? item.localPath : '';
++            const rawUrl = typeof item.url === 'string' ? item.url.trim() : '';
++            const url = rawUrl || (localPath ? fsUtil.addFileScheme(localPath) : '');
++            if (!url) continue;
++            if (item.platform === LOCAL_PLUGIN_NAME) {
++                put({ ...item, url });
++            } else {
++                put({
++                    ...item,
++                    url,
++                    ...(localPath ? { localPath } : {}),
++                });
++            }
++        }
++    } catch (error) {
++        console.warn('[playlistSourceRepair] 读取本地音乐索引失败:', error);
++    }
++
++    try {
++        const downloaded = await playlistManager.getPlaylistMusicList(DOWNLOADED_PLAYLIST_ID);
++        for (const slim of downloaded) {
++            const info = downloadManager.isDownloaded(slim);
++            if (!info?.path) continue;
++            const key = compositeKey(slim.platform, String(slim.id));
++            if (byKey.has(key)) continue;
++            put({
++                ...(slim as unknown as IMusic.IMusicItem),
++                url: fsUtil.addFileScheme(info.path),
++                localPath: info.path,
++            });
++        }
++    } catch (error) {
++        console.warn('[playlistSourceRepair] 读取已下载歌曲索引失败:', error);
++    }
++
++    return Array.from(byKey.values());
++}
++
++/** 统计歌单里待修复的在线歌曲数量（按 100 首分批读取 raw，不常驻快照） */
++export async function countSourceRepairCandidates(playlistId: string): Promise<number> {
++    const slimList = await playlistManager.getPlaylistMusicList(playlistId);
++    const seen = new Set<string>();
++    let keys: IMedia.IMediaBase[] = [];
++    let count = 0;
++
++    const flush = async () => {
++        if (keys.length === 0) return;
++        const current = keys;
++        keys = [];
++        const raws = await playlistManager.getRawMusicItems(current);
++        for (const raw of raws) {
++            if (!raw || typeof raw !== 'object') continue;
++            if (isRepairCandidate(raw as unknown as Record<string, unknown>)) count++;
++        }
++    };
++
++    for (const item of slimList as IMusicItemSlim[]) {
++        if (!item || item.platform === LOCAL_PLUGIN_NAME) continue;
++        if (typeof item.platform !== 'string' || item.platform === '') continue;
++        const id = item.id as unknown;
++        if (typeof id !== 'string' && typeof id !== 'number') continue;
++        if (String(id) === '') continue;
++        const key = compositeKey(item.platform, String(id));
++        if (seen.has(key)) continue;
++        seen.add(key);
++        keys.push({ platform: item.platform, id: String(id) });
++        if (keys.length >= SOURCE_REPAIR_BATCH_SIZE) await flush();
++    }
++    await flush();
++    return count;
++}
++
++function searchViaPlugin(hash: string, query: string): Promise<unknown> {
++    return pluginCallLimiter(
++        () =>
++            pluginManager.callPluginMethod({
++                hash,
++                method: 'search',
++                args: [query, 1, 'music'],
++            }),
++        SOURCE_REPAIR_PLUGIN_SEARCH_TIMEOUT_MS,
++    );
++}
++
++function getMediaSourceViaPlugin(
++    hash: string,
++    musicItem: IMusic.IMusicItem,
++): Promise<IGetMediaSourceResult | null> {
++    const quality = appConfig.getConfigByKey('playMusic.defaultQuality') ?? 'standard';
++    const qualityFallbackOrder =
++        appConfig.getConfigByKey('playMusic.whenQualityMissing') === 'higher' ? 'higher' : 'lower';
++    return pluginCallLimiter(
++        () =>
++            pluginManager.adapters.getMediaSource({
++                hash,
++                musicItem,
++                quality,
++                qualityOrder: QUALITY_KEYS,
++                qualityFallbackOrder,
++            }),
++        SOURCE_REPAIR_PLUGIN_SOURCE_TIMEOUT_MS,
++    );
++}
++
++function probeViaPlaylist(url: string): Promise<void> {
++    return probeLimiter(
++        () => playlistManager.probeMusicSource(url),
++        SOURCE_REPAIR_PROBE_TIMEOUT_MS,
++    );
++}
++
++function replaceBatchViaPlaylist(
++    params: IReplaceMusicSourceParams[],
++): Promise<IReplaceMusicSourceBatchResultItem[]> {
++    return playlistManager.replaceMusicSourceBatch(params);
++}
++
++function buildTaskDeps(playlistId: string, plan: ISourceRepairPlan): ISourceRepairTaskDeps {
++    return {
++        playlistId,
++        includeLocal: plan.includeLocal,
++        checkedPlugins: plan.checkedPlugins,
++        fallbackPlugins: plan.fallbackPlugins,
++        getPlaylistSlimList: (id) => playlistManager.getPlaylistMusicList(id),
++        getRawMusicItems: (keys) => playlistManager.getRawMusicItems(keys),
++        loadLocalCandidates: loadSourceRepairLocalCandidates,
++        search: searchViaPlugin,
++        getMediaSource: getMediaSourceViaPlugin,
++        probe: probeViaPlaylist,
++        replaceMusicSourceBatch: replaceBatchViaPlaylist,
++    };
++}
++
++/** 创建歌单批量修复的歌曲任务定义（点击确认后交给全局任务管理器） */
++export function createSourceRepairTaskDefinition(
++    playlistId: string,
++    preferences: ISourceRepairPreferences,
++): ISongTaskDefinition {
++    return {
++        kind: 'playlist-source-repair',
++        title: i18n.t('playlist.source_repair'),
++        async run(ctx) {
++            const plan = buildSourceRepairPlan(preferences);
++            const result = await runSourceRepairTask(buildTaskDeps(playlistId, plan), ctx);
++            const resultText =
++                result.outcome === 'stopped'
++                    ? i18n.t('playlist.source_repair_stopped', { count: result.succeeded })
++                    : i18n.t('playlist.source_repair_completed', { count: result.succeeded });
++            return { ...result, resultText };
++        },
++    };
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.test.ts b/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.test.ts
+new file mode 100644
+index 0000000..a8fb812
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.test.ts
+@@ -0,0 +1,307 @@
++/**
++ * 单首替换来源查找：本地优先、勾选插件并行按返回顺序、未勾选插件串行兜底
++ */
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import type { IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
++import type { IReplaceMusicSourceInput } from '@appTypes/infra/playlist';
++import { findReplacementSource, type ISourceSearchDeps } from './sourceSearch';
++
++const TARGET = {
++    platform: 'origin',
++    id: 'o1',
++    title: '晴天 (Live)',
++    artist: '周杰伦',
++    duration: 269,
++} as IMusic.IMusicItem;
++
++interface IFakeCandidate {
++    id: string;
++    platform?: string;
++    title?: string;
++    artist?: string;
++    duration?: number;
++}
++
++function candidate(raw: IFakeCandidate): IMusic.IMusicItem {
++    return {
++        platform: raw.platform ?? 'p1',
++        id: raw.id,
++        title: raw.title ?? '晴天',
++        artist: raw.artist ?? '周杰伦',
++        duration: raw.duration ?? 270,
++    } as IMusic.IMusicItem;
++}
++
++function source(url: string, extra: Partial<IGetMediaSourceResult> = {}): IGetMediaSourceResult {
++    return { url, quality: 'standard', origin: 'plugin', ...extra };
++}
++
++function deferred<T>() {
++    let resolve!: (value: T) => void;
++    const promise = new Promise<T>((r) => {
++        resolve = r;
++    });
++    return { promise, resolve };
++}
++
++function baseDeps(overrides: Partial<ISourceSearchDeps> = {}): ISourceSearchDeps {
++    return {
++        includeLocal: true,
++        localCandidates: [],
++        checkedPlugins: [],
++        fallbackPlugins: [],
++        search: async () => ({ data: [] }),
++        getMediaSource: async () => null,
++        probe: async () => {},
++        ...overrides,
++    };
++}
++
++describe('findReplacementSource', () => {
++    it('勾选本地时先匹配本地并探测，命中后不再调用插件', async () => {
++        const calls: string[] = [];
++        const deps = baseDeps({
++            localCandidates: [
++                {
++                    ...candidate({ id: 'local-1' }),
++                    platform: '本地',
++                    url: 'file:///music/qingtian.mp3',
++                    localPath: '/music/qingtian.mp3',
++                } as IMusic.IMusicItem,
++            ],
++            checkedPlugins: [{ hash: 'h1', platform: 'p1' }],
++            search: async () => {
++                calls.push('search');
++                return { data: [] };
++            },
++            probe: async (url) => {
++                calls.push(`probe:${url}`);
++            },
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.equal(result?.kind, 'local');
++        assert.equal(result?.platform, '本地');
++        assert.equal(result?.id, 'local-1');
++        assert.equal(result?.replacement.url, 'file:///music/qingtian.mp3');
++        assert.equal(result?.replacement.localPath, '/music/qingtian.mp3');
++        assert.deepEqual(calls, ['probe:file:///music/qingtian.mp3']);
++    });
++
++    it('本地探测失败后继续搜索勾选插件', async () => {
++        const calls: string[] = [];
++        const deps = baseDeps({
++            localCandidates: [
++                {
++                    ...candidate({ id: 'local-1' }),
++                    platform: '本地',
++                    url: 'file:///bad.mp3',
++                } as IMusic.IMusicItem,
++            ],
++            checkedPlugins: [{ hash: 'h1', platform: 'p1' }],
++            search: async (hash) => {
++                calls.push(`search:${hash}`);
++                return { data: [candidate({ id: 'p1-1' })] };
++            },
++            getMediaSource: async (hash) => {
++                calls.push(`source:${hash}`);
++                return source('https://cdn/1.mp3');
++            },
++            probe: async (url) => {
++                calls.push(`probe:${url}`);
++                if (url.startsWith('file:')) throw new Error('missing');
++            },
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.equal(result?.kind, 'plugin');
++        assert.equal(result?.id, 'p1-1');
++        assert.deepEqual(calls, [
++            'probe:file:///bad.mp3',
++            'search:h1',
++            'source:h1',
++            'probe:https://cdn/1.mp3',
++        ]);
++    });
++
++    it('勾选的多个插件并行搜索，按搜索返回顺序取到首个有效来源', async () => {
++        const slow = deferred<unknown>();
++        const searched: string[] = [];
++        const deps = baseDeps({
++            checkedPlugins: [
++                { hash: 'h-slow', platform: 'p-slow' },
++                { hash: 'h-fast', platform: 'p-fast' },
++            ],
++            search: async (hash) => {
++                searched.push(hash);
++                if (hash === 'h-slow') return slow.promise;
++                return {
++                    data: [candidate({ id: 'fast-1', platform: 'p-fast' })],
++                };
++            },
++            getMediaSource: async (hash) => source(`https://cdn/${hash}.mp3`),
++        });
++
++        const resultPromise = findReplacementSource(TARGET, deps);
++        const result = await resultPromise;
++        assert.deepEqual(searched, ['h-slow', 'h-fast']);
++        assert.equal(result?.id, 'fast-1');
++        assert.equal(result?.platform, 'p-fast');
++        assert.equal(result?.replacement.url, 'https://cdn/h-fast.mp3');
++
++        // 慢插件稍后返回，不能影响已经采用的结果
++        slow.resolve({ data: [candidate({ id: 'slow-1', platform: 'p-slow' })] });
++        await Promise.resolve();
++    });
++
++    it('先返回的插件候选都无效时，再处理下一个返回的插件', async () => {
++        const probes: string[] = [];
++        const deps = baseDeps({
++            checkedPlugins: [
++                { hash: 'h1', platform: 'p1' },
++                { hash: 'h2', platform: 'p2' },
++            ],
++            search: async (hash) =>
++                hash === 'h1'
++                    ? { data: [candidate({ id: 'first-1', platform: 'p1' })] }
++                    : { data: [candidate({ id: 'second-1', platform: 'p2' })] },
++            getMediaSource: async (hash) => source(`https://cdn/${hash}.mp3`),
++            probe: async (url) => {
++                probes.push(url);
++                if (url.includes('h1')) throw new Error('unplayable');
++            },
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++
++        assert.equal(result?.platform, 'p2');
++        assert.equal(result?.replacement.url, 'https://cdn/h2.mp3');
++        assert.deepEqual(probes, ['https://cdn/h1.mp3', 'https://cdn/h2.mp3']);
++    });
++
++    it('勾选插件都失败后，未勾选本地在兜底里仍排第一', async () => {
++        const calls: string[] = [];
++        const deps = baseDeps({
++            includeLocal: false,
++            localCandidates: [
++                {
++                    ...candidate({ id: 'local-1' }),
++                    platform: '本地',
++                    url: 'file:///music/qingtian.mp3',
++                } as IMusic.IMusicItem,
++            ],
++            checkedPlugins: [{ hash: 'h1', platform: 'p1' }],
++            fallbackPlugins: [{ hash: 'h2', platform: 'p2' }],
++            search: async (hash) => {
++                calls.push(`search:${hash}`);
++                return { data: [] };
++            },
++            probe: async (url) => {
++                calls.push(`probe:${url}`);
++            },
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.equal(result?.kind, 'local');
++        assert.equal(result?.id, 'local-1');
++        assert.deepEqual(calls, ['search:h1', 'probe:file:///music/qingtian.mp3']);
++    });
++
++    it('未勾选插件按配置顺序串行搜索，错误视为无结果', async () => {
++        const calls: string[] = [];
++        const deps = baseDeps({
++            includeLocal: false,
++            checkedPlugins: [{ hash: 'h-checked', platform: 'p-checked' }],
++            fallbackPlugins: [
++                { hash: 'h-2', platform: 'p2' },
++                { hash: 'h-3', platform: 'p3' },
++            ],
++            search: async (hash) => {
++                calls.push(hash);
++                if (hash === 'h-checked') throw new Error('search failed');
++                if (hash === 'h-2')
++                    return { data: [candidate({ id: 'wrong', platform: 'p2', title: '七里香' })] };
++                return { data: [candidate({ id: 'right', platform: 'p3' })] };
++            },
++            getMediaSource: async (hash) => source(`https://cdn/${hash}.mp3`),
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.deepEqual(calls, ['h-checked', 'h-2', 'h-3']);
++        assert.equal(result?.id, 'right');
++        assert.equal(result?.platform, 'p3');
++        assert.equal(result?.replacement.url, 'https://cdn/h-3.mp3');
++    });
++
++    it('插件返回的严格匹配候选都取不到源或探测失败时视为无结果', async () => {
++        const probes: string[] = [];
++        const deps = baseDeps({
++            checkedPlugins: [{ hash: 'h1', platform: 'p1' }],
++            search: async () => ({
++                data: [candidate({ id: 'c1' }), candidate({ id: 'c2' }), candidate({ id: 'c3' })],
++            }),
++            getMediaSource: async (_hash, item) => {
++                if (item.id === 'c1') throw new Error('plugin error');
++                if (item.id === 'c2') return null;
++                return source('https://cdn/c3.mp3');
++            },
++            probe: async (url) => {
++                probes.push(url);
++                throw new Error('probe failed');
++            },
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.equal(result, null);
++        assert.deepEqual(probes, ['https://cdn/c3.mp3']);
++    });
++
++    it('写回替换来源带上新来源元数据与内嵌音源', async () => {
++        const deps = baseDeps({
++            checkedPlugins: [{ hash: 'h1', platform: 'p1' }],
++            search: async () => ({
++                data: [
++                    candidate({
++                        id: 'c1',
++                        title: '晴天',
++                        artist: '周杰伦',
++                        duration: 270,
++                    }),
++                ],
++            }),
++            getMediaSource: async () =>
++                source('https://cdn/c1.mp3', {
++                    quality: 'high',
++                    headers: { Referer: 'https://example.com' },
++                    userAgent: 'UA',
++                    size: 123,
++                    maxAge: 600,
++                    loudness: -12,
++                    peak: 0,
++                }),
++        });
++
++        const result = await findReplacementSource(TARGET, deps);
++        assert.ok(result);
++        const replacement = result.replacement as IReplaceMusicSourceInput;
++        assert.equal(replacement.platform, 'p1');
++        assert.equal(replacement.id, 'c1');
++        assert.equal(replacement.title, '晴天');
++        assert.equal(replacement.artist, '周杰伦');
++        assert.equal(replacement.duration, 270);
++        assert.equal(replacement.url, 'https://cdn/c1.mp3');
++        assert.deepEqual((replacement as Record<string, unknown>).source, {
++            high: {
++                url: 'https://cdn/c1.mp3',
++                headers: { Referer: 'https://example.com' },
++                userAgent: 'UA',
++                quality: 'high',
++                size: 123,
++                maxAge: 600,
++                loudness: -12,
++                peak: 0,
++            },
++        });
++    });
++});
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.ts b/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.ts
+new file mode 100644
+index 0000000..fe88f7b
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/sourceSearch.ts
+@@ -0,0 +1,332 @@
++/**
++ * 单首歌曲的替换来源查找（纯调度，不直接碰插件/文件系统，便于单测）：
++ * 1. 勾选本地：先查本地音乐/已下载索引并探测
++ * 2. 再并行搜索勾选插件，按插件返回顺序取候选，经 getMediaSource 取源并探测，首个有效者采用
++ * 3. 全部失败后兜底：本地若尚未查过仍排第一，再按配置顺序串行搜索未勾选插件
++ * 候选必须严格匹配且探测通过才会返回；任何插件调用报错/超时都只当没找到。
++ */
++import type { IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
++import type { IReplaceMusicSourceInput } from '@appTypes/infra/playlist';
++import { matchesStrictTarget, searchQueryForTarget } from './match';
++
++export interface IRepairPluginRef {
++    hash: string;
++    platform: string;
++}
++
++export interface ISourceSearchDeps {
++    includeLocal: boolean;
++    /** 本地音乐与已下载索引（platform/id 为本地来源标识，url 为 file:// 或 http 地址） */
++    localCandidates: readonly IMusic.IMusicItem[];
++    /** 勾选的插件，按配置顺序 */
++    checkedPlugins: readonly IRepairPluginRef[];
++    /** 未勾选插件，按配置顺序，作为兜底 */
++    fallbackPlugins: readonly IRepairPluginRef[];
++    search(hash: string, query: string): Promise<unknown>;
++    getMediaSource(
++        hash: string,
++        musicItem: IMusic.IMusicItem,
++    ): Promise<IGetMediaSourceResult | null>;
++    probe(url: string): Promise<void>;
++    isStale?(): boolean;
++}
++
++export interface IResolvedRepairSource {
++    kind: 'local' | 'plugin';
++    /** 命中的来源标识 */
++    platform: string;
++    id: string | number;
++    /** 传给统一写回的替换来源 */
++    replacement: IReplaceMusicSourceInput;
++}
++
++function extractSearchCandidates(result: unknown): Record<string, unknown>[] {
++    const data = (result as { data?: unknown } | null | undefined)?.data;
++    if (!Array.isArray(data)) return [];
++    return data.filter(
++        (item): item is Record<string, unknown> =>
++            !!item && typeof item === 'object' && !Array.isArray(item),
++    );
++}
++
++function normalizeId(value: unknown): string | number | null {
++    if (typeof value === 'string') return value.trim() !== '' ? value : null;
++    if (typeof value === 'number' && Number.isFinite(value)) return value;
++    return null;
++}
++
++function normalizeCandidate(
++    raw: Record<string, unknown>,
++    plugin: IRepairPluginRef,
++): IMusic.IMusicItem | null {
++    const id = normalizeId(raw.id);
++    if (id === null) return null;
++    const platform =
++        typeof raw.platform === 'string' && raw.platform.trim() !== ''
++            ? raw.platform
++            : plugin.platform;
++    return { ...raw, platform, id } as IMusic.IMusicItem;
++}
++
++function textField(value: unknown): string | undefined {
++    return typeof value === 'string' ? value : undefined;
++}
++
++function buildLocalReplacement(
++    candidate: IMusic.IMusicItem,
++    url: string,
++): IReplaceMusicSourceInput {
++    const localPath = textField((candidate as Record<string, unknown>).localPath);
++    return {
++        platform: candidate.platform,
++        id: candidate.id,
++        ...(textField(candidate.title) !== undefined ? { title: candidate.title } : {}),
++        ...(textField(candidate.artist) !== undefined ? { artist: candidate.artist } : {}),
++        ...(textField(candidate.album) !== undefined ? { album: candidate.album } : {}),
++        duration: typeof candidate.duration === 'number' ? candidate.duration : null,
++        artwork: textField(candidate.artwork) ?? null,
++        ...(localPath ? { localPath } : {}),
++        url,
++    };
++}
++
++function pickMediaSourceFields(source: IGetMediaSourceResult): IPlugin.IMediaSourceResult {
++    return {
++        ...(source.url !== undefined ? { url: source.url } : {}),
++        ...(source.headers !== undefined ? { headers: source.headers } : {}),
++        ...(source.userAgent !== undefined ? { userAgent: source.userAgent } : {}),
++        ...(source.quality !== undefined ? { quality: source.quality } : {}),
++        ...(source.size !== undefined ? { size: source.size } : {}),
++        ...(source.maxAge !== undefined ? { maxAge: source.maxAge } : {}),
++        ...(source.loudness !== undefined ? { loudness: source.loudness } : {}),
++        ...(source.peak !== undefined ? { peak: source.peak } : {}),
++    };
++}
++
++function buildPluginReplacement(
++    plugin: IRepairPluginRef,
++    candidate: IMusic.IMusicItem,
++    source: IGetMediaSourceResult,
++    url: string,
++): IReplaceMusicSourceInput {
++    const quality = source.quality ?? 'standard';
++    const mediaSource = { ...pickMediaSourceFields(source), url, quality };
++    return {
++        platform: candidate.platform || plugin.platform,
++        id: candidate.id,
++        ...(textField(candidate.title) !== undefined ? { title: candidate.title } : {}),
++        ...(textField(candidate.artist) !== undefined ? { artist: candidate.artist } : {}),
++        ...(textField(candidate.album) !== undefined ? { album: candidate.album } : {}),
++        duration: typeof candidate.duration === 'number' ? candidate.duration : null,
++        artwork: textField(candidate.artwork) ?? null,
++        url,
++        source: { [quality]: mediaSource },
++    };
++}
++
++async function tryLocal(
++    target: IMusic.IMusicItem,
++    deps: ISourceSearchDeps,
++    stale: () => boolean,
++): Promise<IResolvedRepairSource | null> {
++    for (const candidate of deps.localCandidates) {
++        if (stale()) return null;
++        if (!matchesStrictTarget(target, candidate)) continue;
++        const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
++        if (!url) continue;
++        try {
++            await deps.probe(url);
++        } catch {
++            continue;
++        }
++        if (stale()) return null;
++        return {
++            kind: 'local',
++            platform: candidate.platform,
++            id: candidate.id,
++            replacement: buildLocalReplacement(candidate, url),
++        };
++    }
++    return null;
++}
++
++async function searchPlugin(
++    plugin: IRepairPluginRef,
++    target: IMusic.IMusicItem,
++    query: string,
++    deps: ISourceSearchDeps,
++    stale: () => boolean,
++): Promise<IMusic.IMusicItem[]> {
++    try {
++        const result = await deps.search(plugin.hash, query);
++        if (stale()) return [];
++        const matched: IMusic.IMusicItem[] = [];
++        for (const raw of extractSearchCandidates(result)) {
++            const candidate = normalizeCandidate(raw, plugin);
++            if (candidate && matchesStrictTarget(target, candidate)) {
++                matched.push(candidate);
++            }
++        }
++        return matched;
++    } catch {
++        return [];
++    }
++}
++
++async function resolveFromCandidates(
++    plugin: IRepairPluginRef,
++    candidates: readonly IMusic.IMusicItem[],
++    deps: ISourceSearchDeps,
++    stale: () => boolean,
++): Promise<IResolvedRepairSource | null> {
++    for (const candidate of candidates) {
++        if (stale()) return null;
++        let source: IGetMediaSourceResult | null;
++        try {
++            source = await deps.getMediaSource(plugin.hash, candidate);
++        } catch {
++            continue;
++        }
++        if (stale()) return null;
++        const url = typeof source?.url === 'string' ? source.url.trim() : '';
++        if (!source || !url) continue;
++        try {
++            await deps.probe(url);
++        } catch {
++            continue;
++        }
++        if (stale()) return null;
++        return {
++            kind: 'plugin',
++            platform: candidate.platform || plugin.platform,
++            id: candidate.id,
++            replacement: buildPluginReplacement(plugin, candidate, source, url),
++        };
++    }
++    return null;
++}
++
++/**
++ * 与已勾选插件并行搜索：哪个插件先返回就先处理它的候选（同一插件的候选按返回顺序），
++ * 取源与探测按返回顺序串行进行，首个有效者直接采用。
++ */
++async function tryCheckedPluginsParallel(
++    target: IMusic.IMusicItem,
++    query: string,
++    plugins: readonly IRepairPluginRef[],
++    deps: ISourceSearchDeps,
++    stale: () => boolean,
++): Promise<IResolvedRepairSource | null> {
++    if (plugins.length === 0) return null;
++    if (!query) return null;
++
++    return new Promise<IResolvedRepairSource | null>((resolve) => {
++        let remaining = plugins.length;
++        let settled = false;
++        let chain: Promise<void> = Promise.resolve();
++
++        const finish = (value: IResolvedRepairSource | null) => {
++            if (settled) return;
++            settled = true;
++            resolve(value);
++        };
++
++        const processPlugin = async (
++            plugin: IRepairPluginRef,
++            candidates: readonly IMusic.IMusicItem[],
++        ) => {
++            if (settled) return;
++            if (stale()) {
++                finish(null);
++                return;
++            }
++            try {
++                if (candidates.length > 0) {
++                    const resolved = await resolveFromCandidates(plugin, candidates, deps, stale);
++                    if (settled) return;
++                    if (resolved) {
++                        finish(resolved);
++                        return;
++                    }
++                    if (stale()) {
++                        finish(null);
++                        return;
++                    }
++                }
++            } catch {
++                if (stale()) {
++                    finish(null);
++                    return;
++                }
++            }
++            remaining--;
++            if (remaining === 0) finish(null);
++        };
++
++        for (const plugin of plugins) {
++            searchPlugin(plugin, target, query, deps, stale).then(
++                (candidates) => {
++                    // 按搜索返回顺序排队处理，而不是按配置顺序
++                    chain = chain.then(() => processPlugin(plugin, candidates));
++                },
++                () => {
++                    chain = chain.then(() => processPlugin(plugin, []));
++                },
++            );
++        }
++    });
++}
++
++async function tryPluginsSerial(
++    target: IMusic.IMusicItem,
++    query: string,
++    plugins: readonly IRepairPluginRef[],
++    deps: ISourceSearchDeps,
++    stale: () => boolean,
++): Promise<IResolvedRepairSource | null> {
++    if (!query) return null;
++    for (const plugin of plugins) {
++        if (stale()) return null;
++        const candidates = await searchPlugin(plugin, target, query, deps, stale);
++        if (stale()) return null;
++        if (candidates.length === 0) continue;
++        const resolved = await resolveFromCandidates(plugin, candidates, deps, stale);
++        if (resolved) return resolved;
++    }
++    return null;
++}
++
++/** 为一首歌找第一个严格匹配且探测有效的替换来源 */
++export async function findReplacementSource(
++    target: IMusic.IMusicItem,
++    deps: ISourceSearchDeps,
++): Promise<IResolvedRepairSource | null> {
++    const stale = deps.isStale ?? (() => false);
++    if (stale()) return null;
++    const query = searchQueryForTarget(target);
++
++    if (deps.includeLocal) {
++        const local = await tryLocal(target, deps, stale);
++        if (local) return local;
++        if (stale()) return null;
++    }
++
++    const checked = await tryCheckedPluginsParallel(
++        target,
++        query,
++        deps.checkedPlugins,
++        deps,
++        stale,
++    );
++    if (checked) return checked;
++    if (stale()) return null;
++
++    // 兜底：本地若还没查过仍排第一
++    if (!deps.includeLocal) {
++        const local = await tryLocal(target, deps, stale);
++        if (local) return local;
++        if (stale()) return null;
++    }
++
++    return tryPluginsSerial(target, query, deps.fallbackPlugins, deps, stale);
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/targets.ts b/src/renderer/mainWindow/core/playlistSourceRepair/targets.ts
+new file mode 100644
+index 0000000..9b4c791
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/targets.ts
+@@ -0,0 +1,8 @@
++import { LOCAL_PLUGIN_NAME } from '@common/constant';
++import { hasUsableMusicSource } from '@common/hasUsableMusicSource';
++
++/** 在线歌曲且 pending 或没有可用音源；本地歌曲跳过 */
++export function isRepairCandidate(item: Record<string, unknown>): boolean {
++    if (item.platform === LOCAL_PLUGIN_NAME) return false;
++    return item.pending === true || !hasUsableMusicSource(item);
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/task.test.ts b/src/renderer/mainWindow/core/playlistSourceRepair/task.test.ts
+new file mode 100644
+index 0000000..c0577da
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/task.test.ts
+@@ -0,0 +1,381 @@
++/**
++ * 歌单批量修复任务：100 首分批、单首失败不中断、停止时写回暂存小批、写回失败终止
++ */
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import type {
++    IMusicItemSlim,
++    IReplaceMusicSourceBatchResultItem,
++    IReplaceMusicSourceParams,
++} from '@appTypes/infra/playlist';
++import { runSourceRepairTask, type ISourceRepairTaskDeps } from './task';
++
++function makeRaw(index: number, pending = true): IMusic.IMusicItem {
++    const raw: Record<string, unknown> = {
++        platform: 'origin',
++        id: `song-${index}`,
++        title: `Song ${index}`,
++        artist: `Artist ${index}`,
++        duration: 200,
++    };
++    if (pending) raw.pending = true;
++    return raw as IMusic.IMusicItem;
++}
++
++function makeSlim(index: number): IMusicItemSlim {
++    return {
++        platform: 'origin',
++        id: `song-${index}`,
++        title: `Song ${index}`,
++        artist: `Artist ${index}`,
++        album: '',
++        duration: 200,
++        artwork: null,
++    };
++}
++
++function candidateFor(raw: IMusic.IMusicItem): IMusic.IMusicItem {
++    return {
++        platform: 'p1',
++        id: `new-${raw.id}`,
++        title: raw.title,
++        artist: raw.artist,
++        duration: raw.duration,
++    } as IMusic.IMusicItem;
++}
++
++interface IFakeDepsOptions {
++    items: IMusic.IMusicItem[];
++    slims?: IMusicItemSlim[];
++    batchSize?: number;
++    songConcurrency?: number;
++    checkedPlugins?: ISourceRepairTaskDeps['checkedPlugins'];
++    fallbackPlugins?: ISourceRepairTaskDeps['fallbackPlugins'];
++    includeLocal?: boolean;
++    search?: ISourceRepairTaskDeps['search'];
++    replaceBatch?: ISourceRepairTaskDeps['replaceMusicSourceBatch'];
++}
++
++function createDeps(options: IFakeDepsOptions) {
++    const rawReads: number[] = [];
++    const writebacks: IReplaceMusicSourceParams[][] = [];
++    const rawMap = new Map(options.items.map((item) => [`${item.platform}:${item.id}`, item]));
++    const slims = options.slims ?? options.items.map((item) => makeSlimFromRaw(item));
++
++    const deps: ISourceRepairTaskDeps = {
++        playlistId: 'playlist-1',
++        includeLocal: options.includeLocal ?? false,
++        checkedPlugins: options.checkedPlugins ?? [{ hash: 'h1', platform: 'p1' }],
++        fallbackPlugins: options.fallbackPlugins ?? [],
++        getPlaylistSlimList: async () => slims,
++        getRawMusicItems: async (keys) => {
++            rawReads.push(keys.length);
++            const result: IMusic.IMusicItem[] = [];
++            for (const key of keys) {
++                const raw = rawMap.get(`${key.platform}:${key.id}`);
++                if (raw) result.push(raw);
++            }
++            return result;
++        },
++        loadLocalCandidates: async () => [],
++        search:
++            options.search ??
++            (async (_hash, query) => {
++                const match = /^Song (\d+) Artist/.exec(query);
++                const index = match ? Number(match[1]) : null;
++                const raw = index !== null ? rawMap.get(`origin:song-${index}`) : undefined;
++                return { data: raw ? [candidateFor(raw)] : [] };
++            }),
++        getMediaSource: async () => ({
++            url: 'https://cdn.example.com/song.mp3',
++            quality: 'standard',
++        }),
++        probe: async () => {},
++        replaceMusicSourceBatch:
++            options.replaceBatch ??
++            (async (params) => {
++                writebacks.push(params);
++                return params.map(
++                    () =>
++                        ({
++                            success: true,
++                            result: {
++                                item: makeSlim(0),
++                                from: { platform: 'origin', id: 'old' },
++                                to: { platform: 'p1', id: 'new' },
++                                merged: false,
++                            },
++                        }) as IReplaceMusicSourceBatchResultItem,
++                );
++            }),
++        batchSize: options.batchSize ?? 100,
++        songConcurrency: options.songConcurrency ?? 3,
++    };
++    return { deps, rawReads, writebacks };
++}
++
++function makeSlimFromRaw(raw: IMusic.IMusicItem): IMusicItemSlim {
++    return {
++        platform: raw.platform,
++        id: raw.id,
++        title: raw.title,
++        artist: raw.artist,
++        album: raw.album ?? '',
++        duration: raw.duration ?? null,
++        artwork: raw.artwork ?? null,
++    };
++}
++
++describe('runSourceRepairTask', () => {
++    it('205 首按 100 首分批读取、匹配并整批写回', async () => {
++        const items = Array.from({ length: 205 }, (_, i) => makeRaw(i + 1));
++        const { deps, rawReads, writebacks } = createDeps({ items });
++        const controller = new AbortController();
++        const progress: Array<Record<string, unknown>> = [];
++        const ctx = {
++            signal: controller.signal,
++            report: (p: Record<string, unknown>) => progress.push({ ...p }),
++        };
++
++        const result = await runSourceRepairTask(deps, ctx);
++
++        assert.deepEqual(result, { outcome: 'completed', succeeded: 205, failed: 0 });
++        // 阶段一与阶段二各按 100、100、5 读取
++        assert.deepEqual(rawReads, [100, 100, 5, 100, 100, 5]);
++        assert.deepEqual(
++            writebacks.map((batch) => batch.length),
++            [100, 100, 5],
++        );
++        assert.ok(progress[0]?.indeterminate === true);
++        const progressReports = progress.filter((p) => p.indeterminate === false);
++        assert.equal(progressReports[0]?.current, 1);
++        assert.equal(progressReports[0]?.total, 205);
++        assert.equal(progressReports[progressReports.length - 1]?.current, 205);
++        assert.equal(progressReports[progressReports.length - 1]?.succeeded, 205);
++    });
++
++    it('跳过本地歌曲、重复键与已有有效音源的歌曲，只匹配待修复歌曲', async () => {
++        const playable = {
++            ...makeRaw(2, false),
++            url: 'https://cdn/song-2.mp3',
++        } as IMusic.IMusicItem;
++        const raws = [makeRaw(1), playable];
++        const slims = [
++            makeSlim(1),
++            makeSlim(1),
++            makeSlim(2),
++            {
++                ...makeSlim(99),
++                platform: '本地',
++                id: 'local-99',
++                title: 'Song 99',
++                artist: 'Artist 99',
++            },
++        ];
++        const { deps, writebacks } = createDeps({
++            items: raws,
++            slims,
++            search: async (_hash, query) => {
++                const match = /^Song (\d+) Artist/.exec(query);
++                const index = match ? Number(match[1]) : null;
++                const raw = raws.find((item) => item.id === `song-${index}`);
++                return { data: raw ? [candidateFor(raw)] : [] };
++            },
++        });
++        const controller = new AbortController();
++
++        const result = await runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++
++        assert.deepEqual(result, { outcome: 'completed', succeeded: 1, failed: 0 });
++        assert.equal(writebacks.length, 1);
++        assert.equal(writebacks[0].length, 1);
++        assert.equal(writebacks[0][0].id, 'song-1');
++    });
++
++    it('未标记 pending 但缺少有效音源的在线歌曲也作为待修复歌曲', async () => {
++        const items = [makeRaw(1, false)];
++        const { deps, writebacks } = createDeps({ items });
++        const controller = new AbortController();
++
++        const result = await runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++
++        assert.deepEqual(result, { outcome: 'completed', succeeded: 1, failed: 0 });
++        assert.equal(writebacks[0].length, 1);
++        assert.equal(writebacks[0][0].id, 'song-1');
++    });
++
++    it('单首匹配不到或单首异常只计失败，不中断整批', async () => {
++        const items = [makeRaw(1), makeRaw(2), makeRaw(3)];
++        const { deps, writebacks } = createDeps({
++            items,
++            search: async (_hash, query) => {
++                if (query.startsWith('Song 2')) throw new Error('boom');
++                const match = /^Song (\d+) Artist/.exec(query);
++                const index = match ? Number(match[1]) : null;
++                const raw = items.find((item) => item.id === `song-${index}`);
++                return { data: raw ? [candidateFor(raw)] : [] };
++            },
++        });
++        const controller = new AbortController();
++
++        const result = await runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++
++        assert.deepEqual(result, { outcome: 'completed', succeeded: 2, failed: 1 });
++        assert.equal(writebacks[0].length, 2);
++    });
++
++    it('停止后不再开始新批次，已匹配未写回的小批仍写回', async () => {
++        const items = [makeRaw(1), makeRaw(2)];
++        const controller = new AbortController();
++        const searched: string[] = [];
++        const { deps, writebacks } = createDeps({
++            items,
++            batchSize: 1,
++            songConcurrency: 1,
++            search: async (_hash, query) => {
++                searched.push(query);
++                const match = /^Song (\d+) Artist/.exec(query);
++                const index = match ? Number(match[1]) : null;
++                const raw = items.find((item) => item.id === `song-${index}`);
++                return { data: raw ? [candidateFor(raw)] : [] };
++            },
++            replaceBatch: async (params) => {
++                writebacks.push(params);
++                controller.abort();
++                return params.map(
++                    () =>
++                        ({
++                            success: true,
++                            result: {
++                                item: makeSlim(0),
++                                from: { platform: 'origin', id: 'old' },
++                                to: { platform: 'p1', id: 'new' },
++                                merged: false,
++                            },
++                        }) as IReplaceMusicSourceBatchResultItem,
++                );
++            },
++        });
++
++        const result = await runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++
++        // batchSize=1：第一批写回时请求停止，不再处理第二批
++        assert.deepEqual(result, { outcome: 'stopped', succeeded: 1, failed: 0 });
++        assert.equal(searched.length, 1);
++        assert.equal(writebacks.length, 1);
++        assert.equal(writebacks[0].length, 1);
++    });
++
++    it('匹配途中停止时忽略在途结果，但已匹配未写回的小批仍写回', async () => {
++        const items = [makeRaw(1), makeRaw(2)];
++        const controller = new AbortController();
++        let releaseSecond!: () => void;
++        const secondGate = new Promise<void>((resolve) => {
++            releaseSecond = resolve;
++        });
++        const { deps, writebacks } = createDeps({
++            items,
++            batchSize: 100,
++            songConcurrency: 2,
++            search: async (_hash, query) => {
++                const match = /^Song (\d+) Artist/.exec(query);
++                const index = match ? Number(match[1]) : null;
++                if (index === 2) {
++                    await secondGate;
++                }
++                const raw = items.find((item) => item.id === `song-${index}`);
++                return { data: raw ? [candidateFor(raw)] : [] };
++            },
++            replaceBatch: async (params) => {
++                writebacks.push(params);
++                return params.map(
++                    () =>
++                        ({
++                            success: true,
++                            result: {
++                                item: makeSlim(0),
++                                from: { platform: 'origin', id: 'old' },
++                                to: { platform: 'p1', id: 'new' },
++                                merged: false,
++                            },
++                        }) as IReplaceMusicSourceBatchResultItem,
++                );
++            },
++        });
++
++        const runPromise = runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++        // 等第一首匹配完成并进入暂存区后停止，第二首还卡在搜索在途
++        await new Promise((resolve) => setTimeout(resolve, 10));
++        controller.abort();
++        releaseSecond();
++
++        const result = await runPromise;
++        assert.deepEqual(result, { outcome: 'stopped', succeeded: 1, failed: 0 });
++        assert.equal(writebacks.length, 1);
++        assert.equal(writebacks[0].length, 1);
++        assert.equal(writebacks[0][0].id, 'song-1');
++    });
++
++    it('批量写回失败向上抛错并终止任务', async () => {
++        const items = [makeRaw(1), makeRaw(2), makeRaw(3)];
++        let writebackCalls = 0;
++        const { deps } = createDeps({
++            items,
++            batchSize: 2,
++            replaceBatch: async () => {
++                writebackCalls++;
++                if (writebackCalls === 2) throw new Error('transaction rolled back');
++                return [
++                    {
++                        success: true,
++                        result: {
++                            item: makeSlim(0),
++                            from: { platform: 'origin', id: 'old' },
++                            to: { platform: 'p1', id: 'new' },
++                            merged: false,
++                        },
++                    },
++                ];
++            },
++        });
++        // 第一批判定成功两条，fake 只返回一条也能继续；重点在第二批抛错
++        await assert.rejects(
++            () =>
++                runSourceRepairTask(deps, {
++                    signal: new AbortController().signal,
++                    report: () => {},
++                }),
++            /transaction rolled back/,
++        );
++        assert.equal(writebackCalls, 2);
++    });
++
++    it('开始前已停止时直接返回 stopped', async () => {
++        const items = [makeRaw(1)];
++        const { deps } = createDeps({ items });
++        const controller = new AbortController();
++        controller.abort();
++
++        const result = await runSourceRepairTask(deps, {
++            signal: controller.signal,
++            report: () => {},
++        });
++
++        assert.deepEqual(result, { outcome: 'stopped', succeeded: 0, failed: 0 });
++    });
++});
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/task.ts b/src/renderer/mainWindow/core/playlistSourceRepair/task.ts
+new file mode 100644
+index 0000000..e9a2af2
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/task.ts
+@@ -0,0 +1,295 @@
++/**
++ * 歌单批量修复歌曲源任务：
++ * - 按 100 首分批读取 raw 判断待修复歌曲、分批匹配、分批暂存写回
++ * - 不常驻整张歌单的替换快照；只保留去重后的待修 key 列表
++ * - 单首匹配异常只计失败不中断整批；批量写回失败直接向上抛错终止任务（主进程已回滚本批）
++ * - 协作式停止：不再开始新歌、忽略在途结果，已匹配未写回的小批仍写回
++ */
++import { LOCAL_PLUGIN_NAME } from '@common/constant';
++import { compositeKey } from '@common/mediaKey';
++import type {
++    IMusicItemSlim,
++    IReplaceMusicSourceBatchResultItem,
++    IReplaceMusicSourceParams,
++} from '@appTypes/infra/playlist';
++import type { IRepairPluginRef, ISourceSearchDeps } from './sourceSearch';
++import { findReplacementSource } from './sourceSearch';
++import { isRepairCandidate } from './targets';
++
++export const SOURCE_REPAIR_BATCH_SIZE = 100;
++export const SOURCE_REPAIR_SONG_CONCURRENCY = 3;
++
++export interface ISourceRepairTaskDeps {
++    playlistId: string;
++    includeLocal: boolean;
++    checkedPlugins: readonly IRepairPluginRef[];
++    fallbackPlugins: readonly IRepairPluginRef[];
++    getPlaylistSlimList(playlistId: string): Promise<IMusicItemSlim[]>;
++    getRawMusicItems(keys: IMedia.IMediaBase[]): Promise<IMusic.IMusicItem[]>;
++    loadLocalCandidates(): Promise<readonly IMusic.IMusicItem[]>;
++    search(hash: string, query: string): Promise<unknown>;
++    getMediaSource(
++        hash: string,
++        musicItem: IMusic.IMusicItem,
++    ): Promise<import('@appTypes/infra/pluginManager').IGetMediaSourceResult | null>;
++    probe(url: string): Promise<void>;
++    replaceMusicSourceBatch(
++        params: IReplaceMusicSourceParams[],
++    ): Promise<IReplaceMusicSourceBatchResultItem[]>;
++    batchSize?: number;
++    songConcurrency?: number;
++}
++
++export interface ISourceRepairReporter {
++    report(progress: {
++        indeterminate?: boolean;
++        current?: number;
++        total?: number;
++        succeeded?: number;
++        failed?: number;
++    }): void;
++}
++
++export interface ISourceRepairRunResult {
++    outcome: 'completed' | 'stopped';
++    succeeded: number;
++    failed: number;
++}
++
++interface ITargetKey {
++    platform: string;
++    id: string;
++}
++
++function keyOf(item: { platform: unknown; id: unknown }): string {
++    return compositeKey(String(item.platform), String(item.id));
++}
++
++function toTargetKey(item: { platform: unknown; id: unknown }): ITargetKey | null {
++    if (typeof item.platform !== 'string' || item.platform.trim() === '') return null;
++    if (typeof item.id === 'string') {
++        if (item.id.trim() === '') return null;
++        return { platform: item.platform, id: item.id };
++    }
++    if (typeof item.id === 'number' && Number.isFinite(item.id)) {
++        return { platform: item.platform, id: String(item.id) };
++    }
++    return null;
++}
++
++function mapRawByKey(items: IMusic.IMusicItem[]): Map<string, IMusic.IMusicItem> {
++    const map = new Map<string, IMusic.IMusicItem>();
++    for (const item of items) {
++        if (!item || typeof item !== 'object') continue;
++        const key = toTargetKey(item);
++        if (key) map.set(keyOf(key), item);
++    }
++    return map;
++}
++
++function raceWithAbort<T>(
++    promise: Promise<T>,
++    signal: AbortSignal,
++): Promise<{ aborted: true } | { aborted: false; value: T }> {
++    if (signal.aborted) return Promise.resolve({ aborted: true });
++    return new Promise((resolve, reject) => {
++        const cleanup = () => signal.removeEventListener('abort', onAbort);
++        const onAbort = () => {
++            cleanup();
++            resolve({ aborted: true });
++        };
++        signal.addEventListener('abort', onAbort, { once: true });
++        promise.then(
++            (value) => {
++                cleanup();
++                if (signal.aborted) resolve({ aborted: true });
++                else resolve({ aborted: false, value });
++            },
++            (error) => {
++                cleanup();
++                if (signal.aborted) resolve({ aborted: true });
++                else reject(error);
++            },
++        );
++    });
++}
++
++export async function runSourceRepairTask(
++    deps: ISourceRepairTaskDeps,
++    ctx: ISourceRepairReporter & { signal: AbortSignal },
++): Promise<ISourceRepairRunResult> {
++    const batchSize = deps.batchSize ?? SOURCE_REPAIR_BATCH_SIZE;
++    const songConcurrency = deps.songConcurrency ?? SOURCE_REPAIR_SONG_CONCURRENCY;
++    const signal = ctx.signal;
++
++    ctx.report({ indeterminate: true, current: 0, total: 0, succeeded: 0, failed: 0 });
++
++    // ── 阶段一：分批读取歌单 raw，收集去重后的待修复 key ──
++    const slimList = await deps.getPlaylistSlimList(deps.playlistId);
++    if (signal.aborted) return { outcome: 'stopped', succeeded: 0, failed: 0 };
++
++    const seenKeys = new Set<string>();
++    const targets: ITargetKey[] = [];
++    for (let start = 0; start < slimList.length; start += batchSize) {
++        if (signal.aborted) return { outcome: 'stopped', succeeded: 0, failed: 0 };
++        const chunk = slimList.slice(start, start + batchSize);
++        const keysToRead: ITargetKey[] = [];
++        for (const item of chunk) {
++            if (item.platform === LOCAL_PLUGIN_NAME) continue;
++            const key = toTargetKey(item);
++            if (!key) continue;
++            const composite = keyOf(key);
++            if (seenKeys.has(composite)) continue;
++            seenKeys.add(composite);
++            keysToRead.push(key);
++        }
++        if (keysToRead.length === 0) continue;
++        const raws = await deps.getRawMusicItems(keysToRead);
++        if (signal.aborted) return { outcome: 'stopped', succeeded: 0, failed: 0 };
++        const rawByKey = mapRawByKey(raws);
++        for (const key of keysToRead) {
++            const raw = rawByKey.get(keyOf(key));
++            if (!raw) continue;
++            if (isRepairCandidate(raw as unknown as Record<string, unknown>)) {
++                targets.push(key);
++            }
++        }
++    }
++
++    const total = targets.length;
++    let succeeded = 0;
++    let failed = 0;
++    let processed = 0;
++    let localCandidates: readonly IMusic.IMusicItem[] | null = null;
++
++    const reportProgress = () => {
++        ctx.report({
++            indeterminate: false,
++            current: total === 0 ? 0 : Math.min(total, processed < total ? processed + 1 : total),
++            total,
++            succeeded,
++            failed,
++        });
++    };
++
++    if (total === 0) {
++        return { outcome: 'completed', succeeded: 0, failed: 0 };
++    }
++    reportProgress();
++
++    // ── 阶段二：每批 100 首读取 raw、匹配、暂存并整批写回 ──
++    for (let start = 0; start < total; start += batchSize) {
++        if (signal.aborted) {
++            return { outcome: 'stopped', succeeded, failed };
++        }
++        const batchKeys = targets.slice(start, start + batchSize);
++        const rawItems = await deps.getRawMusicItems(batchKeys);
++        if (signal.aborted) {
++            return { outcome: 'stopped', succeeded, failed };
++        }
++        const rawByKey = mapRawByKey(rawItems);
++
++        if (!localCandidates) {
++            try {
++                localCandidates = await deps.loadLocalCandidates();
++            } catch {
++                localCandidates = [];
++            }
++        }
++        if (signal.aborted) {
++            return { outcome: 'stopped', succeeded, failed };
++        }
++
++        const staged: Array<{ index: number; params: IReplaceMusicSourceParams }> = [];
++        let cursor = 0;
++
++        const advanceProcessed = (failedDelta: number) => {
++            processed++;
++            if (failedDelta) failed += failedDelta;
++            reportProgress();
++        };
++
++        const worker = async () => {
++            while (true) {
++                if (signal.aborted) return;
++                const index = cursor++;
++                if (index >= batchKeys.length) return;
++                const key = batchKeys[index];
++                const raw = rawByKey.get(keyOf(key));
++                if (!raw) {
++                    advanceProcessed(1);
++                    continue;
++                }
++                if (!isRepairCandidate(raw as unknown as Record<string, unknown>)) {
++                    advanceProcessed(0);
++                    continue;
++                }
++
++                const searchDeps: ISourceSearchDeps = {
++                    includeLocal: deps.includeLocal,
++                    localCandidates: localCandidates ?? [],
++                    checkedPlugins: deps.checkedPlugins,
++                    fallbackPlugins: deps.fallbackPlugins,
++                    search: deps.search,
++                    getMediaSource: deps.getMediaSource,
++                    probe: deps.probe,
++                    isStale: () => signal.aborted,
++                };
++
++                try {
++                    const outcome = await raceWithAbort(
++                        findReplacementSource(raw, searchDeps),
++                        signal,
++                    );
++                    if (outcome.aborted) return;
++                    if (signal.aborted) return;
++                    if ('value' in outcome && outcome.value) {
++                        staged.push({
++                            index,
++                            params: {
++                                platform: raw.platform,
++                                id: raw.id,
++                                source: outcome.value.replacement,
++                            },
++                        });
++                        advanceProcessed(0);
++                    } else {
++                        advanceProcessed(1);
++                    }
++                } catch {
++                    if (signal.aborted) return;
++                    advanceProcessed(1);
++                }
++            }
++        };
++
++        await Promise.all(
++            Array.from({ length: Math.min(songConcurrency, batchKeys.length) }, () => worker()),
++        );
++
++        // 已匹配但还没写回的小批：即使已停止也照常提交；写回失败向上抛错终止
++        if (staged.length > 0) {
++            staged.sort((a, b) => a.index - b.index);
++            const params = staged.map((entry) => entry.params);
++            const results = await deps.replaceMusicSourceBatch(params);
++            for (const entry of results) {
++                if (entry.success) succeeded++;
++                else failed++;
++            }
++            ctx.report({ succeeded, failed });
++        }
++
++        if (signal.aborted) {
++            return { outcome: 'stopped', succeeded, failed };
++        }
++    }
++
++    ctx.report({
++        indeterminate: false,
++        current: total,
++        total,
++        succeeded,
++        failed,
++    });
++    return { outcome: 'completed', succeeded, failed };
++}
+diff --git a/src/renderer/mainWindow/core/playlistSourceRepair/testEnv.ts b/src/renderer/mainWindow/core/playlistSourceRepair/testEnv.ts
+new file mode 100644
+index 0000000..228cc7d
+--- /dev/null
++++ b/src/renderer/mainWindow/core/playlistSourceRepair/testEnv.ts
+@@ -0,0 +1,17 @@
++/**
++ * 单测环境：在加载依赖 window/localStorage 的渲染层模块前补齐全局对象。
++ * 通过 map 暴露存储内容，测试里可以直接断言或注入数据。
++ */
++export const testStorage = new Map<string, string>();
++
++const g = globalThis as unknown as Record<string, unknown>;
++g.window = g.window ?? {};
++(globalThis as unknown as Record<string, unknown>).localStorage = {
++    getItem: (key: string) => (testStorage.has(key) ? testStorage.get(key)! : null),
++    setItem: (key: string, value: string) => {
++        testStorage.set(key, value);
++    },
++    removeItem: (key: string) => {
++        testStorage.delete(key);
++    },
++};
+diff --git a/src/renderer/mainWindow/core/songTask/hooks.ts b/src/renderer/mainWindow/core/songTask/hooks.ts
+new file mode 100644
+index 0000000..8e175af
+--- /dev/null
++++ b/src/renderer/mainWindow/core/songTask/hooks.ts
+@@ -0,0 +1,11 @@
++import { useAtomValue } from 'jotai/react';
++import { songTaskAtom, songTaskConflictAtom } from './manager';
++
++/** 订阅当前任务进度/结果；只影响读取它的任务界面组件 */
++export function useSongTaskSnapshot() {
++    return useAtomValue(songTaskAtom);
++}
++
++export function useSongTaskConflict() {
++    return useAtomValue(songTaskConflictAtom);
++}
+diff --git a/src/renderer/mainWindow/core/songTask/index.ts b/src/renderer/mainWindow/core/songTask/index.ts
+new file mode 100644
+index 0000000..a744792
+--- /dev/null
++++ b/src/renderer/mainWindow/core/songTask/index.ts
+@@ -0,0 +1,13 @@
++export { default as songTaskManager } from './manager';
++export { SongTaskManager, songTaskAtom, songTaskConflictAtom } from './manager';
++export type {
++    ISongTaskConflict,
++    ISongTaskContext,
++    ISongTaskDefinition,
++    ISongTaskFinishEvent,
++    ISongTaskProgress,
++    ISongTaskRunResult,
++    ISongTaskSnapshot,
++    SongTaskConflictAction,
++    SongTaskStatus,
++} from './types';
+diff --git a/src/renderer/mainWindow/core/songTask/manager.test.ts b/src/renderer/mainWindow/core/songTask/manager.test.ts
+new file mode 100644
+index 0000000..887d4c5
+--- /dev/null
++++ b/src/renderer/mainWindow/core/songTask/manager.test.ts
+@@ -0,0 +1,242 @@
++/**
++ * 歌曲任务底座：单任务、等待队列、冲突三选一、面板状态与完成事件
++ */
++import { describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import { createStore } from 'jotai';
++import { SongTaskManager, songTaskAtom, songTaskConflictAtom } from './manager';
++import type { ISongTaskDefinition, ISongTaskRunResult, ISongTaskSnapshot } from './types';
++
++function tick(): Promise<void> {
++    return new Promise((resolve) => setTimeout(resolve, 0));
++}
++
++function deferred<T>() {
++    let resolve!: (value: T) => void;
++    const promise = new Promise<T>((r) => {
++        resolve = r;
++    });
++    return { promise, resolve };
++}
++
++const RESULT: ISongTaskRunResult = {
++    outcome: 'completed',
++    succeeded: 1,
++    failed: 0,
++    resultText: 'done',
++};
++
++function makeTask(title: string, run: ISongTaskDefinition['run']): ISongTaskDefinition {
++    return { kind: 'test', title, run };
++}
++
++function createManager() {
++    const store = createStore();
++    return { manager: new SongTaskManager(store), store };
++}
++
++describe('SongTaskManager', () => {
++    it('运行任务并同步快照、进度与结束结果，关闭后清空', async () => {
++        const { manager, store } = createManager();
++        const done = deferred<ISongTaskRunResult>();
++        const events: ISongTaskSnapshot[] = [];
++        manager.onFinished(({ snapshot }) => events.push(snapshot));
++
++        manager.start(
++            makeTask('任务A', async (ctx) => {
++                ctx.report({ indeterminate: false, current: 1, total: 2, succeeded: 0, failed: 0 });
++                return done.promise;
++            }),
++        );
++
++        assert.equal(manager.getSnapshot()?.title, '任务A');
++        assert.equal(manager.getSnapshot()?.status, 'running');
++        assert.equal(manager.getSnapshot()?.panelOpen, true);
++        assert.equal(store.get(songTaskAtom)?.title, '任务A');
++        // 首次 report 已同步进入 atom
++        assert.equal(manager.getSnapshot()?.current, 1);
++        assert.equal(manager.getSnapshot()?.total, 2);
++
++        done.resolve(RESULT);
++        await tick();
++
++        const snapshot = manager.getSnapshot();
++        assert.equal(snapshot?.status, 'completed');
++        assert.equal(snapshot?.resultText, 'done');
++        assert.equal(snapshot?.panelOpen, true);
++        assert.equal(events.length, 1);
++        assert.equal(events[0].status, 'completed');
++        assert.equal(store.get(songTaskAtom)?.status, 'completed');
++
++        manager.dismissResult();
++        assert.equal(manager.getSnapshot(), null);
++        assert.equal(store.get(songTaskAtom), null);
++    });
++
++    it('任务冲突选择等待：当前任务结束后自动执行排队任务', async () => {
++        const { manager, store } = createManager();
++        const first = deferred<ISongTaskRunResult>();
++        const ran: string[] = [];
++
++        manager.start(makeTask('任务A', () => first.promise));
++        const outcome = manager.start(
++            makeTask('任务B', async () => {
++                ran.push('B');
++                return { ...RESULT, resultText: 'B done' };
++            }),
++        );
++
++        assert.equal(outcome, 'conflict');
++        assert.deepEqual(manager.getConflict(), {
++            activeId: manager.getSnapshot()?.id,
++            activeTitle: '任务A',
++            nextTitle: '任务B',
++        });
++        assert.equal(store.get(songTaskConflictAtom)?.nextTitle, '任务B');
++        assert.equal(manager.getSnapshot()?.title, '任务A');
++
++        manager.resolveConflict('wait');
++        assert.equal(manager.getConflict(), null);
++        assert.equal(store.get(songTaskConflictAtom), null);
++        assert.equal(manager.getSnapshot()?.queuedCount, 1);
++        assert.deepEqual(ran, []);
++
++        first.resolve(RESULT);
++        await tick();
++        await tick();
++
++        assert.deepEqual(ran, ['B']);
++        assert.equal(manager.getSnapshot()?.title, '任务B');
++        assert.equal(manager.getSnapshot()?.status, 'completed');
++        assert.equal(manager.getSnapshot()?.resultText, 'B done');
++    });
++
++    it('任务冲突选择取消：不中断当前任务，也不执行新任务', async () => {
++        const { manager } = createManager();
++        const first = deferred<ISongTaskRunResult>();
++        let secondRan = false;
++
++        manager.start(makeTask('任务A', () => first.promise));
++        manager.start(
++            makeTask('任务B', async () => {
++                secondRan = true;
++                return RESULT;
++            }),
++        );
++        manager.resolveConflict('cancel');
++
++        assert.equal(manager.getConflict(), null);
++        assert.equal(manager.getSnapshot()?.queuedCount, 0);
++        first.resolve(RESULT);
++        await tick();
++        await tick();
++
++        assert.equal(secondRan, false);
++        assert.equal(manager.getSnapshot()?.title, '任务A');
++        assert.equal(manager.getSnapshot()?.status, 'completed');
++    });
++
++    it('任务冲突选择确认：中断当前任务并优先执行新任务', async () => {
++        const { manager } = createManager();
++        const events: ISongTaskSnapshot[] = [];
++        manager.onFinished(({ snapshot }) => events.push(snapshot));
++        const bGate = deferred<ISongTaskRunResult>();
++        const cGate = deferred<ISongTaskRunResult>();
++        const order: string[] = [];
++
++        manager.start(
++            makeTask('任务A', async (ctx) => {
++                await new Promise<void>((resolve) => {
++                    if (ctx.signal.aborted) return resolve();
++                    ctx.signal.addEventListener('abort', () => resolve(), { once: true });
++                });
++                return { outcome: 'stopped', succeeded: 0, failed: 0, resultText: 'A stopped' };
++            }),
++        );
++        // 已有一个等待任务，确认新任务后新任务应排到它前面
++        manager.start(
++            makeTask('任务C', async () => {
++                order.push('C');
++                return cGate.promise;
++            }),
++        );
++        manager.resolveConflict('wait');
++        manager.start(
++            makeTask('任务B', async () => {
++                order.push('B');
++                return bGate.promise;
++            }),
++        );
++        manager.resolveConflict('confirm');
++
++        assert.equal(manager.getSnapshot()?.status, 'stopping');
++        await tick();
++        await tick();
++
++        assert.deepEqual(order, ['B']);
++        assert.equal(manager.getSnapshot()?.title, '任务B');
++        assert.equal(manager.getSnapshot()?.status, 'running');
++        assert.equal(events[0].status, 'stopped');
++        assert.equal(events[0].title, '任务A');
++
++        bGate.resolve({ ...RESULT, resultText: 'B done' });
++        await tick();
++        await tick();
++        assert.deepEqual(order, ['B', 'C']);
++        assert.equal(manager.getSnapshot()?.title, '任务C');
++        assert.equal(events[1].title, '任务B');
++        assert.equal(events[1].status, 'completed');
++
++        cGate.resolve({ ...RESULT, resultText: 'C done' });
++        await tick();
++        assert.equal(manager.getSnapshot()?.title, '任务C');
++        assert.equal(manager.getSnapshot()?.status, 'completed');
++    });
++
++    it('最小化/重新打开面板与停止请求', async () => {
++        const { manager } = createManager();
++        const first = deferred<ISongTaskRunResult>();
++        let aborted = false;
++
++        manager.start(
++            makeTask('任务A', async (ctx) => {
++                ctx.signal.addEventListener('abort', () => {
++                    aborted = true;
++                });
++                return first.promise;
++            }),
++        );
++
++        manager.minimizePanel();
++        assert.equal(manager.getSnapshot()?.panelOpen, false);
++        manager.openPanel();
++        assert.equal(manager.getSnapshot()?.panelOpen, true);
++
++        assert.equal(manager.requestStopCurrent(), true);
++        assert.equal(manager.getSnapshot()?.status, 'stopping');
++        assert.equal(aborted, true);
++
++        first.resolve({ outcome: 'stopped', succeeded: 2, failed: 1, resultText: 'stopped' });
++        await tick();
++        assert.equal(manager.getSnapshot()?.status, 'stopped');
++        assert.equal(manager.getSnapshot()?.succeeded, 2);
++    });
++
++    it('任务抛错时进入 failed 并触发结束事件', async () => {
++        const { manager } = createManager();
++        const events: ISongTaskSnapshot[] = [];
++        manager.onFinished(({ snapshot }) => events.push(snapshot));
++
++        manager.start(
++            makeTask('任务A', async () => {
++                throw new Error('writeback failed');
++            }),
++        );
++        await tick();
++
++        assert.equal(manager.getSnapshot()?.status, 'failed');
++        assert.equal(manager.getSnapshot()?.errorText, 'writeback failed');
++        assert.equal(events.length, 1);
++        assert.equal(events[0].status, 'failed');
++    });
++});
+diff --git a/src/renderer/mainWindow/core/songTask/manager.ts b/src/renderer/mainWindow/core/songTask/manager.ts
+new file mode 100644
+index 0000000..e2bf2d0
+--- /dev/null
++++ b/src/renderer/mainWindow/core/songTask/manager.ts
+@@ -0,0 +1,285 @@
++/**
++ * 歌曲任务底座：单任务运行 + FIFO 等待队列 + 冲突三选一 + 全局面板状态。
++ * 任务本身通过 AbortSignal 协作式停止，并在结束前完成自己的收尾（如写回暂存小批）。
++ */
++import { atom, getDefaultStore } from 'jotai';
++import type {
++    ISongTaskConflict,
++    ISongTaskContext,
++    ISongTaskDefinition,
++    ISongTaskFinishEvent,
++    ISongTaskProgress,
++    ISongTaskRunResult,
++    ISongTaskSnapshot,
++    SongTaskConflictAction,
++} from './types';
++
++type Store = ReturnType<typeof getDefaultStore>;
++
++export const songTaskAtom = atom(null as ISongTaskSnapshot | null);
++export const songTaskConflictAtom = atom(null as ISongTaskConflict | null);
++
++interface IQueuedTask {
++    id: string;
++    definition: ISongTaskDefinition;
++    openOnStart: boolean;
++}
++
++interface IActiveTask {
++    task: IQueuedTask;
++    abortController: AbortController;
++}
++
++export class SongTaskManager {
++    private snapshot: ISongTaskSnapshot | null = null;
++    private conflict: ISongTaskConflict | null = null;
++    private pendingConflictTask: IQueuedTask | null = null;
++    private queue: IQueuedTask[] = [];
++    private active: IActiveTask | null = null;
++    private listeners = new Set<(event: ISongTaskFinishEvent) => void>();
++    private sequence = 0;
++
++    constructor(private readonly store: Store = getDefaultStore()) {}
++
++    getSnapshot(): ISongTaskSnapshot | null {
++        return this.snapshot;
++    }
++
++    getConflict(): ISongTaskConflict | null {
++        return this.conflict;
++    }
++
++    isPanelOpen(): boolean {
++        return this.snapshot?.panelOpen ?? false;
++    }
++
++    onFinished(listener: (event: ISongTaskFinishEvent) => void): () => void {
++        this.listeners.add(listener);
++        return () => this.listeners.delete(listener);
++    }
++
++    /** 启动任务；已有任务运行时进入冲突三选一 */
++    start(definition: ISongTaskDefinition): 'started' | 'conflict' {
++        const task = this.createTask(definition, true);
++        if (this.active) {
++            this.pendingConflictTask = task;
++            this.conflict = {
++                activeId: this.active.task.id,
++                activeTitle: this.active.task.definition.title,
++                nextTitle: definition.title,
++            };
++            this.store.set(songTaskConflictAtom, this.conflict);
++            return 'conflict';
++        }
++        this.queue.push(task);
++        this.updateQueuedCount();
++        this.pump();
++        return 'started';
++    }
++
++    resolveConflict(action: SongTaskConflictAction): void {
++        const task = this.pendingConflictTask;
++        if (!task) return;
++        this.pendingConflictTask = null;
++        this.conflict = null;
++        this.store.set(songTaskConflictAtom, null);
++
++        if (action === 'cancel') return;
++
++        task.openOnStart = true;
++        if (action === 'confirm') {
++            if (this.active) {
++                this.queue.unshift(task);
++                this.updateQueuedCount();
++                this.requestStopCurrent();
++            } else {
++                this.queue.push(task);
++                this.updateQueuedCount();
++                this.pump();
++            }
++            return;
++        }
++
++        // 等待执行：排到队尾，当前自然结束后由 pump 自动开始
++        this.queue.push(task);
++        this.updateQueuedCount();
++        if (!this.active) this.pump();
++    }
++
++    /** 请求停止当前任务；任务会在收尾完成后以 stopped 结束 */
++    requestStopCurrent(): boolean {
++        const active = this.active;
++        if (!active) return false;
++        if (!active.abortController.signal.aborted) {
++            if (this.snapshot && this.snapshot.status === 'running') {
++                this.setSnapshot({ ...this.snapshot, status: 'stopping' });
++            }
++            active.abortController.abort();
++        }
++        return true;
++    }
++
++    minimizePanel(): void {
++        if (!this.snapshot || !this.snapshot.panelOpen) return;
++        this.setSnapshot({ ...this.snapshot, panelOpen: false });
++    }
++
++    openPanel(): void {
++        if (!this.snapshot || this.snapshot.panelOpen) return;
++        this.setSnapshot({ ...this.snapshot, panelOpen: true });
++    }
++
++    /** 关闭已完成任务的结果面板；有任务运行时不能关闭当前状态 */
++    dismissResult(): void {
++        if (this.active) return;
++        this.snapshot = null;
++        this.store.set(songTaskAtom, null);
++    }
++
++    private createTask(definition: ISongTaskDefinition, openOnStart: boolean): IQueuedTask {
++        return {
++            id: `song-task-${++this.sequence}`,
++            definition,
++            openOnStart,
++        };
++    }
++
++    private updateQueuedCount(): void {
++        if (!this.snapshot) return;
++        if (this.snapshot.queuedCount === this.queue.length) return;
++        this.setSnapshot({ ...this.snapshot, queuedCount: this.queue.length });
++    }
++
++    private setSnapshot(snapshot: ISongTaskSnapshot): void {
++        this.snapshot = snapshot;
++        this.store.set(songTaskAtom, snapshot);
++    }
++
++    private pump(): void {
++        if (this.active) return;
++        const task = this.queue.shift();
++        if (!task) return;
++
++        const abortController = new AbortController();
++        this.active = { task, abortController };
++        const initial: ISongTaskSnapshot = {
++            id: task.id,
++            kind: task.definition.kind,
++            title: task.definition.title,
++            status: 'running',
++            indeterminate: true,
++            current: 0,
++            total: 0,
++            succeeded: 0,
++            failed: 0,
++            queuedCount: this.queue.length,
++            panelOpen: task.openOnStart ? true : (this.snapshot?.panelOpen ?? true),
++        };
++        this.setSnapshot(initial);
++
++        const ctx: ISongTaskContext = {
++            signal: abortController.signal,
++            report: (progress) => this.report(task.id, progress),
++        };
++
++        task.definition
++            .run(ctx)
++            .then(
++                (result) => this.finish(task, result),
++                (error) => this.finishWithError(task, error),
++            )
++            .finally(() => {
++                if (this.active?.task.id === task.id) this.active = null;
++                this.pump();
++            });
++    }
++
++    private report(taskId: string, progress: ISongTaskProgress): void {
++        if (!this.active || this.active.task.id !== taskId || !this.snapshot) return;
++        const next: ISongTaskSnapshot = {
++            ...this.snapshot,
++            indeterminate: progress.indeterminate ?? this.snapshot.indeterminate,
++            current: progress.current ?? this.snapshot.current,
++            total: progress.total ?? this.snapshot.total,
++            succeeded: progress.succeeded ?? this.snapshot.succeeded,
++            failed: progress.failed ?? this.snapshot.failed,
++        };
++        this.setSnapshot(next);
++    }
++
++    private finish(task: IQueuedTask, result: ISongTaskRunResult): void {
++        if (this.active?.task.id !== task.id) return;
++        const current = this.snapshot;
++        const finished: ISongTaskSnapshot = {
++            ...(current ?? {
++                id: task.id,
++                kind: task.definition.kind,
++                title: task.definition.title,
++                indeterminate: false,
++                current: 0,
++                total: 0,
++                queuedCount: 0,
++                panelOpen: true,
++                status: 'completed',
++                succeeded: 0,
++                failed: 0,
++            }),
++            id: task.id,
++            kind: task.definition.kind,
++            title: task.definition.title,
++            status: result.outcome === 'stopped' ? 'stopped' : 'completed',
++            indeterminate: false,
++            succeeded: result.succeeded,
++            failed: result.failed,
++            queuedCount: this.queue.length,
++            resultText: result.resultText,
++            errorText: undefined,
++        };
++        this.setSnapshot(finished);
++        this.active = null;
++        this.emitFinished(finished);
++    }
++
++    private finishWithError(task: IQueuedTask, error: unknown): void {
++        if (this.active?.task.id !== task.id) return;
++        const current = this.snapshot;
++        const finished: ISongTaskSnapshot = {
++            ...(current ?? {
++                id: task.id,
++                kind: task.definition.kind,
++                title: task.definition.title,
++                indeterminate: false,
++                current: 0,
++                total: 0,
++                queuedCount: 0,
++                panelOpen: true,
++                status: 'failed',
++                succeeded: 0,
++                failed: 0,
++            }),
++            id: task.id,
++            kind: task.definition.kind,
++            title: task.definition.title,
++            status: 'failed',
++            indeterminate: false,
++            queuedCount: this.queue.length,
++            errorText: error instanceof Error ? error.message : String(error),
++        };
++        this.setSnapshot(finished);
++        this.active = null;
++        this.emitFinished(finished);
++    }
++
++    private emitFinished(snapshot: ISongTaskSnapshot): void {
++        for (const listener of this.listeners) {
++            try {
++                listener({ snapshot });
++            } catch (error) {
++                console.error('[songTask] finish listener error:', error);
++            }
++        }
++    }
++}
++
++const songTaskManager = new SongTaskManager();
++export default songTaskManager;
+diff --git a/src/renderer/mainWindow/core/songTask/types.ts b/src/renderer/mainWindow/core/songTask/types.ts
+new file mode 100644
+index 0000000..79db4e8
+--- /dev/null
++++ b/src/renderer/mainWindow/core/songTask/types.ts
+@@ -0,0 +1,57 @@
++/** 歌曲任务的运行状态 */
++export type SongTaskStatus = 'running' | 'stopping' | 'completed' | 'stopped' | 'failed';
++
++export interface ISongTaskProgress {
++    indeterminate?: boolean;
++    current?: number;
++    total?: number;
++    succeeded?: number;
++    failed?: number;
++}
++
++export interface ISongTaskRunResult {
++    outcome: 'completed' | 'stopped';
++    succeeded: number;
++    failed: number;
++    /** 当前语言下的结果摘要，后台完成/停止时直接用于 Toast */
++    resultText: string;
++}
++
++export interface ISongTaskContext {
++    signal: AbortSignal;
++    report(progress: ISongTaskProgress): void;
++}
++
++export interface ISongTaskDefinition {
++    kind: string;
++    title: string;
++    run(ctx: ISongTaskContext): Promise<ISongTaskRunResult>;
++}
++
++export interface ISongTaskSnapshot {
++    id: string;
++    kind: string;
++    title: string;
++    status: SongTaskStatus;
++    indeterminate: boolean;
++    current: number;
++    total: number;
++    succeeded: number;
++    failed: number;
++    queuedCount: number;
++    panelOpen: boolean;
++    resultText?: string;
++    errorText?: string;
++}
++
++export interface ISongTaskConflict {
++    activeId: string;
++    activeTitle: string;
++    nextTitle: string;
++}
++
++export interface ISongTaskFinishEvent {
++    snapshot: ISongTaskSnapshot;
++}
++
++export type SongTaskConflictAction = 'confirm' | 'cancel' | 'wait';
+diff --git a/src/renderer/mainWindow/pages/LocalPlaylistPage/index.tsx b/src/renderer/mainWindow/pages/LocalPlaylistPage/index.tsx
+index d9f1ad2..715ff14 100644
+--- a/src/renderer/mainWindow/pages/LocalPlaylistPage/index.tsx
++++ b/src/renderer/mainWindow/pages/LocalPlaylistPage/index.tsx
+@@ -8,7 +8,7 @@ import {
+ } from 'react';
+ import { useNavigate, useParams } from 'react-router';
+ import { useTranslation } from 'react-i18next';
+-import { Heart, ListMusic, FolderPlus } from 'lucide-react';
++import { Heart, ListMusic, FolderPlus, MoreHorizontal } from 'lucide-react';
+ import { RequestStatus } from '@common/constant';
+ import { isSameMedia } from '@common/mediaKey';
+ import appConfig from '@infra/appConfig/renderer';
+@@ -262,6 +262,22 @@ export default function LocalPlaylistPage() {
+                     >
+                         {t('playlist.add_to_sheet_menu')}
+                     </Button>
++                    <Button
++                        variant="secondary"
++                        size="md"
++                        icon={<MoreHorizontal size={16} />}
++                        onClick={(e) => {
++                            if (!id) return;
++                            const rect = e.currentTarget.getBoundingClientRect();
++                            showContextMenu(
++                                'LocalPlaylistActionMenu',
++                                { x: rect.left, y: rect.bottom + 4 },
++                                { playlistId: id },
++                            );
++                        }}
++                    >
++                        {t('common.operation')}
++                    </Button>
+                 </SongToolbar>
+             </div>
+ 
+diff --git a/src/types/infra/playlist/index.d.ts b/src/types/infra/playlist/index.d.ts
+index e82b0c3..d6073f7 100644
+--- a/src/types/infra/playlist/index.d.ts
++++ b/src/types/infra/playlist/index.d.ts
+@@ -138,6 +138,10 @@ export interface IReplaceMusicSourceResult {
+     merged: boolean;
+ }
+ 
++/** 批量写回单条结果：探测失败会返回 success=false，写库失败直接抛错 */
++export type IReplaceMusicSourceBatchResultItem =
++    { success: true; result: IReplaceMusicSourceResult } | { success: false; error: string };
++
+ /** 歌曲音源写回成功后的渲染层事件 */
+ export interface IMusicSourceChangedEvent {
+     from: IMedia.IMediaBase;
+-- 
+2.56.1.windows.2
+

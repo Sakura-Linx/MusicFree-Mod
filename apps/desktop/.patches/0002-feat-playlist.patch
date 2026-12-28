@@ -1,0 +1,1843 @@
+From 535bcca74891394ad19977710ec60b11cba72917 Mon Sep 17 00:00:00 2001
+From: Local <local@example.com>
+Date: Sun, 27 Dec 2026 09:54:20 +0800
+Subject: [PATCH 2/3] =?UTF-8?q?feat(playlist):=20=E6=94=AF=E6=8C=81?=
+ =?UTF-8?q?=E5=8D=95=E6=9B=B2=E6=9B=B4=E6=8D=A2=E9=9F=B3=E6=BA=90=E4=B8=8E?=
+ =?UTF-8?q?=E5=BE=85=E5=8C=B9=E9=85=8D=E6=92=AD=E6=94=BE=E5=9B=9E=E5=86=99?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ CHANGELOG.md                                  |   4 +
+ res/lang/en-US.json                           |   7 +-
+ res/lang/zh-CN.json                           |   7 +-
+ res/lang/zh-TW.json                           |   7 +-
+ src/infra/playlist/common/constant.ts         |   1 +
+ src/infra/playlist/main/index.ts              |   2 +
+ src/infra/playlist/main/probePlayableUrl.ts   |  73 +++++
+ src/infra/playlist/main/queries.ts            |  35 ++
+ src/infra/playlist/main/replaceMusicSource.ts | 303 ++++++++++++++++++
+ src/infra/playlist/preload/index.ts           |   4 +
+ src/infra/playlist/renderer/index.ts          |  22 ++
+ .../business/contextMenus/MusicItemMenu.tsx   |  11 +
+ .../modals/ChangeSourceModal/index.scss       | 107 +++++++
+ .../modals/ChangeSourceModal/index.tsx        | 249 ++++++++++++++
+ .../components/business/modals/registry.ts    |   2 +
+ .../mainWindow/core/trackPlayer/index.ts      |  57 +++-
+ .../trackPlayer/pendingSourceWriteBack.ts     | 108 +++++++
+ .../mainWindow/core/trackPlayer/playQueue.ts  |  60 ++++
+ .../core/trackPlayer/playbackSource.ts        |   6 +-
+ .../resolveSourcePreferLocal.test.ts          |  29 +-
+ .../trackPlayer/resolveSourcePreferLocal.ts   |  16 +-
+ .../core/trackPlayer/similarSource.test.ts    |  35 +-
+ .../core/trackPlayer/similarSource.ts         |  24 +-
+ .../mainWindow/core/trackPlayer/types.ts      |  13 +
+ src/types/infra/playlist/index.d.ts           |  41 +++
+ 25 files changed, 1170 insertions(+), 53 deletions(-)
+ create mode 100644 src/infra/playlist/main/probePlayableUrl.ts
+ create mode 100644 src/infra/playlist/main/replaceMusicSource.ts
+ create mode 100644 src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.scss
+ create mode 100644 src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.tsx
+ create mode 100644 src/renderer/mainWindow/core/trackPlayer/pendingSourceWriteBack.ts
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bc5e706..4929b9e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
+ ### 新增
+ 
+ - 支持在音效设置里调高音量（[#780](https://github.com/maotoumao/MusicFree/discussions/780)）
++- 支持在歌曲右键菜单更换音源
++- 待匹配歌曲播放成功后自动恢复为可用音源
+ 
+ ### 变更
+ 
+@@ -51,6 +53,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
+ ### Added
+ 
+ - You can now boost the volume in Sound Effects ([#780](https://github.com/maotoumao/MusicFree/discussions/780))
++- You can now change the source of a single song from its context menu
++- Pending songs become playable automatically after playing successfully
+ 
+ ### Changed
+ 
+diff --git a/res/lang/en-US.json b/res/lang/en-US.json
+index a483c78..cc9243a 100644
+--- a/res/lang/en-US.json
++++ b/res/lang/en-US.json
+@@ -216,7 +216,12 @@
+         "fans": "fans",
+         "works_count": "{{count}} songs",
+         "copy_failed": "Copy failed",
+-        "pending_match": "Pending match"
++        "pending_match": "Pending match",
++        "change_source": "Change Source",
++        "change_source_no_plugin": "No plugins support changing source",
++        "change_source_no_result": "No related songs found",
++        "change_source_success": "Source changed successfully",
++        "change_source_failed": "Failed to change source"
+     },
+     "plugin": {
+         "prop_user_variable": "User Variable",
+diff --git a/res/lang/zh-CN.json b/res/lang/zh-CN.json
+index b0f63d3..6634376 100644
+--- a/res/lang/zh-CN.json
++++ b/res/lang/zh-CN.json
+@@ -216,7 +216,12 @@
+         "fans": "粉丝",
+         "works_count": "{{count}} 首歌曲",
+         "copy_failed": "复制失败",
+-        "pending_match": "待匹配"
++        "pending_match": "待匹配",
++        "change_source": "更换音源",
++        "change_source_no_plugin": "没有支持换源的插件",
++        "change_source_no_result": "未找到相关歌曲",
++        "change_source_success": "音源更换成功",
++        "change_source_failed": "更换音源失败"
+     },
+     "plugin": {
+         "prop_user_variable": "用户变量",
+diff --git a/res/lang/zh-TW.json b/res/lang/zh-TW.json
+index 539488f..cdba038 100644
+--- a/res/lang/zh-TW.json
++++ b/res/lang/zh-TW.json
+@@ -216,7 +216,12 @@
+         "fans": "粉絲",
+         "works_count": "{{count}} 首歌曲",
+         "copy_failed": "複製失敗",
+-        "pending_match": "待匹配"
++        "pending_match": "待匹配",
++        "change_source": "更換音源",
++        "change_source_no_plugin": "沒有支援更換音源的插件",
++        "change_source_no_result": "未找到相關歌曲",
++        "change_source_success": "音源更換成功",
++        "change_source_failed": "更換音源失敗"
+     },
+     "plugin": {
+         "prop_user_variable": "用戶變量",
+diff --git a/src/infra/playlist/common/constant.ts b/src/infra/playlist/common/constant.ts
+index fc3a911..27970c1 100644
+--- a/src/infra/playlist/common/constant.ts
++++ b/src/infra/playlist/common/constant.ts
+@@ -50,6 +50,7 @@ export const IPC = {
+     UPDATE_MUSIC_ORDER: '@infra/playlist/update-music-order',
+     GET_RAW_MUSIC_ITEM: '@infra/playlist/get-raw-music-item',
+     GET_RAW_MUSIC_ITEMS: '@infra/playlist/get-raw-music-items',
++    REPLACE_MUSIC_SOURCE: '@infra/playlist/replace-music-source',
+ 
+     // ─── 星标远程歌单 ───
+     GET_STARRED_PLAYLISTS: '@infra/playlist/get-starred-playlists',
+diff --git a/src/infra/playlist/main/index.ts b/src/infra/playlist/main/index.ts
+index 8b363aa..fffb35b 100644
+--- a/src/infra/playlist/main/index.ts
++++ b/src/infra/playlist/main/index.ts
+@@ -33,6 +33,7 @@ import {
+ import { createQueries, type IPlaylistQueries } from './queries';
+ import { registerLegacyOrderFix } from './legacyOrderFix';
+ import { registerPlaylistOrder } from './playlistOrder';
++import { registerReplaceMusicSource } from './replaceMusicSource';
+ import { musicItemArtwork, musicItemRaw, withShownArtwork } from '@common/musicItemToSlim';
+ import { safeStringify, safeParse } from '@common/safeSerialize';
+ import type { IBackupProvider, IBackupPlaylist, RestoreMode } from '@appTypes/infra/backup';
+@@ -522,6 +523,7 @@ class PlaylistManager {
+             this.queries.deleteStarredPlaylist.run({ platform, id });
+         });
+         registerPlaylistOrder(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
++        registerReplaceMusicSource(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
+ 
+         // ─── 播放队列 ────────────────────────
+ 
+diff --git a/src/infra/playlist/main/probePlayableUrl.ts b/src/infra/playlist/main/probePlayableUrl.ts
+new file mode 100644
+index 0000000..d44f942
+--- /dev/null
++++ b/src/infra/playlist/main/probePlayableUrl.ts
+@@ -0,0 +1,73 @@
++/**
++ * 探测音源地址是否可播放（写回前校验，不下载完整内容）。
++ * - http/https：Range bytes=0-1，6 秒超时，接受 200/206，拿到响应头即销毁流
++ * - file:：校验本地文件存在且为普通文件
++ * - 空地址 / 未知协议 / 请求失败：抛错
++ */
++import axios from 'axios';
++import fsp from 'fs/promises';
++import type { IncomingMessage } from 'http';
++import { fileURLToPath } from 'url';
++
++const PROBE_TIMEOUT_MS = 6000;
++
++export async function probePlayableUrl(input: string): Promise<void> {
++    const url = typeof input === 'string' ? input.trim() : '';
++    if (!url) throw new Error('Empty media url');
++
++    let parsed: URL;
++    try {
++        parsed = new URL(url);
++    } catch {
++        throw new Error('Invalid media url');
++    }
++
++    if (parsed.protocol === 'file:') {
++        let filePath: string;
++        try {
++            filePath = fileURLToPath(parsed);
++        } catch {
++            throw new Error('Invalid file url');
++        }
++        let stat: Awaited<ReturnType<typeof fsp.stat>>;
++        try {
++            stat = await fsp.stat(filePath);
++        } catch {
++            throw new Error('Local media file not found');
++        }
++        if (!stat.isFile()) throw new Error('Local media path is not a file');
++        return;
++    }
++
++    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
++        throw new Error(`Unsupported media url protocol: ${parsed.protocol}`);
++    }
++
++    let stream: IncomingMessage | undefined;
++    try {
++        const response = await axios.request<IncomingMessage>({
++            method: 'GET',
++            url,
++            headers: {
++                Range: 'bytes=0-1',
++                'Accept-Encoding': 'identity',
++            },
++            responseType: 'stream',
++            decompress: false,
++            timeout: PROBE_TIMEOUT_MS,
++            validateStatus: (status) => status === 200 || status === 206,
++            // 已配置全局代理时不让 axios 再自行读取代理环境变量
++            proxy: axios.defaults.httpAgent ? false : undefined,
++        });
++        stream = response.data;
++    } catch (error: any) {
++        error?.response?.data?.destroy?.();
++        const status = error?.response?.status;
++        if (typeof status === 'number') {
++            throw new Error(`Media url responded with status ${status}`);
++        }
++        throw error instanceof Error ? error : new Error(String(error));
++    } finally {
++        stream?.destroy?.();
++    }
++}
+diff --git a/src/infra/playlist/main/queries.ts b/src/infra/playlist/main/queries.ts
+index 674e04a..0131187 100644
+--- a/src/infra/playlist/main/queries.ts
++++ b/src/infra/playlist/main/queries.ts
+@@ -227,6 +227,41 @@ export function createLegacyOrderQueries(db: Database.Database) {
+     };
+ }
+ 
++/** 统一写回音源（见 replaceMusicSource）用到的查询，用到时再编译 */
++export function createReplaceSourceQueries(db: Database.Database) {
++    return {
++        /** 写入写回后的歌曲行（覆盖展示列与 raw） */
++        upsertReplacedMusicItem: db.prepare(`
++            INSERT INTO music_items (platform, id, title, artist, album, duration, artwork, raw)
++            VALUES (@platform, @id, @title, @artist, @album, @duration, @artwork, @raw)
++            ON CONFLICT(platform, id) DO UPDATE SET
++                title = excluded.title,
++                artist = excluded.artist,
++                album = excluded.album,
++                duration = excluded.duration,
++                artwork = excluded.artwork,
++                raw = excluded.raw
++        `),
++
++        /** 把旧歌曲在各歌单（含播放队列）里的关联迁移到新标识 */
++        moveRelations: db.prepare(`
++            INSERT OR IGNORE INTO sheet_music_relation (sheet_id, platform, music_id, sort_order, added_at)
++            SELECT sheet_id, @newPlatform, @newId, sort_order, added_at
++            FROM sheet_music_relation
++            WHERE platform = @oldPlatform AND music_id = @oldId
++        `),
++
++        deleteRelations: db.prepare(`
++            DELETE FROM sheet_music_relation
++            WHERE platform = @oldPlatform AND music_id = @oldId
++        `),
++
++        deleteMusicItem: db.prepare(`
++            DELETE FROM music_items WHERE platform = @platform AND id = @id
++        `),
++    };
++}
++
+ /** 侧栏拖动排序（见 playlistOrder）用到的查询，用到时再编译。收藏歌单的排序复用 getAllStarredPlaylists / updateStarredOrder */
+ export function createPlaylistOrderQueries(db: Database.Database) {
+     return {
+diff --git a/src/infra/playlist/main/replaceMusicSource.ts b/src/infra/playlist/main/replaceMusicSource.ts
+new file mode 100644
+index 0000000..ba213da
+--- /dev/null
++++ b/src/infra/playlist/main/replaceMusicSource.ts
+@@ -0,0 +1,303 @@
++/**
++ * playlist — 统一写回接口（主进程部分）
++ *
++ * 把一首歌写成有效音源状态：可在原标识上补齐音源，也可迁移到新来源标识。
++ * - 先校验原行/目标行并做幂等短路，再在事务外探测新音源可播放（网络请求不能放进同步事务）
++ * - 事务内二次校验后合并展示列与 raw（保留扩展字段、清理 pending），迁移全部歌单关系（含播放队列）
++ * - 不同标识且目标已存在时合并到目标，避免重复行和主键冲突
++ * - 提交后清理孤儿并广播 internal 事件，失败回滚并向上抛错
++ */
++import { ipcMain } from 'electron';
++import type Database from 'better-sqlite3';
++import { safeParse, safeStringify } from '@common/safeSerialize';
++import type { IMusicItemSlim, IReplaceMusicSourceResult } from '@appTypes/infra/playlist';
++import { IPC, type IPlaylistEvent } from '../common/constant';
++import { probePlayableUrl } from './probePlayableUrl';
++import { createReplaceSourceQueries, type IPlaylistQueries } from './queries';
++
++interface IStoredMusicRow {
++    platform: string;
++    id: string;
++    title: string | null;
++    artist: string | null;
++    album: string | null;
++    duration: number | null;
++    artwork: string | null;
++    raw: string | null;
++}
++
++interface INormalizedReplaceParams {
++    oldPlatform: string;
++    oldId: string;
++    newPlatform: string;
++    newId: string;
++    source: Record<string, unknown>;
++    sourceUrl: string;
++}
++
++function toPlatform(value: unknown): string | null {
++    return typeof value === 'string' && value.trim() !== '' ? value : null;
++}
++
++function toId(value: unknown): string | null {
++    if (typeof value === 'string') return value.trim() !== '' ? value : null;
++    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
++    return null;
++}
++
++function toText(value: unknown): string | null {
++    if (typeof value === 'string') return value.trim() !== '' ? value : null;
++    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
++    return null;
++}
++
++function toDuration(value: unknown, requirePositive = false): number | null {
++    const duration =
++        typeof value === 'number'
++            ? value
++            : typeof value === 'string' && value.trim() !== ''
++              ? Number(value)
++              : NaN;
++    if (!Number.isFinite(duration)) return null;
++    if (requirePositive && duration <= 0) return null;
++    return duration;
++}
++
++function pickSourceUrl(source: Record<string, unknown>): string | null {
++    const direct = typeof source.url === 'string' ? source.url.trim() : '';
++    if (direct) return direct;
++    const sourceMap = source.source;
++    if (!sourceMap || typeof sourceMap !== 'object' || Array.isArray(sourceMap)) return null;
++    for (const entry of Object.values(sourceMap as Record<string, unknown>)) {
++        if (!entry || typeof entry !== 'object') continue;
++        const url = (entry as Record<string, unknown>).url;
++        if (typeof url === 'string' && url.trim() !== '') return url.trim();
++    }
++    return null;
++}
++
++function normalizeParams(input: unknown): INormalizedReplaceParams {
++    if (!input || typeof input !== 'object' || Array.isArray(input)) {
++        throw new Error('Invalid replace music source params');
++    }
++    const params = input as Record<string, unknown>;
++    const oldPlatform = toPlatform(params.platform);
++    const oldId = toId(params.id);
++    if (!oldPlatform || !oldId) throw new Error('Invalid original music identity');
++
++    const rawSource = params.source;
++    if (!rawSource || typeof rawSource !== 'object' || Array.isArray(rawSource)) {
++        throw new Error('Invalid new music source');
++    }
++    const source = { ...(rawSource as Record<string, unknown>) };
++    const newPlatform = toPlatform(source.platform);
++    const newId = toId(source.id);
++    if (!newPlatform || !newId) throw new Error('Invalid new music identity');
++    const sourceUrl = pickSourceUrl(source);
++    if (!sourceUrl) throw new Error('Missing playable media url');
++
++    return { oldPlatform, oldId, newPlatform, newId, source, sourceUrl };
++}
++
++function parseRaw(raw: string | null): Record<string, unknown> {
++    const parsed = raw ? safeParse<unknown>(raw) : null;
++    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
++        ? (parsed as Record<string, unknown>)
++        : {};
++}
++
++function isPendingRow(row: IStoredMusicRow): boolean {
++    return parseRaw(row.raw).pending === true;
++}
++
++function artworkOf(row: IStoredMusicRow | undefined, raw: Record<string, unknown>): string | null {
++    if (row && typeof row.artwork === 'string') return row.artwork;
++    return typeof raw.artwork === 'string' ? raw.artwork : null;
++}
++
++/**
++ * 合并原歌曲、新来源（以及已存在的目标歌曲）为最终写库行：
++ * - 原 title / artist 保留，仅原值为空时用新来源补
++ * - album / duration / artwork 新来源非空值优先，缺失时保留原值（目标已有也作兜底）
++ * - url / source 与待匹配标记随新来源同步，扩展字段保留
++ */
++function mergeReplacedRow(
++    oldRow: IStoredMusicRow,
++    params: INormalizedReplaceParams,
++    targetRow?: IStoredMusicRow,
++): IStoredMusicRow {
++    const oldRaw = parseRaw(oldRow.raw);
++    const targetRaw = targetRow ? parseRaw(targetRow.raw) : {};
++    const newRaw = params.source;
++    const mergedRaw: Record<string, unknown> = { ...targetRaw, ...oldRaw, ...newRaw };
++
++    const oldTitle = toText(oldRow.title) ?? toText(oldRaw.title);
++    const newTitle = toText(newRaw.title);
++    const targetTitle = targetRow ? (toText(targetRow.title) ?? toText(targetRaw.title)) : null;
++    const title = oldTitle ?? newTitle ?? targetTitle ?? '';
++
++    const oldArtist = toText(oldRow.artist) ?? toText(oldRaw.artist);
++    const newArtist = toText(newRaw.artist);
++    const targetArtist = targetRow ? (toText(targetRow.artist) ?? toText(targetRaw.artist)) : null;
++    const artist = oldArtist ?? newArtist ?? targetArtist ?? '';
++
++    const oldAlbum = toText(oldRow.album) ?? toText(oldRaw.album);
++    const newAlbum = toText(newRaw.album);
++    const targetAlbum = targetRow ? (toText(targetRow.album) ?? toText(targetRaw.album)) : null;
++    const album = newAlbum ?? oldAlbum ?? targetAlbum ?? '';
++
++    const oldDuration = toDuration(oldRow.duration ?? oldRaw.duration);
++    const newDuration = toDuration(newRaw.duration, true);
++    const targetDuration = targetRow ? toDuration(targetRow.duration ?? targetRaw.duration) : null;
++    const duration = newDuration ?? oldDuration ?? targetDuration;
++
++    const oldArtwork = artworkOf(oldRow, oldRaw);
++    const newArtwork =
++        typeof newRaw.artwork === 'string' && newRaw.artwork.trim() !== '' ? newRaw.artwork : null;
++    const targetArtwork = targetRow
++        ? artworkOf(
++              targetRow,
++              typeof targetRaw.artwork === 'string' ? { artwork: targetRaw.artwork } : {},
++          )
++        : null;
++    const artwork = newArtwork ?? oldArtwork ?? targetArtwork;
++
++    mergedRaw.platform = params.newPlatform;
++    mergedRaw.id = params.newId;
++    mergedRaw.title = title;
++    if (artist) mergedRaw.artist = artist;
++    else delete mergedRaw.artist;
++    if (album) mergedRaw.album = album;
++    else delete mergedRaw.album;
++    if (duration !== null) mergedRaw.duration = duration;
++    else delete mergedRaw.duration;
++    if (artwork !== null) mergedRaw.artwork = artwork;
++    else delete mergedRaw.artwork;
++    mergedRaw.url = params.sourceUrl;
++    if (
++        newRaw.source &&
++        typeof newRaw.source === 'object' &&
++        !Array.isArray(newRaw.source) &&
++        Object.keys(newRaw.source as Record<string, unknown>).length > 0
++    ) {
++        mergedRaw.source = newRaw.source;
++    } else if (oldRow.platform !== params.newPlatform || String(oldRow.id) !== params.newId) {
++        // 换到新身份时旧来源的内嵌音源不再适用；同身份只清 pending 时保留
++        delete mergedRaw.source;
++    }
++    delete mergedRaw.pending;
++
++    return {
++        platform: params.newPlatform,
++        id: params.newId,
++        title,
++        artist,
++        album,
++        duration,
++        artwork,
++        raw: safeStringify(mergedRaw),
++    };
++}
++
++function toSlimRow(row: IStoredMusicRow): IMusicItemSlim {
++    return {
++        platform: row.platform,
++        id: row.id,
++        title: row.title ?? '',
++        artist: row.artist ?? '',
++        album: row.album ?? '',
++        duration: row.duration ?? null,
++        artwork: row.artwork ?? null,
++    };
++}
++
++export function registerReplaceMusicSource(
++    database: { getDatabase(): Database.Database },
++    queries: IPlaylistQueries,
++    broadcast: (event: IPlaylistEvent) => void,
++): void {
++    let replaceQueries: ReturnType<typeof createReplaceSourceQueries> | null = null;
++
++    ipcMain.handle(
++        IPC.REPLACE_MUSIC_SOURCE,
++        async (_evt, rawParams: unknown): Promise<IReplaceMusicSourceResult> => {
++            const params = normalizeParams(rawParams);
++            const db = database.getDatabase();
++            replaceQueries ??= createReplaceSourceQueries(db);
++            const q = replaceQueries;
++            const from = { platform: params.oldPlatform, id: params.oldId };
++            const to = { platform: params.newPlatform, id: params.newId };
++
++            // 幂等：原行已不在且目标已有可用音源时直接成功，不再重复探测/写入
++            const originalRow = queries.getMusicItemRow.get(from.platform, from.id) as
++                IStoredMusicRow | undefined;
++            if (!originalRow) {
++                const targetRow = queries.getMusicItemRow.get(to.platform, to.id) as
++                    IStoredMusicRow | undefined;
++                if (!targetRow) throw new Error('Original music item not found');
++                if (!isPendingRow(targetRow)) {
++                    return { item: toSlimRow(targetRow), from, to, merged: true };
++                }
++            }
++
++            // 网络/文件探测放在事务外；better-sqlite3 的事务回调必须同步
++            await probePlayableUrl(params.sourceUrl);
++
++            let finalRow: IStoredMusicRow | null = null;
++            let wrote = false;
++            let merged = false;
++
++            db.transaction(() => {
++                const oldRow = queries.getMusicItemRow.get(from.platform, from.id) as
++                    IStoredMusicRow | undefined;
++                const targetRow = queries.getMusicItemRow.get(to.platform, to.id) as
++                    IStoredMusicRow | undefined;
++                const sameKey = from.platform === to.platform && from.id === to.id;
++
++                if (!oldRow) {
++                    if (!targetRow) throw new Error('Original music item not found');
++                    if (!isPendingRow(targetRow)) {
++                        finalRow = targetRow;
++                        merged = true;
++                        return;
++                    }
++                    const mergedRow = mergeReplacedRow(targetRow, params);
++                    q.upsertReplacedMusicItem.run(mergedRow);
++                    finalRow = mergedRow;
++                    wrote = true;
++                    merged = true;
++                    return;
++                }
++
++                const extraTarget = sameKey ? undefined : targetRow;
++                const mergedRow = mergeReplacedRow(oldRow, params, extraTarget);
++                q.upsertReplacedMusicItem.run(mergedRow);
++                if (!sameKey) {
++                    q.moveRelations.run({
++                        oldPlatform: from.platform,
++                        oldId: from.id,
++                        newPlatform: to.platform,
++                        newId: to.id,
++                    });
++                    q.deleteRelations.run({ oldPlatform: from.platform, oldId: from.id });
++                    q.deleteMusicItem.run({ platform: from.platform, id: from.id });
++                }
++                finalRow = mergedRow;
++                wrote = true;
++                merged = !sameKey && !!targetRow;
++            })();
++
++            if (!finalRow) throw new Error('Failed to replace music source');
++            if (wrote) {
++                queries.cleanOrphanMusic.run();
++                broadcast({ origin: 'internal' });
++            }
++            return {
++                item: toSlimRow(finalRow as IStoredMusicRow),
++                from,
++                to,
++                merged,
++            };
++        },
++    );
++}
+diff --git a/src/infra/playlist/preload/index.ts b/src/infra/playlist/preload/index.ts
+index b70c073..7c99dbe 100644
+--- a/src/infra/playlist/preload/index.ts
++++ b/src/infra/playlist/preload/index.ts
+@@ -11,6 +11,8 @@ import type {
+     IUpdatePlaylistParams,
+     IMusicItemSlim,
+     IAddMusicOptions,
++    IReplaceMusicSourceParams,
++    IReplaceMusicSourceResult,
+ } from '@appTypes/infra/playlist';
+ import { IPC, CONTEXT_BRIDGE_KEY, type IPlaylistEvent } from '../common/constant';
+ import './legacyOrderFix';
+@@ -45,6 +47,8 @@ const mod = {
+         ipcRenderer.invoke(IPC.GET_RAW_MUSIC_ITEM, platform, id),
+     getRawMusicItems: (keys: IMedia.IMediaBase[]) =>
+         ipcRenderer.invoke(IPC.GET_RAW_MUSIC_ITEMS, keys),
++    replaceMusicSource: (params: IReplaceMusicSourceParams): Promise<IReplaceMusicSourceResult> =>
++        ipcRenderer.invoke(IPC.REPLACE_MUSIC_SOURCE, params),
+ 
+     // ─── 星标远程歌单 ───
+     getStarredPlaylists: () => ipcRenderer.invoke(IPC.GET_STARRED_PLAYLISTS),
+diff --git a/src/infra/playlist/renderer/index.ts b/src/infra/playlist/renderer/index.ts
+index 7db1c67..b67fc08 100644
+--- a/src/infra/playlist/renderer/index.ts
++++ b/src/infra/playlist/renderer/index.ts
+@@ -21,6 +21,9 @@ import type {
+     IStarredPlaylistItem,
+     IAddMusicResult,
+     IAddMusicOptions,
++    IReplaceMusicSourceParams,
++    IReplaceMusicSourceResult,
++    IMusicSourceChangedEvent,
+ } from '@appTypes/infra/playlist';
+ 
+ import { compositeKey } from '@common/mediaKey';
+@@ -52,6 +55,7 @@ interface IMod {
+     updateMusicOrder(playlistId: string, orderedKeys: IMedia.IMediaBase[]): Promise<void>;
+     getRawMusicItem(platform: string, id: string): Promise<IMusic.IMusicItem | null>;
+     getRawMusicItems(keys: IMedia.IMediaBase[]): Promise<IMusic.IMusicItem[]>;
++    replaceMusicSource(params: IReplaceMusicSourceParams): Promise<IReplaceMusicSourceResult>;
+     getStarredPlaylists(): Promise<IStarredPlaylistItem[]>;
+     starPlaylist(playlist: IMusic.IPlaylistItem): Promise<void>;
+     unstarPlaylist(platform: string, id: string): Promise<void>;
+@@ -104,6 +108,7 @@ interface IRendererEvents {
+     error: (e: Error) => void;
+     favoriteChange: () => void;
+     starredChange: () => void;
++    sourceChanged: (event: IMusicSourceChangedEvent) => void;
+ }
+ 
+ /**
+@@ -495,6 +500,23 @@ class PlaylistRenderer {
+         return mod.getRawMusicItems(keys);
+     }
+ 
++    /** 统一写回音源：成功后刷新当前歌单与收藏缓存，并广播渲染层 sourceChanged 事件 */
++    async replaceMusicSource(
++        params: IReplaceMusicSourceParams,
++    ): Promise<IReplaceMusicSourceResult> {
++        const result = await mod.replaceMusicSource(params);
++        await this.reloadState().catch((e) => {
++            this.events.emit('error', e instanceof Error ? e : new Error(String(e)));
++        });
++        this.events.emit('sourceChanged', {
++            from: result.from,
++            to: result.to,
++            item: result.item,
++            oldPlatform: result.from.platform,
++        });
++        return result;
++    }
++
+     // ─── 星标远程歌单 ───
+     // TODO [P2]: 乐观更新 — 先同步更新 starredIdSet + starredPlaylistsAtom，再异步写 DB，
+     //            失败时回滚（与 favorite 路径一致）。当前实现等待两次 IPC 后才更新 UI。
+diff --git a/src/renderer/mainWindow/components/business/contextMenus/MusicItemMenu.tsx b/src/renderer/mainWindow/components/business/contextMenus/MusicItemMenu.tsx
+index 1c4ef5c..7985100 100644
+--- a/src/renderer/mainWindow/components/business/contextMenus/MusicItemMenu.tsx
++++ b/src/renderer/mainWindow/components/business/contextMenus/MusicItemMenu.tsx
+@@ -26,6 +26,7 @@ import {
+     FolderOpen,
+     PenLine,
+     Info,
++    RefreshCw,
+ } from 'lucide-react';
+ import { PlayNext } from '@renderer/common/icons';
+ 
+@@ -177,6 +178,16 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
+     // ── 已下载 / 本地歌曲操作（打开文件夹、编辑元数据、歌曲信息）——仅单曲 ──
+     if (isSingle) {
+         const singleItem = items[0];
++
++        entries.push({
++            id: 'change-source',
++            icon: <RefreshCw />,
++            label: i18n.t('media.change_source'),
++            onClick: () => {
++                showModal('ChangeSourceModal', { musicItem: singleItem });
++            },
++        });
++
+         const downloaded = downloadManager.isDownloaded(singleItem);
+ 
+         const isLocal = downloaded?.path || singleItem.platform === LOCAL_PLUGIN_NAME;
+diff --git a/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.scss b/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.scss
+new file mode 100644
+index 0000000..2fc546c
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.scss
+@@ -0,0 +1,107 @@
++// ============================================================================
++// ChangeSourceModal — 手动更换音源弹窗样式
++// ============================================================================
++
++.b-change-source-modal {
++    display: flex;
++    flex-direction: column;
++    gap: var(--space-4);
++    min-height: 0;
++
++    &__search-bar {
++        flex-shrink: 0;
++
++        // Input 组件默认 inline-flex，需撑满宽度
++        .input {
++            width: 100%;
++        }
++    }
++
++    &__tabs {
++        flex-shrink: 0;
++    }
++
++    &__results {
++        // 固定高度，内容滚动
++        height: 380px;
++        // 抵消 modal__body 水平 padding，使列表项与面板齐平
++        margin: 0 calc(-1 * var(--space-6));
++        padding: 0 var(--space-2);
++    }
++
++    &__item {
++        display: flex;
++        align-items: center;
++        gap: var(--space-3);
++        width: 100%;
++        padding: var(--space-2) var(--space-4);
++        border-radius: var(--radius-control);
++        cursor: pointer;
++        transition: background-color var(--duration-fast) var(--ease-standard);
++
++        // 重置 button 样式
++        background: none;
++        border: none;
++        text-align: left;
++        color: inherit;
++        font: inherit;
++
++        &:hover {
++            background-color: var(--color-fill-subtle);
++        }
++
++        &:active {
++            opacity: var(--opacity-muted);
++        }
++
++        &:disabled {
++            opacity: var(--opacity-muted);
++            cursor: not-allowed;
++        }
++    }
++
++    &__item-info {
++        flex: 1;
++        min-width: 0;
++        display: flex;
++        flex-direction: column;
++        gap: var(--space-0-5);
++    }
++
++    &__item-title {
++        font-size: var(--text-body-size);
++        color: var(--color-text-primary);
++        overflow: hidden;
++        text-overflow: ellipsis;
++        white-space: nowrap;
++    }
++
++    &__item-meta {
++        display: flex;
++        gap: var(--space-2);
++        font-size: var(--text-caption-size);
++        color: var(--color-text-secondary);
++        overflow: hidden;
++        white-space: nowrap;
++    }
++
++    &__item-side {
++        flex-shrink: 0;
++        display: flex;
++        align-items: center;
++        gap: var(--space-2);
++    }
++
++    &__item-duration {
++        font-size: var(--text-caption-size);
++        color: var(--color-text-secondary);
++    }
++
++    &__item-platform {
++        padding: var(--space-0-5) var(--space-2);
++        border-radius: var(--radius-badge);
++        background-color: var(--color-fill-subtle);
++        font-size: var(--text-caption-size);
++        color: var(--color-text-secondary);
++    }
++}
+diff --git a/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.tsx b/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.tsx
+new file mode 100644
+index 0000000..96b5420
+--- /dev/null
++++ b/src/renderer/mainWindow/components/business/modals/ChangeSourceModal/index.tsx
+@@ -0,0 +1,249 @@
++import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
++import { useTranslation } from 'react-i18next';
++import { Search } from 'lucide-react';
++import Modal from '@renderer/mainWindow/components/ui/Modal';
++import { Input } from '@renderer/mainWindow/components/ui/Input';
++import { ScrollArea } from '@renderer/mainWindow/components/ui/ScrollArea';
++import TabBar from '@renderer/mainWindow/components/ui/TabBar';
++import { Artwork } from '@renderer/mainWindow/components/ui/Artwork';
++import { StatusPlaceholder } from '@renderer/mainWindow/components/ui/StatusPlaceholder';
++import { showToast } from '@renderer/mainWindow/components/ui/Toast';
++import pluginManager from '@infra/pluginManager/renderer';
++import playlistManager from '@infra/playlist/renderer';
++import appConfig from '@infra/appConfig/renderer';
++import { QUALITY_KEYS, RequestStatus } from '@common/constant';
++import formatDuration from '@common/formatDuration';
++import './index.scss';
++
++export interface ChangeSourceModalProps {
++    close: () => void;
++    /** 要更换音源的歌曲 */
++    musicItem: IMusic.IMusicItem;
++}
++
++interface PluginSearchResult {
++    loading: boolean;
++    data: IMusic.IMusicItem[];
++    error?: boolean;
++}
++
++/**
++ * ChangeSourceModal — 手动更换歌曲音源
++ *
++ * 并发搜索所有已启用且支持搜索 + 取音源的插件，点击结果先取音源再走统一写回接口。
++ * 成功提示并关闭；失败提示并保留弹窗，方便重试。
++ */
++export default function ChangeSourceModal({ close, musicItem }: ChangeSourceModalProps) {
++    const { t } = useTranslation();
++
++    const defaultQuery = useMemo(() => {
++        const title = musicItem.title ?? '';
++        const artist = musicItem.artist ?? '';
++        return `${title}${artist ? `${title ? ' ' : ''}${artist}` : ''}`.trim();
++    }, [musicItem.title, musicItem.artist]);
++    const [query, setQuery] = useState(defaultQuery);
++
++    const plugins = useMemo(
++        () =>
++            pluginManager
++                .getSortedSearchablePlugins('music')
++                .filter((p) => p.supportedMethod.includes('getMediaSource')),
++        [],
++    );
++
++    const [activePluginKey, setActivePluginKey] = useState(plugins[0]?.hash ?? '');
++    const [results, setResults] = useState<Record<string, PluginSearchResult>>({});
++    const [changing, setChanging] = useState(false);
++    const searchIdRef = useRef(0);
++
++    const tabItems = useMemo(
++        () => plugins.map((p) => ({ key: p.hash, label: p.platform })),
++        [plugins],
++    );
++
++    const doSearch = useCallback(
++        (searchQuery: string) => {
++            const keyword = searchQuery.trim();
++            if (!keyword || plugins.length === 0) return;
++
++            const searchId = ++searchIdRef.current;
++            const initialResults: Record<string, PluginSearchResult> = {};
++            for (const plugin of plugins) {
++                initialResults[plugin.hash] = { loading: true, data: [] };
++            }
++            setResults(initialResults);
++
++            for (const plugin of plugins) {
++                pluginManager
++                    .callPluginMethod({
++                        hash: plugin.hash,
++                        method: 'search',
++                        args: [keyword, 1, 'music'],
++                    })
++                    .then((result: unknown) => {
++                        if (searchIdRef.current !== searchId) return;
++                        const raw = (result as { data?: unknown } | null | undefined)?.data;
++                        const data = Array.isArray(raw)
++                            ? raw.filter(
++                                  (item): item is IMusic.IMusicItem =>
++                                      !!item && typeof item === 'object',
++                              )
++                            : [];
++                        setResults((prev) => ({
++                            ...prev,
++                            [plugin.hash]: { loading: false, data },
++                        }));
++                    })
++                    .catch(() => {
++                        if (searchIdRef.current !== searchId) return;
++                        setResults((prev) => ({
++                            ...prev,
++                            [plugin.hash]: { loading: false, data: [], error: true },
++                        }));
++                    });
++            }
++        },
++        [plugins],
++    );
++
++    const initialSearchDone = useRef(false);
++    useEffect(() => {
++        if (!initialSearchDone.current && defaultQuery) {
++            initialSearchDone.current = true;
++            doSearch(defaultQuery);
++        }
++    }, [defaultQuery, doSearch]);
++
++    const handleKeyDown = useCallback(
++        (e: React.KeyboardEvent) => {
++            if (e.key === 'Enter') doSearch(query);
++        },
++        [doSearch, query],
++    );
++
++    const handleSelect = useCallback(
++        async (item: IMusic.IMusicItem, pluginHash: string) => {
++            if (changing) return;
++            setChanging(true);
++            try {
++                const quality = appConfig.getConfigByKey('playMusic.defaultQuality') ?? 'standard';
++                const qualityFallbackOrder =
++                    appConfig.getConfigByKey('playMusic.whenQualityMissing') === 'higher'
++                        ? 'higher'
++                        : 'lower';
++                const source = await pluginManager.adapters.getMediaSource({
++                    hash: pluginHash,
++                    musicItem: item,
++                    quality,
++                    qualityOrder: QUALITY_KEYS,
++                    qualityFallbackOrder,
++                });
++                if (!source?.url) throw new Error('No media source');
++
++                await playlistManager.replaceMusicSource({
++                    platform: musicItem.platform,
++                    id: musicItem.id,
++                    source: {
++                        ...item,
++                        platform: item.platform,
++                        id: item.id,
++                        url: source.url,
++                    },
++                });
++                showToast(t('media.change_source_success'), { type: 'success' });
++                close();
++            } catch {
++                showToast(t('media.change_source_failed'), { type: 'error' });
++            } finally {
++                setChanging(false);
++            }
++        },
++        [changing, close, musicItem.id, musicItem.platform, t],
++    );
++
++    const activeResult = results[activePluginKey];
++    const resultStatus = !activeResult
++        ? RequestStatus.Idle
++        : activeResult.loading
++          ? RequestStatus.Pending
++          : activeResult.error
++            ? RequestStatus.Error
++            : RequestStatus.Done;
++
++    return (
++        <Modal open onClose={close} title={t('media.change_source')} size="lg">
++            <div className="b-change-source-modal">
++                <div className="b-change-source-modal__search-bar">
++                    <Input
++                        prefix={<Search size={16} />}
++                        placeholder={t('search.placeholder')}
++                        value={query}
++                        onChange={(e) => setQuery(e.target.value)}
++                        onKeyDown={handleKeyDown}
++                        allowClear
++                        onClear={() => setQuery('')}
++                        autoFocus
++                    />
++                </div>
++
++                {plugins.length > 0 && (
++                    <TabBar
++                        items={tabItems}
++                        activeKey={activePluginKey}
++                        onChange={setActivePluginKey}
++                        className="b-change-source-modal__tabs"
++                    />
++                )}
++
++                <ScrollArea className="b-change-source-modal__results">
++                    {plugins.length === 0 ? (
++                        <StatusPlaceholder
++                            status={RequestStatus.Done}
++                            isEmpty
++                            emptyTitle={t('media.change_source_no_plugin')}
++                        />
++                    ) : (
++                        <>
++                            <StatusPlaceholder
++                                status={resultStatus}
++                                isEmpty={activeResult?.data.length === 0}
++                                emptyTitle={t('media.change_source_no_result')}
++                                errorTitle={t('lyric.search_failed')}
++                                onRetry={() => doSearch(query)}
++                            />
++                            {resultStatus === RequestStatus.Done &&
++                                (activeResult?.data ?? []).map((item, index) => (
++                                    <button
++                                        key={`${item.platform}-${item.id}-${index}`}
++                                        type="button"
++                                        className="b-change-source-modal__item"
++                                        disabled={changing}
++                                        onClick={() => handleSelect(item, activePluginKey)}
++                                    >
++                                        <Artwork src={item.artwork} size="sm" rounded="sm" />
++                                        <div className="b-change-source-modal__item-info">
++                                            <div className="b-change-source-modal__item-title">
++                                                {item.title}
++                                            </div>
++                                            <div className="b-change-source-modal__item-meta">
++                                                <span>{item.artist}</span>
++                                                {item.album && <span>{item.album}</span>}
++                                            </div>
++                                        </div>
++                                        <div className="b-change-source-modal__item-side">
++                                            <span className="b-change-source-modal__item-duration">
++                                                {formatDuration(item.duration)}
++                                            </span>
++                                            <span className="b-change-source-modal__item-platform">
++                                                {item.platform}
++                                            </span>
++                                        </div>
++                                    </button>
++                                ))}
++                        </>
++                    )}
++                </ScrollArea>
++            </div>
++        </Modal>
++    );
++}
+diff --git a/src/renderer/mainWindow/components/business/modals/registry.ts b/src/renderer/mainWindow/components/business/modals/registry.ts
+index 4c208d4..d84dbc6 100644
+--- a/src/renderer/mainWindow/components/business/modals/registry.ts
++++ b/src/renderer/mainWindow/components/business/modals/registry.ts
+@@ -20,6 +20,7 @@ import CreatePlaylistModal from './CreatePlaylistModal';
+ import RenamePlaylistModal from './RenamePlaylistModal';
+ import TextModal from './TextModal';
+ import SearchLyricModal from './SearchLyricModal';
++import ChangeSourceModal from './ChangeSourceModal';
+ import ScanFolderModal from './ScanFolderModal';
+ import ThemeDetailModal from './ThemeDetailModal';
+ import UpdateModal from './UpdateModal';
+@@ -43,6 +44,7 @@ export const modalRegistry = {
+     RenamePlaylistModal: RenamePlaylistModal,
+     TextModal,
+     SearchLyricModal,
++    ChangeSourceModal,
+     ScanFolderModal,
+     ThemeDetailModal,
+     UpdateModal,
+diff --git a/src/renderer/mainWindow/core/trackPlayer/index.ts b/src/renderer/mainWindow/core/trackPlayer/index.ts
+index 33df75e..9ac7171 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/index.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/index.ts
+@@ -23,10 +23,11 @@ import { type IAudioController, createAudioController } from './audioController'
+ import PlayQueue from './playQueue';
+ import LyricManager from './lyricManager';
+ import { setupLyricClock } from './lyricClock';
+-import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions } from './types';
++import type { ICurrentLyric, IPlayOptions, IResolveSourceOptions, IResolvedSource } from './types';
+ import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
+ import { sourceCache } from './sourceCache';
+ import { fetchPlaybackSource, localFallback, similarRetry } from './playbackSource';
++import { handleSourceChanged, PendingSourceWriteBack } from './pendingSourceWriteBack';
+ import {
+     store,
+     currentMusicAtom,
+@@ -131,6 +132,8 @@ class TrackPlayer {
+     private loadingSeq = 0;
+     /** 每次切换音质自增；只有最后一次选择生效 */
+     private qualitySeq = 0;
++    /** 待匹配歌曲播放成功后的自动写回 */
++    private pendingWriteBack = new PendingSourceWriteBack();
+ 
+     // 连续播放错误计数
+     private consecutiveErrors = 0;
+@@ -191,14 +194,21 @@ class TrackPlayer {
+             const musicItem = fullItem ?? savedMusic;
+ 
+             try {
++                const restoreSeq = this.loadSeq;
+                 // 优先使用已下载的本地文件，否则调用插件获取
+-                const result = await this.resolveSource(musicItem, defaultQuality, {
++                const resolved = await this.resolveSource(musicItem, defaultQuality, {
+                     skipSimilar: true,
+                 });
+ 
+-                if (result?.url && this.isCurrentMusic(savedMusic)) {
+-                    localFallback.mark(this.loadSeq, result.url, musicItem);
++                if (resolved?.result?.url && this.isCurrentMusic(savedMusic)) {
++                    const result = resolved.result;
++                    localFallback.mark(restoreSeq, result.url, musicItem);
+                     this.audioController.setTrackSource(result, musicItem);
++                    this.pendingWriteBack.maybeWriteBack(
++                        musicItem,
++                        resolved,
++                        () => restoreSeq === this.loadSeq,
++                    );
+                     this.audioController.seekTo(savedProgress);
+                     store.set(qualityAtom, result.quality!);
+                 }
+@@ -217,6 +227,21 @@ class TrackPlayer {
+         setupLyricClock(this.audioController, this.lyricManager);
+         this.bindMediaSession();
+         pluginManager.onPluginsChanged(() => sourceCache.clear()); // 插件或其设置变了，缓存的链接不再可信
++        const sourceChangeHost = {
++            replaceQueueMusic: (
++                from: IMedia.IMediaBase,
++                to: IMedia.IMediaBase,
++                item: IMusicItemSlim,
++            ) => this.playQueue.replaceMusic(from, to, item),
++            setMetadata: (item: IMusic.IMusicItem) => this.audioController.setMetadata(item),
++            resetTruncation: () => {
++                this.truncationRetries = 0;
++                this.lastTruncationTime = 0;
++            },
++        };
++        playlistManager.events.on('sourceChanged', (event) =>
++            handleSourceChanged(event, sourceChangeHost),
++        );
+ 
+         // 6. beforeunload 兜底
+         window.addEventListener('beforeunload', () => {
+@@ -315,15 +340,17 @@ class TrackPlayer {
+ 
+             // 获取音源：优先使用已下载的本地文件
+             const quality = this.getDefaultQuality();
+-            const result = await this.resolveSource(musicItem, quality);
++            const resolved = await this.resolveSource(musicItem, quality);
+ 
+             if (seq !== this.loadSeq) return; // 已切歌或重新加载
+-            if (!result?.url) throw new Error('No media source');
++            if (!resolved?.result?.url) throw new Error('No media source');
+ 
+             // 播放
++            const result = resolved.result;
+             localFallback.mark(seq, result.url, musicItem);
+             store.set(qualityAtom, result.quality ?? quality);
+             this.audioController.setTrackSource(result, musicItem);
++            this.pendingWriteBack.maybeWriteBack(musicItem, resolved, () => seq === this.loadSeq);
+             this.audioController.play();
+ 
+             // 记录到最近播放（异步，不阻塞播放）
+@@ -501,19 +528,25 @@ class TrackPlayer {
+             const musicItem = fullItem ?? (current as IMusic.IMusicItem);
+ 
+             // 切换音质：仅在音质匹配时使用本地文件（插件失效时的退路见 resolveSourcePreferLocal）
+-            const result = await this.resolveSource(musicItem, quality, {
++            const resolved = await this.resolveSource(musicItem, quality, {
+                 requireQualityMatch: true,
+                 acceptLocalFallback: (local) =>
+                     isHigherQuality(local.quality, store.get(qualityAtom), QUALITY_KEYS),
+             });
+             if (superseded()) return null;
+ 
+-            if (result?.url) {
++            if (resolved?.result?.url) {
++                const result = resolved.result;
+                 // 换源前读取：等待期间用户可能暂停、拖动进度，降级下载中的指令也在此读出
+                 const position = this.audioController.position;
+                 const shouldPlay = this.audioController.isPlayRequested;
+                 localFallback.mark(seq, result.url, musicItem);
+                 this.audioController.setTrackSource(result, musicItem);
++                this.pendingWriteBack.maybeWriteBack(
++                    musicItem,
++                    resolved,
++                    () => seq === this.loadSeq,
++                );
+                 this.audioController.seekTo(position);
+                 if (shouldPlay) this.audioController.play();
+                 else store.set(playerStateAtom, this.audioController.playerState);
+@@ -748,15 +781,17 @@ class TrackPlayer {
+             const fullItem = await playlistManager.getRawMusicItem(target.platform, target.id);
+             const musicItem = fullItem ?? (target as IMusic.IMusicItem);
+             sourceCache.invalidate(musicItem); // 续播要拿新链接，不用缓存
+-            const result = await this.resolveSource(musicItem, store.get(qualityAtom), opts);
++            const resolved = await this.resolveSource(musicItem, store.get(qualityAtom), opts);
+ 
+             if (seq !== this.loadSeq) return; // 续播期间被切歌，放弃
+-            if (!result?.url) throw new Error('No media source');
++            if (!resolved?.result?.url) throw new Error('No media source');
+ 
+             // 出错后的换源按此刻的播放意图（出错前没在播、换源期间暂停了都不开播）；截断续播照旧开播
++            const result = resolved.result;
+             const shouldPlay = !afterError || this.audioController.isPlayRequested;
+             localFallback.mark(seq, result.url, musicItem);
+             this.audioController.setTrackSource(result, musicItem);
++            this.pendingWriteBack.maybeWriteBack(musicItem, resolved, () => seq === this.loadSeq);
+             this.audioController.seekTo(seekTime);
+             if (shouldPlay) this.audioController.play();
+             else store.set(playerStateAtom, this.audioController.playerState);
+@@ -849,7 +884,7 @@ class TrackPlayer {
+         musicItem: IMusic.IMusicItem,
+         quality: IMusic.IQualityKey,
+         opts?: IResolveSourceOptions,
+-    ): Promise<IPlugin.IMediaSourceResult | null> {
++    ): Promise<IResolvedSource | null> {
+         return resolveSourcePreferLocal({
+             quality,
+             requireQualityMatch: opts?.requireQualityMatch,
+diff --git a/src/renderer/mainWindow/core/trackPlayer/pendingSourceWriteBack.ts b/src/renderer/mainWindow/core/trackPlayer/pendingSourceWriteBack.ts
+new file mode 100644
+index 0000000..a660d1e
+--- /dev/null
++++ b/src/renderer/mainWindow/core/trackPlayer/pendingSourceWriteBack.ts
+@@ -0,0 +1,108 @@
++/**
++ * 待匹配歌曲播放成功后的自动写回，以及写回成功后当前歌曲元数据的同步。
++ */
++import type {
++    IMusicItemSlim,
++    IMusicSourceChangedEvent,
++    IReplaceMusicSourceInput,
++} from '@appTypes/infra/playlist';
++import { compositeKey, isSameMedia } from '@common/mediaKey';
++import musicItemToSlim from '@common/musicItemToSlim';
++import playlistManager from '@infra/playlist/renderer';
++import { syncKV } from '@renderer/common/kvStore';
++import { sourceCache } from './sourceCache';
++import { currentMusicAtom, store } from './store';
++import type { IResolvedSource } from './types';
++
++/** 播放成功回写器：同一首旧 key 只发起一次写回，失败后允许后续重试 */
++export class PendingSourceWriteBack {
++    private attemptedKeys = new Set<string>();
++
++    /**
++     * 仅当歌曲待匹配且拿到有效音源时写回。
++     * 本插件 / 本地缓存保持原身份只清 pending；相似源换源跟随匹配到的新身份与元数据。
++     */
++    maybeWriteBack(
++        musicItem: IMusic.IMusicItem,
++        resolution: IResolvedSource,
++        isCurrent: () => boolean,
++    ): void {
++        if (musicItem.pending !== true) return;
++        if (!isCurrent()) return;
++        const url = resolution.result?.url;
++        if (!url) return;
++
++        const oldKey = compositeKey(musicItem.platform, String(musicItem.id));
++        if (this.attemptedKeys.has(oldKey)) return;
++        this.attemptedKeys.add(oldKey);
++
++        const match = resolution.kind === 'similar' ? resolution.match : undefined;
++        const target = match ?? musicItem;
++        const source: IReplaceMusicSourceInput = {
++            platform: target.platform,
++            id: target.id,
++            title: target.title,
++            artist: target.artist,
++            album: target.album,
++            duration: target.duration ?? null,
++            artwork: target.artwork ?? null,
++            url,
++        };
++        playlistManager
++            .replaceMusicSource({
++                platform: musicItem.platform,
++                id: musicItem.id,
++                source,
++            })
++            .catch((e) => {
++                this.attemptedKeys.delete(oldKey);
++                console.warn('[TrackPlayer] 待匹配歌曲回写音源失败:', e);
++            });
++    }
++}
++
++export interface ISourceChangeHost {
++    replaceQueueMusic(from: IMedia.IMediaBase, to: IMedia.IMediaBase, item: IMusicItemSlim): void;
++    setMetadata(musicItem: IMusic.IMusicItem): void;
++    resetTruncation(): void;
++}
++
++/** 统一写回成功：失效旧音源缓存、替换队列条目，并同步正在播放歌曲的元数据 */
++export function handleSourceChanged(
++    event: IMusicSourceChangedEvent,
++    host: ISourceChangeHost,
++): void {
++    sourceCache.invalidate(event.from);
++    sourceCache.invalidate(event.to);
++    host.replaceQueueMusic(event.from, event.to, event.item);
++
++    const current = store.get(currentMusicAtom);
++    if (!current || !isSameMedia(current, event.from)) return;
++    void syncCurrentMusicAfterSourceChange(event, host);
++}
++
++async function syncCurrentMusicAfterSourceChange(
++    event: IMusicSourceChangedEvent,
++    host: ISourceChangeHost,
++): Promise<void> {
++    try {
++        const raw = await playlistManager.getRawMusicItem(event.to.platform, String(event.to.id));
++        const current = store.get(currentMusicAtom);
++        // 等待期间已切歌或又发生了变更
++        if (!current || !isSameMedia(current, event.from)) return;
++        const existing = current as unknown as IMusic.IMusicItem;
++        const updated: IMusic.IMusicItem = raw ?? {
++            ...existing,
++            ...event.item,
++            platform: event.to.platform,
++            id: String(event.to.id),
++            pending: undefined,
++        };
++        if (!isSameMedia(current, updated)) host.resetTruncation();
++        store.set(currentMusicAtom, musicItemToSlim(updated));
++        host.setMetadata(updated);
++        syncKV.set('player.currentMusic', updated);
++    } catch (e) {
++        console.warn('[TrackPlayer] 同步当前歌曲换源结果失败:', e);
++    }
++}
+diff --git a/src/renderer/mainWindow/core/trackPlayer/playQueue.ts b/src/renderer/mainWindow/core/trackPlayer/playQueue.ts
+index 2fe31a9..feb5830 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/playQueue.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/playQueue.ts
+@@ -194,6 +194,66 @@ class PlayQueue {
+         return freshSlims.length;
+     }
+ 
++    /**
++     * 歌曲换源成功后同步队列里的身份与元数据（主进程已迁移播放队列关系，这里只更新内存）。
++     * 目标身份已在队列里时合并为一条，保留目标原有位置。
++     */
++    replaceMusic(from: IMedia.IMediaBase, to: IMedia.IMediaBase, item: IMusicItemSlim): void {
++        const fromKey = this.keyOf(from);
++        const fromIndex = this.keyToIndex.get(fromKey);
++        if (fromIndex === undefined) return;
++
++        const toKey = this.keyOf(to);
++        const duplicateIndex = this.keyToIndex.get(toKey);
++        const currentKey =
++            this.currentIndex >= 0 && this.slimList[this.currentIndex]
++                ? this.keyOf(this.slimList[this.currentIndex])
++                : null;
++        const replaced: IMusicItemSlim = {
++            platform: to.platform,
++            id: String(to.id),
++            title: item.title,
++            artist: item.artist,
++            album: item.album,
++            duration: item.duration,
++            artwork: item.artwork,
++        };
++
++        if (duplicateIndex !== undefined && duplicateIndex !== fromIndex) {
++            // 合并：保留目标条目，移除旧条目并刷新目标元数据
++            this.slimList = this.slimList
++                .filter((_, index) => index !== fromIndex)
++                .map((s) => (this.keyOf(s) === toKey ? replaced : s));
++            if (this._isShuffleActive) {
++                this.shuffleKeys = this.shuffleKeys.filter((key) => key !== fromKey);
++            }
++            this.rebuildIndexMap();
++            if (currentKey === fromKey || currentKey === toKey) {
++                this.currentIndex = this.keyToIndex.get(toKey) ?? -1;
++            } else if (currentKey) {
++                this.currentIndex = this.keyToIndex.get(currentKey) ?? -1;
++            } else {
++                this.currentIndex = -1;
++            }
++        } else {
++            this.slimList = this.slimList.map((s, index) => (index === fromIndex ? replaced : s));
++            if (this._isShuffleActive) {
++                this.shuffleKeys = this.shuffleKeys.map((key) => (key === fromKey ? toKey : key));
++            }
++            this.rebuildIndexMap();
++            if (currentKey === fromKey) {
++                this.currentIndex = this.keyToIndex.get(toKey) ?? -1;
++            } else if (currentKey) {
++                this.currentIndex = this.keyToIndex.get(currentKey) ?? -1;
++            }
++        }
++        if (this._isShuffleActive) {
++            const current = this.getCurrentMusic();
++            this.shufflePosition = current ? this.shuffleKeys.indexOf(this.keyOf(current)) : -1;
++        }
++        this.syncAtom();
++    }
++
+     /** 移除指定歌曲 */
+     remove(targets: IMedia.IMediaBase | IMedia.IMediaBase[]): void {
+         const bases = Array.isArray(targets) ? targets : [targets];
+diff --git a/src/renderer/mainWindow/core/trackPlayer/playbackSource.ts b/src/renderer/mainWindow/core/trackPlayer/playbackSource.ts
+index 0ef155d..0fe480d 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/playbackSource.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/playbackSource.ts
+@@ -2,7 +2,7 @@
+  * 播放取音源的装配：插件 getMediaSource（原歌曲走 sourceCache）+ 「播放失败时尝试更换音源」（见 similarSource）
+  * + 本地已下载文件出错时回退在线（见 localDownloadFallback）
+  */
+-import type { IGetMediaSourceParams, IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
++import type { IGetMediaSourceParams } from '@appTypes/infra/pluginManager';
+ import { isSameMedia } from '@common/mediaKey';
+ import appConfig from '@infra/appConfig/renderer';
+ import downloadManager from '@infra/downloadManager/renderer';
+@@ -16,7 +16,7 @@ import {
+ } from './similarSource';
+ import { sourceCache } from './sourceCache';
+ import { currentMusicAtom, store } from './store';
+-import type { IResolveSourceOptions } from './types';
++import type { IPlaybackSourceResult, IResolveSourceOptions } from './types';
+ 
+ const deps: ISimilarSourceDeps = {
+     isEnabled: () => appConfig.getConfigByKey('playMusic.tryChangeSourceWhenPlayFail') ?? false,
+@@ -38,7 +38,7 @@ const deps: ISimilarSourceDeps = {
+ export function fetchPlaybackSource(
+     opts: IResolveSourceOptions | undefined,
+     params: IGetMediaSourceParams & { hash: string },
+-): Promise<IGetMediaSourceResult | null> {
++): Promise<IPlaybackSourceResult | null> {
+     return fetchWithSimilarFallback(
+         params,
+         {
+diff --git a/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.test.ts b/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.test.ts
+index c619265..88088cb 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.test.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.test.ts
+@@ -2,14 +2,21 @@ import { describe, it } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { QUALITY_KEYS } from '@common/constant';
+ import { isHigherQuality, resolveSourcePreferLocal } from './resolveSourcePreferLocal';
++import type { IResolvedSource } from './types';
+ 
+-type Source = IPlugin.IMediaSourceResult | null;
++type LocalSource = IPlugin.IMediaSourceResult | null;
++type RemoteSource = IResolvedSource | null;
+ 
+ const LOCAL: IPlugin.IMediaSourceResult = { url: 'file:///song.mp3', quality: 'standard' };
++const LOCAL_RESULT: IResolvedSource = { result: LOCAL, kind: 'local' };
++const remoteOf = (source: IPlugin.IMediaSourceResult): IResolvedSource => ({
++    result: source,
++    kind: 'own',
++});
+ 
+ /** 本地已下载 standard 音质文件 */
+ function localStandard(calls: Array<IMusic.IQualityKey | undefined> = []) {
+-    return async (targetQuality?: IMusic.IQualityKey): Promise<Source> => {
++    return async (targetQuality?: IMusic.IQualityKey): Promise<LocalSource> => {
+         calls.push(targetQuality);
+         if (targetQuality && targetQuality !== 'standard') return null;
+         return { ...LOCAL };
+@@ -21,7 +28,7 @@ const acceptAbove = (playing: IMusic.IQualityKey) => (local: IPlugin.IMediaSourc
+     isHigherQuality(local.quality, playing, QUALITY_KEYS);
+ 
+ const switchTo = (
+-    fetchFromPlugin: () => Promise<Source>,
++    fetchFromPlugin: () => Promise<RemoteSource>,
+     playing: IMusic.IQualityKey,
+     calls?: Array<IMusic.IQualityKey | undefined>,
+ ) =>
+@@ -45,12 +52,12 @@ describe('resolveSourcePreferLocal', () => {
+                 return null;
+             },
+         });
+-        assert.deepEqual(result, LOCAL);
++        assert.deepEqual(result, LOCAL_RESULT);
+         assert.deepEqual(calls, [undefined]);
+         assert.equal(pluginCalls, 0);
+ 
+         // skipLocal 时直接走插件，不尝试本地文件
+-        const remote = { url: 'https://remote/song.mp3', quality: 'high' as const };
++        const remote = remoteOf({ url: 'https://remote/song.mp3', quality: 'high' });
+         const skipped = await resolveSourcePreferLocal({
+             quality: 'high',
+             skipLocal: true,
+@@ -73,21 +80,21 @@ describe('resolveSourcePreferLocal', () => {
+     it('prefers the plugin when switching to a quality the local file does not have', async () => {
+         // 插件按回退顺序给了别的音质，也用插件的
+         const result = await switchTo(
+-            async () => ({ url: 'https://remote', quality: 'high' }),
++            async () => remoteOf({ url: 'https://remote', quality: 'high' }),
+             'low',
+         );
+-        assert.deepEqual(result, { url: 'https://remote', quality: 'high' });
++        assert.deepEqual(result, remoteOf({ url: 'https://remote', quality: 'high' }));
+     });
+ 
+     it('falls back to a better local file when the plugin fails', async () => {
+         for (const fetchFromPlugin of [
+-            async (): Promise<Source> => null,
+-            async (): Promise<Source> => ({ url: '' }),
+-            (): Promise<Source> => Promise.reject(new Error('plugin broken')),
++            async (): Promise<RemoteSource> => null,
++            async (): Promise<RemoteSource> => remoteOf({ url: '' }),
++            (): Promise<RemoteSource> => Promise.reject(new Error('plugin broken')),
+         ]) {
+             const calls: Array<IMusic.IQualityKey | undefined> = [];
+             // 正在播在线 low：本地 standard 更好，换过去并回显 standard
+-            assert.deepEqual(await switchTo(fetchFromPlugin, 'low', calls), LOCAL);
++            assert.deepEqual(await switchTo(fetchFromPlugin, 'low', calls), LOCAL_RESULT);
+             assert.deepEqual(calls, ['super', undefined]);
+         }
+     });
+diff --git a/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.ts b/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.ts
+index 0365bf0..337a239 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/resolveSourcePreferLocal.ts
+@@ -10,6 +10,8 @@
+  * 截断续播可能已换成本地文件；正在播本地文件、或在线音源更好时保持原样）。切换失败不回写切换前的
+  * 音质标记，续播换了音源时音质标记跟着实际音源走。
+  */
++import type { IResolvedSource } from './types';
++
+ export async function resolveSourcePreferLocal(params: {
+     quality: IMusic.IQualityKey;
+     requireQualityMatch?: boolean;
+@@ -18,8 +20,8 @@ export async function resolveSourcePreferLocal(params: {
+     /** 切换音质失败时是否改用这个本地文件；不传时不回退 */
+     acceptLocalFallback?: (local: IPlugin.IMediaSourceResult) => boolean;
+     tryLocal: (targetQuality?: IMusic.IQualityKey) => Promise<IPlugin.IMediaSourceResult | null>;
+-    fetchFromPlugin: () => Promise<IPlugin.IMediaSourceResult | null>;
+-}): Promise<IPlugin.IMediaSourceResult | null> {
++    fetchFromPlugin: () => Promise<IResolvedSource | null>;
++}): Promise<IResolvedSource | null> {
+     const {
+         quality,
+         requireQualityMatch,
+@@ -32,13 +34,13 @@ export async function resolveSourcePreferLocal(params: {
+     if (skipLocal) return fetchFromPlugin();
+ 
+     const local = await tryLocal(requireQualityMatch ? quality : undefined);
+-    if (local) return local;
++    if (local) return { result: local, kind: 'local' };
+ 
+     if (!requireQualityMatch || !acceptLocalFallback) {
+         return fetchFromPlugin();
+     }
+ 
+-    let remote: IPlugin.IMediaSourceResult | null = null;
++    let remote: IResolvedSource | null = null;
+     let pluginFailed = false;
+     let pluginError: unknown;
+     try {
+@@ -47,10 +49,12 @@ export async function resolveSourcePreferLocal(params: {
+         pluginFailed = true;
+         pluginError = e;
+     }
+-    if (remote?.url) return remote;
++    if (remote?.result?.url) return remote;
+ 
+     const anyLocal = await tryLocal();
+-    if (anyLocal && acceptLocalFallback(anyLocal)) return anyLocal;
++    if (anyLocal && acceptLocalFallback(anyLocal)) {
++        return { result: anyLocal, kind: 'local' };
++    }
+     if (pluginFailed) throw pluginError;
+     return remote;
+ }
+diff --git a/src/renderer/mainWindow/core/trackPlayer/similarSource.test.ts b/src/renderer/mainWindow/core/trackPlayer/similarSource.test.ts
+index 2ca3fe3..103c89b 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/similarSource.test.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/similarSource.test.ts
+@@ -78,8 +78,11 @@ describe('fetchWithSimilarFallback', () => {
+ 
+         const result = await fetchWithSimilarFallback(PARAMS, PLAY, deps);
+ 
+-        assert.equal(result?.url, 'https://b/1.mp3');
+-        assert.equal(result?.approximate, true);
++        assert.equal(result?.result.url, 'https://b/1.mp3');
++        assert.equal(result?.result.approximate, true);
++        assert.equal(result?.kind, 'similar');
++        assert.equal(result?.match?.platform, 'b');
++        assert.equal(result?.match?.id, 'b-1');
+         assert.deepEqual(searched, ['h-b']);
+         // 取的是搜到的那首、请求的音质
+         assert.equal(fetched[1].hash, 'h-b');
+@@ -93,7 +96,9 @@ describe('fetchWithSimilarFallback', () => {
+             own: async () => own,
+         });
+ 
+-        assert.equal(await fetchWithSimilarFallback(PARAMS, PLAY, deps), own);
++        const resolved = await fetchWithSimilarFallback(PARAMS, PLAY, deps);
++        assert.equal(resolved?.result, own);
++        assert.equal(resolved?.kind, 'own');
+         assert.deepEqual(searched, []);
+     });
+ 
+@@ -137,8 +142,8 @@ describe('fetchWithSimilarFallback', () => {
+ 
+         const result = await fetchWithSimilarFallback(PARAMS, { ...PLAY, similarOnly: true }, deps);
+ 
+-        assert.equal(result?.url, 'https://b/1.mp3');
+-        assert.equal(result?.approximate, true);
++        assert.equal(result?.result.url, 'https://b/1.mp3');
++        assert.equal(result?.result.approximate, true);
+         assert.deepEqual(
+             fetched.map((f) => f.hash),
+             ['h-b'],
+@@ -166,7 +171,7 @@ describe('fetchWithSimilarFallback', () => {
+             { own },
+         );
+         assert.equal(
+-            (await fetchWithSimilarFallback(PARAMS, PLAY, found.deps))?.url,
++            (await fetchWithSimilarFallback(PARAMS, PLAY, found.deps))?.result.url,
+             'https://b/1.mp3',
+         );
+ 
+@@ -184,7 +189,7 @@ describe('fetchWithSimilarFallback', () => {
+ 
+         const result = await fetchWithSimilarFallback(PARAMS, PLAY, deps);
+ 
+-        assert.equal(result?.url, 'https://c/1.mp3');
++        assert.equal(result?.result.url, 'https://c/1.mp3');
+         assert.deepEqual(searched, ['h-b', 'h-c']);
+     });
+ 
+@@ -210,7 +215,7 @@ describe('fetchWithSimilarFallback', () => {
+ 
+         const result = await fetchWithSimilarFallback(PARAMS, PLAY, deps);
+ 
+-        assert.equal(result?.url, 'https://ok/1.mp3');
++        assert.equal(result?.result.url, 'https://ok/1.mp3');
+         assert.equal(searched.length, weird.length + 1);
+     });
+ 
+@@ -256,7 +261,7 @@ describe('fetchWithSimilarFallback', () => {
+             budget: 1000,
+         });
+ 
+-        assert.equal(result?.url, 'https://b/1.mp3');
++        assert.equal(result?.result.url, 'https://b/1.mp3');
+         assert.deepEqual(searched, ['h-hang', 'h-b']);
+     });
+ 
+@@ -323,8 +328,14 @@ describe('fetchWithSimilarFallback', () => {
+         const own = deps.getMediaSource;
+         deps.getOwnSource = (p) => cache.resolve(own, p);
+ 
+-        assert.equal((await fetchWithSimilarFallback(PARAMS, PLAY, deps))?.url, 'https://b/1.mp3');
+-        assert.equal((await fetchWithSimilarFallback(PARAMS, PLAY, deps))?.url, 'https://b/1.mp3');
++        assert.equal(
++            (await fetchWithSimilarFallback(PARAMS, PLAY, deps))?.result.url,
++            'https://b/1.mp3',
++        );
++        assert.equal(
++            (await fetchWithSimilarFallback(PARAMS, PLAY, deps))?.result.url,
++            'https://b/1.mp3',
++        );
+         assert.equal(searched.length, 2);
+     });
+ 
+@@ -358,7 +369,7 @@ describe('fetchWithSimilarFallback', () => {
+ 
+         assert.equal(afterOff, null);
+         assert.equal(qualitySwitch, null);
+-        assert.equal((await first)?.url, 'https://b/1.mp3');
++        assert.equal((await first)?.result.url, 'https://b/1.mp3');
+     });
+ 
+     it('本地歌曲：本插件拿不到也不联网换源', async () => {
+diff --git a/src/renderer/mainWindow/core/trackPlayer/similarSource.ts b/src/renderer/mainWindow/core/trackPlayer/similarSource.ts
+index 276b62a..fc6bd0b 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/similarSource.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/similarSource.ts
+@@ -10,6 +10,7 @@
+ import type { IGetMediaSourceParams, IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
+ import { LOCAL_PLUGIN_NAME } from '@common/constant';
+ import { pickSimilarMusic, similarSearchTitle } from './similarMusic';
++import type { IPlaybackSourceResult } from './types';
+ 
+ type IMediaSourceRequest = IGetMediaSourceParams & { hash: string };
+ 
+@@ -82,27 +83,36 @@ export async function fetchWithSimilarFallback(
+     opts: ISimilarFetchOptions,
+     deps: ISimilarSourceDeps,
+     timeouts: ITimeouts = DEFAULT_TIMEOUTS,
+-): Promise<IGetMediaSourceResult | null> {
++): Promise<IPlaybackSourceResult | null> {
+     // 本地歌不换（换源要联网）
+     const allowSimilar =
+         opts.allowSimilarFallback &&
+         params.musicItem.platform !== LOCAL_PLUGIN_NAME &&
+         deps.isEnabled();
+-    if (!opts.similarOnly && !allowSimilar) return deps.getOwnSource(params);
++    if (!opts.similarOnly && !allowSimilar) {
++        const own = await deps.getOwnSource(params);
++        return own ? { result: own, kind: 'own' } : null;
++    }
+     const deadline = Date.now() + timeouts.budget;
+     let ownError: unknown;
+     let hasOwnError = false;
+     if (!opts.similarOnly) {
+         try {
+             const own = await deps.getOwnSource(params);
+-            if (own?.url) return own;
++            if (own?.url) return { result: own, kind: 'own' };
+         } catch (e) {
+             hasOwnError = true;
+             ownError = e;
+         }
+     }
+     const similar = allowSimilar ? await trySimilar(params, opts, deps, deadline, timeouts) : null;
+-    if (similar) return { ...similar, approximate: true };
++    if (similar) {
++        return {
++            result: { ...similar.result, approximate: true },
++            kind: 'similar',
++            match: similar.match,
++        };
++    }
+     // 相似歌也没有：本插件出错就照原样报错，与开关关时一致
+     if (hasOwnError) throw ownError;
+     return null;
+@@ -115,7 +125,7 @@ async function trySimilar(
+     deps: ISimilarSourceDeps,
+     deadline: number,
+     timeouts: ITimeouts,
+-): Promise<IGetMediaSourceResult | null> {
++): Promise<{ result: IGetMediaSourceResult; match: IMusic.IMusicItem } | null> {
+     const target = params.musicItem;
+     const query = similarSearchTitle(target);
+     if (!query) return null;
+@@ -139,7 +149,7 @@ async function resolveForeign(
+     opts: ISimilarFetchOptions,
+     deps: ISimilarSourceDeps,
+     limits: { deadline: number; searchTimeout: number },
+-): Promise<IGetMediaSourceResult | null> {
++): Promise<{ result: IGetMediaSourceResult; match: IMusic.IMusicItem } | null> {
+     try {
+         const searched = await withTimeout(
+             deps.search(hash, query),
+@@ -155,7 +165,7 @@ async function resolveForeign(
+         );
+         // 只认插件给的音源，不用搜索结果自带的直链（与 Android 一致）
+         if (source === TIMEOUT || !source?.url || source.origin !== 'plugin') return null;
+-        return source;
++        return { result: source, match };
+     } catch {
+         return null;
+     }
+diff --git a/src/renderer/mainWindow/core/trackPlayer/types.ts b/src/renderer/mainWindow/core/trackPlayer/types.ts
+index 8970be8..09b4f51 100644
+--- a/src/renderer/mainWindow/core/trackPlayer/types.ts
++++ b/src/renderer/mainWindow/core/trackPlayer/types.ts
+@@ -3,12 +3,25 @@
+  */
+ import type LyricParser from '@common/lyricParser';
+ import type { IParsedLrcItem } from '@common/lyricParser';
++import type { IGetMediaSourceResult } from '@appTypes/infra/pluginManager';
+ 
+ export interface ICurrentLyric {
+     parser?: LyricParser;
+     currentLrc?: IParsedLrcItem;
+ }
+ 
++/** 一次取音源的结果，带上来源类型（本地缓存 / 本插件 / 其他插件相似歌） */
++export interface IResolvedSource<
++    T extends IPlugin.IMediaSourceResult = IPlugin.IMediaSourceResult,
++> {
++    result: T;
++    kind: 'local' | 'own' | 'similar';
++    /** 相似歌换源时匹配到的歌曲（含目标 platform / id 与元数据） */
++    match?: IMusic.IMusicItem;
++}
++
++export type IPlaybackSourceResult = IResolvedSource<IGetMediaSourceResult>;
++
+ export interface IPlayOptions {
+     restartOnSameMedia?: boolean;
+     /** 调用方已持有的完整条目；入队写入尚未落库时代替数据库查询结果 */
+diff --git a/src/types/infra/playlist/index.d.ts b/src/types/infra/playlist/index.d.ts
+index 9660571..e82b0c3 100644
+--- a/src/types/infra/playlist/index.d.ts
++++ b/src/types/infra/playlist/index.d.ts
+@@ -104,3 +104,44 @@ export interface IMusicItemProvider {
+     /** 根据 platform + id 查询完整 raw JSON，不存在时返回 null */
+     getRawMusicItem(platform: string, id: string): IMusic.IMusicItem | null;
+ }
++
++/** 写回音源时传入的新来源信息（至少包含新的 platform/id 和可播放地址） */
++export interface IReplaceMusicSourceInput {
++    platform: string;
++    id: string | number;
++    title?: string;
++    artist?: string;
++    album?: string;
++    duration?: number | null;
++    artwork?: string | null;
++    url?: string;
++    source?: Partial<Record<IMusic.IQualityKey, IPlugin.IMediaSourceResult>>;
++    [key: string]: unknown;
++}
++
++/** 统一写回接口参数：原歌曲标识 + 新来源 */
++export interface IReplaceMusicSourceParams {
++    platform: string;
++    id: string | number;
++    source: IReplaceMusicSourceInput;
++}
++
++/** 统一写回接口结果 */
++export interface IReplaceMusicSourceResult {
++    /** 写回后的歌曲精简信息 */
++    item: IMusicItemSlim;
++    /** 原歌曲标识 */
++    from: IMedia.IMediaBase;
++    /** 写回后的歌曲标识 */
++    to: IMedia.IMediaBase;
++    /** 目标歌曲原本已存在并合并了 */
++    merged: boolean;
++}
++
++/** 歌曲音源写回成功后的渲染层事件 */
++export interface IMusicSourceChangedEvent {
++    from: IMedia.IMediaBase;
++    to: IMedia.IMediaBase;
++    item: IMusicItemSlim;
++    oldPlatform: string;
++}
+-- 
+2.56.1.windows.2
+
