@@ -3,7 +3,7 @@ module.exports = {
     extends: '@react-native',
     plugins: ['import'],
     // 生成文件（如 icons.generated.ts）只受 tsc/depcruise 约束，不进 eslint
-    ignorePatterns: ['*.generated.ts', '/build'],
+    ignorePatterns: ['*.generated.ts', '/build', '/apps/**'],
     rules: {
         // import 分组排序：内置 → 第三方 → @/ 内部 → 相对，组间空行 + 组内字母序
         'import/order': [

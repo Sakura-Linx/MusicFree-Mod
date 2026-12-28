@@ -1,5 +1,7 @@
 module.exports = {
     preset: '@react-native/jest-preset',
+    // 手机端只跑本仓测试；apps/desktop 等独立应用各自配置测试
+    testPathIgnorePatterns: ['/node_modules/', '<rootDir>/apps/'],
     // CI runner 核数少，个别重渲染用例冷启动会超过默认 5s
     testTimeout: 15000,
     // 预设只放行 `react-native/`、`@react-native*`；下列包发 ESM 源码，需一并转译
