@@ -111,12 +111,15 @@ const config = {
     subscribe: jest.fn(() => () => undefined),
 } as unknown as IConfig;
 
-function plugin(platform: string): Plugin {
+function plugin(
+    platform: string,
+    supportedMethods: readonly string[] = ['getMediaSource'],
+): Plugin {
     return {
         platform,
         hash: `${platform}-hash`,
         state: 'ready',
-        supportedMethods: new Set(['getMediaSource']),
+        supportedMethods: new Set(supportedMethods),
         methods: {},
         load: () => Promise.resolve(),
     } as unknown as Plugin;
@@ -133,7 +136,10 @@ beforeEach(() => {
     }
 });
 
-async function setup(platforms: string[]): Promise<PluginManager> {
+async function setup(
+    platforms: string[],
+    supportedMethods: readonly string[] = ['getMediaSource'],
+): Promise<PluginManager> {
     const manager = new PluginManager({
         config,
         getCurrentMusic: () => null,
@@ -141,7 +147,9 @@ async function setup(platforms: string[]): Promise<PluginManager> {
         subscribeLocale: () => undefined,
     });
     await manager.setup();
-    const installed = platforms.map(plugin);
+    const installed = platforms.map(platform =>
+        plugin(platform, supportedMethods),
+    );
     setPlugins(new Map(installed.map(item => [item.platform, item])));
     manager.setOrder(platforms);
     return manager;
@@ -202,6 +210,23 @@ describe('PluginManager 平台别名与主源', () => {
 
         expect(manager.getMainSource('netease')).toBe('netease');
         expect(manager.getAlternative('netease')).toBe('wy');
+    });
+
+    it('设置主源拒绝不存在 / 禁用 / 不能取源的目标', async () => {
+        const manager = await setup(['wy', 'netease']);
+        manager.setMainSource('netease', 'missing');
+        expect(manager.getMainSource('netease')).toBeNull();
+
+        manager.setEnabled('netease', false);
+        manager.setMainSource('netease', 'netease');
+        expect(manager.getMainSource('netease')).toBeNull();
+        expect(manager.getByMediaItem({ platform: 'wy', id: '1' })).toBe(
+            manager.getByPlatform('wy'),
+        );
+
+        const noSource = await setup(['wy', 'netease'], []);
+        noSource.setMainSource('netease', 'netease');
+        expect(noSource.getMainSource('netease')).toBeNull();
     });
 
     it('检测结果与播放试听观察可持久化读取', async () => {

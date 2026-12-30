@@ -104,20 +104,26 @@ export function matchSourceAlias(
             }
         }
     }
-    // 平台名带前缀 / 后缀（如「网易云音乐」）：只认长度 >= 2 的别名包含匹配，避免单字误伤
-    for (const [group, aliases] of Object.entries(table)) {
-        const normalizedGroup = normalizeAliasToken(group);
-        if (normalizedGroup.length >= 2 && token.includes(normalizedGroup)) {
-            return { canonical: normalizedGroup, fuzzy: false };
-        }
-        for (const alias of aliases) {
-            const normalized = normalizeAliasToken(alias);
+    // 平台名带前缀 / 后缀（如「网易云音乐」）：只认 token 长度 >= 2 且包含长度 >= 2 的别名，
+    // 不做反向包含（避免「music」命中「qqmusic」或单字令牌误伤）
+    if (token.length >= 2) {
+        for (const [group, aliases] of Object.entries(table)) {
+            const normalizedGroup = normalizeAliasToken(group);
             if (
-                normalized.length >= 2 &&
-                FUZZY_ALIAS_TOKENS.has(normalized) === false &&
-                (token.includes(normalized) || normalized.includes(token))
+                normalizedGroup.length >= 2 &&
+                token.includes(normalizedGroup)
             ) {
                 return { canonical: normalizedGroup, fuzzy: false };
+            }
+            for (const alias of aliases) {
+                const normalized = normalizeAliasToken(alias);
+                if (
+                    normalized.length >= 2 &&
+                    FUZZY_ALIAS_TOKENS.has(normalized) === false &&
+                    token.includes(normalized)
+                ) {
+                    return { canonical: normalizedGroup, fuzzy: false };
+                }
             }
         }
     }

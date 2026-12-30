@@ -513,7 +513,11 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         const mainPlatform = this.getMainSource(canonical);
         if (mainPlatform) {
             const main = plugins.get(mainPlatform);
-            if (main && this.isEnabled(main.platform)) {
+            if (
+                main &&
+                this.isEnabled(main.platform) &&
+                main.supportedMethods.has('getMediaSource')
+            ) {
                 return main;
             }
         }
@@ -669,6 +673,16 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         platform: string | null,
         redirect = true,
     ): void {
+        if (platform !== null) {
+            const target = this.getByPlatform(platform);
+            if (
+                !target ||
+                !this.isEnabled(target.platform) ||
+                !target.supportedMethods.has('getMediaSource')
+            ) {
+                return;
+            }
+        }
         const group =
             matchSourceAlias(canonical, this.getSourceAliases())?.canonical ??
             this.normalizePlatform(canonical);

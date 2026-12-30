@@ -396,18 +396,24 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
-        // 0. 来源不可用（禁用 / 缺失 / 待匹配占位）：无论换源开关如何都只走自动换源，
-        // 找不到可用源就交由上层失败处理，不再调用已禁用 / 缺失的插件
-        if (this.#queryAutoSource && this.#isSourceUnavailable(item)) {
-            if (Date.now() >= deadline) {
-                return null;
+        // 0. 来源不可用（禁用 / 缺失 / 待匹配占位）：无论换源开关如何都优先自动换源，
+        // 未命中时继续走内嵌直链 / 相似歌兜底，且不再调用已禁用 / 缺失的插件
+        const sourceUnavailable = this.#isSourceUnavailable(item);
+        if (
+            sourceUnavailable &&
+            this.#queryAutoSource &&
+            Date.now() < deadline
+        ) {
+            const auto = await this.#tryAutoSource(item, quality, deadline);
+            if (auto) {
+                return auto;
             }
-            return this.#tryAutoSource(item, quality, deadline);
         }
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
-        const parser = opts.similarOnly
-            ? null
-            : this.#plugins.pickSourcePlugin(item);
+        const parser =
+            opts.similarOnly || sourceUnavailable
+                ? null
+                : this.#plugins.pickSourcePlugin(item);
         if (parser) {
             const r = await this.#tryPluginSource(
                 parser,

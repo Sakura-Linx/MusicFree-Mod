@@ -1,5 +1,5 @@
 /**
- * 候选音源的 VIP / 试听判定：插件元数据 + HTTP 探测（大小 / 类型）+ 播放期早结束观察
+ * 候选音源的 VIP / 试听判定：插件元数据 + HTTP 探测（大小 / 类型）
  * 命中任一限制即视为不可用候选，由调用方跳过继续下一候选；全部受限时保留原歌并提示。
  */
 import { probeHttpSourceMeta } from '@/infra/httpProbe';
@@ -32,12 +32,10 @@ export function isRestrictedSource(
     source: MediaSource,
     meta: HttpProbeMeta | undefined,
     item: MusicItem,
-    trialObserved = false,
 ): boolean {
     const access = mergeAccess(
         detectMetadataAccess(source, item),
         detectProbeAccess(meta ?? {}, item.duration),
-        trialObserved ? { vip: false, trial: true } : { vip: false, trial: false },
     );
     return isBlockedAccess(access);
 }
@@ -48,11 +46,7 @@ export async function findPlayableSource(
     item: MusicItem,
     qualities: readonly QualityKey[],
     signal?: AbortSignal,
-    trialObserved = false,
 ): Promise<SourceAttemptResult> {
-    if (trialObserved) {
-        return { match: null, restricted: true };
-    }
     let restricted = false;
     for (const quality of qualities) {
         if (signal?.aborted) {
@@ -81,7 +75,7 @@ export async function findPlayableSource(
         if (!meta.reachable) {
             continue;
         }
-        if (isRestrictedSource(source, meta, item, trialObserved)) {
+        if (isRestrictedSource(source, meta, item)) {
             restricted = true;
             continue;
         }

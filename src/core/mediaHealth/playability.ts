@@ -159,7 +159,6 @@ async function checkViaPlugin(
     item: MusicItem,
     qualities: readonly QualityKey[],
     signal?: AbortSignal,
-    trialObserved = false,
 ): Promise<PluginItemCheck> {
     if (!plugin.supportedMethods.has('getMediaSource')) {
         return FAILED_CHECK;
@@ -226,7 +225,6 @@ async function checkViaPlugin(
         const access = mergeAccess(
             detectMetadataAccess(source, item),
             detectProbeAccess(meta, item.duration),
-            trialObserved ? { vip: false, trial: true } : { vip: false, trial: false },
         );
         if (!isBlockedAccess(access)) {
             return {
@@ -276,7 +274,6 @@ export async function checkItemPlayable(
             item,
             qualityOrder(preferredQuality(deps)),
             signal,
-            deps.plugins.isTrialObserved?.(plugin.platform) ?? false,
         );
         if (checked.reachable || signal?.aborted) {
             return checked.reachable;
@@ -291,15 +288,8 @@ export async function checkPluginItemAccess(
     item: MusicItem,
     qualities: readonly QualityKey[],
     signal?: AbortSignal,
-    trialObserved = false,
 ): Promise<PluginItemCheck> {
-    return checkViaPlugin(
-        plugin,
-        item,
-        qualities,
-        signal,
-        trialObserved,
-    );
+    return checkViaPlugin(plugin, item, qualities, signal);
 }
 
 /** 插件可用性测试（兼容布尔调用）：任一可播 / 可达地址即 true */

@@ -54,8 +54,18 @@ export async function probeHttpSourceMeta(
             headers: requestHeaders,
             signal: controller.signal,
         });
-        // 只要响应头；不把整段音频拉进内存
-        response.body?.cancel().catch(() => undefined);
+        // 只要响应头；不把整段音频拉进内存（部分运行时没有 cancel 或同步抛错，不能因此判不可达）
+        try {
+            const body = response.body as
+                | { cancel?: () => unknown }
+                | null
+                | undefined;
+            if (typeof body?.cancel === 'function') {
+                Promise.resolve(body.cancel()).catch(() => undefined);
+            }
+        } catch {
+            // 取消响应体失败不影响已拿到的响应头
+        }
         const contentType = parseContentType(
             response.headers.get('content-type'),
         );

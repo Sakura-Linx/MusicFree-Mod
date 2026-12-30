@@ -25,11 +25,9 @@ function readPreferredPlatforms(
     const available = new Set(availablePlatforms.map(normalizeKey));
     try {
         const raw = getObject<unknown>(preferencesStore(), key);
-        if (raw === undefined) {
-            return undefined;
-        }
         if (!Array.isArray(raw)) {
-            return [];
+            // 从未保存或数据损坏都按「没有偏好」处理，避免被当成用户清空了全部来源
+            return undefined;
         }
         const selected = new Set<string>();
         for (const value of raw) {
@@ -42,8 +40,8 @@ function readPreferredPlatforms(
         }
         return [...selected];
     } catch {
-        // 偏好读失败按没有处理，修复仍可用默认来源
-        return [];
+        // 偏好读失败按从未保存处理，修复仍可用默认来源
+        return undefined;
     }
 }
 

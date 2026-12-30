@@ -13,11 +13,7 @@ import {
     LOCAL_MEDIA_PLATFORM,
     QUALITY_KEYS,
 } from '@/utils/media';
-import {
-    detectMetadataAccess,
-    isBlockedAccess,
-    mergeAccess,
-} from '@/utils/mediaAccess';
+import { detectMetadataAccess, isBlockedAccess } from '@/utils/mediaAccess';
 
 import {
     hasAutoSourceConflict,
@@ -162,8 +158,6 @@ export class SourceRepair implements ISourceRepair {
                 plugin,
                 candidate,
                 this.#qualityOrder(),
-                undefined,
-                this.#trialObserved(plugin.platform),
             );
             if (!attempt.match) {
                 return {
@@ -359,12 +353,7 @@ export class SourceRepair implements ISourceRepair {
                 { signal },
             ).catch(() => null);
             if (typeof source?.url === 'string' && source.url.trim()) {
-                const access = mergeAccess(
-                    detectMetadataAccess(source, item),
-                    this.#trialObserved(plugin.platform)
-                        ? { vip: false, trial: true }
-                        : { vip: false, trial: false },
-                );
+                const access = detectMetadataAccess(source, item);
                 if (!isBlockedAccess(access)) {
                     return true;
                 }
@@ -389,19 +378,15 @@ export class SourceRepair implements ISourceRepair {
         const preferredKeys = new Set(
             [...preferred].map(platform => this.#normalizePlatform(platform)),
         );
-        const itemKey = this.#normalizePlatform(item.platform);
-        const preferredPlugins = plugins.filter(plugin => {
-            const key = this.#normalizePlatform(plugin.platform);
-            return key !== itemKey && preferredKeys.has(key);
-        });
+        const preferredPlugins = plugins.filter(plugin =>
+            preferredKeys.has(this.#normalizePlatform(plugin.platform)),
+        );
         const fallbackPlugins = plugins.filter(
             plugin => !preferredPlugins.includes(plugin),
         );
         const localPreferred = preferred.has(LOCAL_MEDIA_PLATFORM);
         const options = {
             qualityOrder: this.#qualityOrder(),
-            trialObserved: (platform: string) =>
-                this.#trialObserved(platform),
         };
         let restricted = false;
 
@@ -467,15 +452,14 @@ export class SourceRepair implements ISourceRepair {
         return { item: null, restricted };
     }
 
-    /** 可参与修复搜索的其它已启用插件（排除歌曲自身来源与同平台别名） */
+    /** 可参与修复搜索的其它已启用插件（仅排除歌曲自身来源） */
     #searchablePluginsFor(item: MusicItem): Plugin[] {
-        const itemKey = this.#normalizePlatform(item.platform);
         return this.#plugins
             .getSearchablePlugins('music')
             .filter(
                 plugin =>
-                    plugin.supportedMethods.has('getMediaSource') &&
-                    this.#normalizePlatform(plugin.platform) !== itemKey,
+                    plugin.platform !== item.platform &&
+                    plugin.supportedMethods.has('getMediaSource'),
             );
     }
 
@@ -494,14 +478,8 @@ export class SourceRepair implements ISourceRepair {
             matches,
             {
                 qualityOrder: this.#qualityOrder(),
-                trialObserved: (platform: string) =>
-                    this.#trialObserved(platform),
             },
         );
-    }
-
-    #trialObserved(platform: string): boolean {
-        return this.#plugins.isTrialObserved?.(platform) ?? false;
     }
 
     #normalizePlatform(platform: string): string {

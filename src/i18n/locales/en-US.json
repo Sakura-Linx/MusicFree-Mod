@@ -164,6 +164,7 @@
         "playback": {
             "invalidItem": "This song can’t be played",
             "cellularBlocked": "Mobile data playback is off",
+            "sourceUnavailable": "Source unavailable. Playback stopped.",
             "localFileUnavailable": "Can't play. If the file is missing, rescan in Local Music. It may also be damaged or in an unsupported format."
         },
         "download": {

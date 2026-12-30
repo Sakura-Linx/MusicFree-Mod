@@ -328,6 +328,67 @@ describe('SlotController · 连续失败的节奏', () => {
         expect(engine.stop).not.toHaveBeenCalled();
     });
 
+    it('连续失败超过上限后停止并标记已停播，不再继续尝试后续歌曲', async () => {
+        const items = [
+            A,
+            B,
+            track('c'),
+            track('d'),
+            track('e'),
+            track('f'),
+            track('g'),
+        ];
+        const { controller, hooks } = makeController(
+            RepeatMode.Queue,
+            {},
+            makeQueue(items),
+        );
+        await controller.setup();
+        await controller.play(A);
+        engine.stop.mockClear();
+
+        for (const [index, item] of items.slice(0, 6).entries()) {
+            expect(lastSetAudio().item.id).toBe(item.id);
+            capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
+            await flush();
+            if (index < 5) {
+                expect(engine.stop).not.toHaveBeenCalled();
+                await finishAutoSkip();
+            }
+        }
+
+        expect(mockDelays).toEqual([500, 1000, 2000, 4000, 4000]);
+        expect(engine.stop).toHaveBeenCalledTimes(1);
+        expect(hooks.onError).toHaveBeenLastCalledWith({
+            code: 'sourceUnavailable',
+            item: items[5],
+            stopped: true,
+        });
+        // 第 7 首没有被触发
+        expect(engine.setAudio).toHaveBeenCalledTimes(6);
+        expect(lastSetAudio().item.id).toBe('f');
+    });
+
+    it('开启出错即停时上报已停播标记', async () => {
+        const { controller, hooks } = makeController();
+        hooks.stopOnError = () => true;
+        await controller.setup();
+        await controller.play(A);
+
+        capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
+        await flush();
+        capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
+        await flush();
+
+        expect(engine.stop).toHaveBeenCalledTimes(1);
+        expect(mockDelays).toEqual([]);
+        expect(hooks.onError).toHaveBeenCalledWith({
+            code: 'sourceUnavailable',
+            item: A,
+            stopped: true,
+        });
+    });
+
     it('两首歌曲都最终失败后停止，不重复尝试第一首', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();

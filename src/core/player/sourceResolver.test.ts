@@ -919,6 +919,66 @@ describe('缓存键是否精确', () => {
     });
 });
 
+describe('相似歌兜底平台过滤', () => {
+    it('允许同归一平台组的其它插件参与相似歌兜底', async () => {
+        const netease = {
+            platform: 'netease',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search: jest.fn().mockResolvedValue({
+                    data: [{ platform: 'netease', id: 'x', title: 't' }],
+                }),
+                getMediaSource: jest
+                    .fn()
+                    .mockResolvedValue({ url: 'https://netease/x.mp3' }),
+            },
+            definition: {},
+        } as unknown as Plugin;
+        const { resolver } = createResolver({ similarPlugins: [netease] });
+        const wyItem = { ...item, platform: 'wy' } as MusicItem;
+
+        const outcome = await resolver.resolve(wyItem, 'standard', {
+            allowSimilarFallback: true,
+        });
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://netease/x.mp3' },
+                approximate: true,
+            },
+        });
+        expect(netease.methods.getMediaSource).toHaveBeenCalled();
+    });
+
+    it('排除与条目真实平台相同的插件', async () => {
+        const samePlatform = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search: jest.fn().mockResolvedValue({
+                    data: [{ platform: 'demo', id: 'x', title: 't' }],
+                }),
+                getMediaSource: jest
+                    .fn()
+                    .mockResolvedValue({ url: 'https://same/x.mp3' }),
+            },
+            definition: {},
+        } as unknown as Plugin;
+        const { resolver } = createResolver({
+            similarPlugins: [samePlatform],
+        });
+
+        const outcome = await resolver.resolve(item, 'standard', {
+            allowSimilarFallback: true,
+        });
+
+        expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
+        expect(samePlatform.methods.search).not.toHaveBeenCalled();
+        expect(samePlatform.methods.getMediaSource).not.toHaveBeenCalled();
+    });
+});
+
 describe('禁用 / 待匹配来源自动换源', () => {
     const pendingItem = {
         platform: '__pending__',
@@ -1021,6 +1081,27 @@ describe('禁用 / 待匹配来源自动换源', () => {
         expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
         expect(queryAutoSource).toHaveBeenCalledTimes(1);
         expect(disabledPlugin.methods.getMediaSource).not.toHaveBeenCalled();
+    });
+
+    it('自动换源未命中时继续尝试条目自带内嵌直链', async () => {
+        const embeddedItem = {
+            ...item,
+            url: 'https://cdn/embedded.mp3',
+        } as MusicItem;
+        const queryAutoSource = jest.fn(async () => null);
+        const { resolver } = createResolver({ queryAutoSource });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(embeddedItem, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/embedded.mp3' },
+                quality: 'standard',
+            },
+        });
+        expect(queryAutoSource).toHaveBeenCalledTimes(1);
     });
 
     it('来源可用的插件不查自动换源', async () => {

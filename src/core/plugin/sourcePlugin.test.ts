@@ -65,7 +65,7 @@ describe('sourcePluginOf（播放、下载取源共用）', () => {
             ),
         ).toBe(b);
 
-        // 形成闭环且都不可用时不会死循环
+        // 形成闭环且都不可用时不会死循环，也不返回不可用插件
         expect(
             sourcePluginOf(
                 manager({ a: 'b', b: 'a' }, [a, b], {
@@ -73,7 +73,7 @@ describe('sourcePluginOf（播放、下载取源共用）', () => {
                 }),
                 itemA,
             ),
-        ).toBe(a);
+        ).toBeUndefined();
 
         // 超出最大跳数的有效目标不再追：中间节点都不可用，第 6 跳的有效目标被最大跳数挡住
         const targets: Plugin[] = [];

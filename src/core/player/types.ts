@@ -43,6 +43,8 @@ export interface PlayerError {
     code: PlayerErrorCode;
     /** 失败的曲目 */
     item: MusicItem;
+    /** 本次失败后播放已停止（不再自动切歌），供 UI 做最终提示 */
+    stopped?: boolean;
 }
 
 /** 单次播放命令选项；只影响本次 current slot，不进入 MusicItem / 队列 / 会话 */

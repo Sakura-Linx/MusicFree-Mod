@@ -20,7 +20,6 @@ const MAX_CANDIDATES = 3;
 
 export interface SearchOptions {
     qualityOrder: readonly QualityKey[];
-    trialObserved(platform: string): boolean;
 }
 
 /** 在单个插件上搜索匹配候选，逐个取源，跳过受限候选并继续下一个 */
@@ -60,7 +59,6 @@ export async function searchPlayableOnPlugin(
             candidate,
             options.qualityOrder,
             signal,
-            options.trialObserved(plugin.platform),
         );
         if (attempt.match) {
             return { match: attempt.match, restricted };

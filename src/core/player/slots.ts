@@ -36,6 +36,9 @@ const ERROR_SKIP_DELAY_MS = 500;
 
 const MAX_ERROR_SKIP_DELAY_MS = 4000;
 
+/** 连续失败自动跳歌上限：超过后停止，避免整个队列逐首跳过 */
+const MAX_ERROR_SKIPS = 5;
+
 /**
  * 原生只读查询（getState / getPlayWhenReady）的超时：回调丢失时按查询失败处理，保持现有意图
  * 走 JS 计时器（runInBackground: false）：卡住的桥调用会占住原生模块队列
@@ -889,24 +892,41 @@ export class SlotController {
         await this.#commitRebuild(rebuilt, this.#renewedNext());
     }
 
-    /** 出错策略：停在本曲，或尝试本轮尚未失败的歌曲 */
+    /** 出错策略：停在本曲，或尝试本轮尚未失败的歌曲；无可用源 / 连续失败过多时停止并提示 */
     async #applyErrorPolicy(slot: Slot): Promise<void> {
         if (this.#current !== slot) {
             return;
         }
-        // 本曲重试后仍失败（拉不到可用音源）→ 上报（是否提示由消费端策略决定）；下面照旧停 / 跳
-        this.#hooks.onError({ code: 'sourceUnavailable', item: slot.item });
+        const report = (stopped: boolean): void => {
+            this.#hooks.onError(
+                stopped
+                    ? {
+                          code: 'sourceUnavailable',
+                          item: slot.item,
+                          stopped: true,
+                      }
+                    : { code: 'sourceUnavailable', item: slot.item },
+            );
+        };
         if (this.#hooks.stopOnError()) {
             this.#intent = 'stopped';
             await audioEngine.stop();
+            report(true);
             return;
         }
         this.#failedTracks.add(mediaKey(slot.item));
-        if (!this.#autoSkipTarget(slot.item)) {
+        const target = this.#autoSkipTarget(slot.item);
+        if (
+            !target ||
+            this.#failedTracks.size > MAX_ERROR_SKIPS
+        ) {
             this.#intent = 'stopped';
             await audioEngine.stop();
+            report(true);
             return;
         }
+        // 本曲重试后仍失败（拉不到可用音源）→ 上报（是否提示由消费端策略决定）；下面照旧停 / 跳
+        report(false);
         this.#scheduleAutoSkip(slot);
     }
 

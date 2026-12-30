@@ -163,6 +163,7 @@
         "playback": {
             "invalidItem": "無法播放此歌曲",
             "cellularBlocked": "已關閉行動網路播放，可在設定中開啟",
+            "sourceUnavailable": "音源不可用，已停止播放",
             "localFileUnavailable": "無法播放。若找不到檔案，可在「本機音樂」重新掃描。也可能是格式不支援或檔案損毀。"
         },
         "download": {

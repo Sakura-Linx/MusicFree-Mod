@@ -103,10 +103,8 @@ export function sourcePluginOf(
                 return fallback;
             }
         }
-    } else if (isUsable(plugins, own)) {
-        return own;
     }
 
-    // 4. 都不堪用时保留原 lookup 结果
-    return own;
+    // 4. 都不堪用时不返回不可用的插件（调用方据此走自动换源 / 失败兜底）
+    return isUsable(plugins, own) ? own : undefined;
 }

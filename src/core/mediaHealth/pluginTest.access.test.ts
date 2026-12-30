@@ -47,7 +47,6 @@ function setup(
     options: {
         autoCloseVip?: boolean;
         autoCloseTrial?: boolean;
-        trialObserved?: (platform: string) => boolean;
     } = {},
 ) {
     const setEnabled = jest.fn();
@@ -72,7 +71,6 @@ function setup(
             setEnabled,
             pickSourcePlugin: () => undefined,
             setPluginTestResult,
-            isTrialObserved: options.trialObserved ?? (() => false),
         },
         localMusic: { getMusicList: () => [] },
         downloads: { listDownloaded: () => [], forgetDownload: () => false },
@@ -194,7 +192,7 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         });
     });
 
-    it('多首样本均仅试听时按开关关闭；HTTP 短片段与播放观察都会标记试听', async () => {
+    it('多首样本均仅试听时按开关关闭，HTTP 短片段仍会标记试听', async () => {
         mockProbe.mockResolvedValue({
             reachable: true,
             contentLength: 300_000,
@@ -203,29 +201,6 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         const p = plugin('trial', async () => ({
             url: 'https://cdn.example/short.mp3',
         }));
-        const observed = setup([
-            plugin('observed', async () => ({
-                url: 'https://cdn.example/normal.mp3',
-            })),
-        ], [music('observed', 'o1'), music('observed', 'o2')], {
-            autoCloseTrial: true,
-            trialObserved: platform => platform === 'observed',
-        });
-
-        const observedResult = await runPluginTest(observed.deps);
-        expect(observedResult.closed).toBe(1);
-        expect(observed.setEnabled).toHaveBeenCalledWith('observed', false);
-        expect(observed.setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({
-            status: 'available',
-            trial: true,
-            allRestricted: true,
-        });
-
-        mockProbe.mockResolvedValue({
-            reachable: true,
-            contentLength: 300_000,
-            contentType: 'audio/mpeg',
-        });
         const shortRun = setup([p], [music('trial', '1'), music('trial', '2')], {
             autoCloseTrial: true,
         });
@@ -234,6 +209,27 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         expect(shortRun.setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({
             trial: true,
             allRestricted: true,
+        });
+    });
+
+    it('播放中观察到的试听标记不参与检测判定，正常样本不关闭插件', async () => {
+        const p = plugin('observed', async () => ({
+            url: 'https://cdn.example/normal.mp3',
+        }));
+        const { deps, setEnabled, setPluginTestResult } = setup(
+            [p],
+            [music('observed', 'o1'), music('observed', 'o2')],
+            { autoCloseTrial: true },
+        );
+
+        const result = await runPluginTest(deps);
+
+        expect(result).toMatchObject({ tested: 1, kept: 1, closed: 0 });
+        expect(setEnabled).not.toHaveBeenCalled();
+        expect(setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({
+            status: 'available',
+            trial: false,
+            allRestricted: false,
         });
     });
 });

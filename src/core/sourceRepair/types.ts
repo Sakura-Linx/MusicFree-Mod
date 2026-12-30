@@ -114,12 +114,7 @@ export interface SourceRepairDeps {
         IPluginManager,
         'getSearchablePlugins' | 'pickSourcePlugin' | 'isEnabled'
     > &
-        Partial<
-            Pick<
-                IPluginManager,
-                'isTrialObserved' | 'normalizePlatform'
-            >
-        >;
+        Partial<Pick<IPluginManager, 'normalizePlatform'>>;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded'>;
     config: Pick<IConfig, 'get'>;

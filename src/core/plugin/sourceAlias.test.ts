@@ -46,6 +46,9 @@ describe('平台别名映射', () => {
             canonical: 'qq',
             fuzzy: false,
         });
+        // 反向包含 / 短令牌不误伤真实平台
+        expect(matchSourceAlias('music')).toBeUndefined();
+        expect(matchSourceAlias('a')).toBeUndefined();
         expect(Object.keys(BUILTIN_SOURCE_ALIASES)).toEqual(
             expect.arrayContaining([
                 'netease',

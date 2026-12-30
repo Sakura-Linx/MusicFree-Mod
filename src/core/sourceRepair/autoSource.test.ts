@@ -79,6 +79,7 @@ interface SetupOptions {
     queue?: MusicItem[];
     history?: MusicItem[];
     playlistCount?: number;
+    normalize?: (platform: string) => string;
 }
 
 function setup(options: SetupOptions) {
@@ -101,6 +102,7 @@ function setup(options: SetupOptions) {
             pickSourcePlugin: () => undefined,
             isEnabled: (platform: string) =>
                 options.enabled ? options.enabled(platform) : true,
+            normalizePlatform: options.normalize,
         },
         localMusic: {
             getMusicList: () => options.locals ?? [],
@@ -376,6 +378,30 @@ describe('自动换源查询', () => {
         expect(match).toBeNull();
         expect(replaceMusicEverywhere).not.toHaveBeenCalled();
         expect(replaceHistory).not.toHaveBeenCalled();
+    });
+
+    it('同归一平台组的其他可用插件仍可参与自动换源', async () => {
+        const target = music({ platform: 'netease', id: 'old-1' });
+        const sameGroup = pluginWith(
+            'wy',
+            [music({ platform: 'wy', id: 'w1', title: '夜曲' })],
+            { sourceUrl: 'https://cdn/wy.mp3' },
+        );
+        probe.mockResolvedValue({ reachable: true });
+        const { repair } = setup({
+            target,
+            plugins: [sameGroup],
+            normalize: platform =>
+                platform === 'wy' || platform === 'netease'
+                    ? 'netease'
+                    : platform,
+        });
+
+        const match = await repair.findAutoSource(target);
+
+        expect(sameGroup.methods.search).toHaveBeenCalled();
+        expect(match?.item.platform).toBe('wy');
+        expect(match?.item.id).toBe('w1');
     });
 
     it('没有匹配到可播源时返回 null 且不写回', async () => {

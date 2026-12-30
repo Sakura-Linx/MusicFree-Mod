@@ -148,8 +148,6 @@ export async function runPluginTest(
                 trialCount: 0,
                 restrictedCount: 0,
             };
-            const observedTrial =
-                deps.plugins.isTrialObserved?.(plugin.platform) ?? false;
             for (const item of items) {
                 if (signal?.aborted) {
                     aborted = true;
@@ -168,7 +166,6 @@ export async function runPluginTest(
                         item,
                         qualities,
                         signal,
-                        observedTrial,
                     );
                 } catch {
                     check = {

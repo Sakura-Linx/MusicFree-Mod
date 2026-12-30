@@ -95,7 +95,6 @@ function setup(options: {
             pickSourcePlugin: () => undefined,
             isEnabled: options.enabled ?? (() => true),
             normalizePlatform: options.normalize,
-            isTrialObserved: () => false,
         },
         localMusic: { getMusicList: () => [] },
         downloads: { listDownloaded: () => [] },
@@ -260,6 +259,64 @@ describe('试听 / VIP 候选拦截', () => {
         const none = await all.repair.findAutoSource(target);
         expect(none).toBeNull();
         expect(all.notifyRestricted).toHaveBeenCalledTimes(1);
+    });
+
+    it('某插件候选全部受限时继续尝试下一个插件', async () => {
+        const restricted = pluginWith(
+            'a',
+            [
+                music({ platform: 'a', id: 'a1', title: '夜曲' }),
+                music({ platform: 'a', id: 'a2', title: '夜曲' }),
+            ],
+            { url: 'https://cdn.example/vip.mp3', vip: true },
+        );
+        const good = pluginWith(
+            'b',
+            [music({ platform: 'b', id: 'b1', title: '夜曲' })],
+            { url: 'https://cdn.example/good.mp3' },
+        );
+        const { repair, replaceLocalPlaylistMusic, notifyRestricted } = setup({
+            plugins: [restricted, good],
+        });
+
+        const result = await repair.repairLocalPlaylist('pl');
+
+        expect(result.repaired).toBe(1);
+        expect(restricted.methods.search).toHaveBeenCalled();
+        expect(good.methods.search).toHaveBeenCalled();
+        const written = replaceLocalPlaylistMusic.mock.calls[0]?.[1] ?? [];
+        expect((written[0] as { item: MusicItem }).item).toMatchObject({
+            platform: 'b',
+            url: 'https://cdn.example/good.mp3',
+        });
+        expect(notifyRestricted).not.toHaveBeenCalled();
+    });
+
+    it('明确标注不限制的候选正常采用，不因探针元数据误判受限', async () => {
+        const normal = pluginWith(
+            'a',
+            [music({ platform: 'a', id: 'a1', title: '夜曲' })],
+            {
+                url: 'https://cdn.example/normal.mp3',
+                vip: false,
+                trial: false,
+                fee: 0,
+            },
+        );
+        const { repair, replaceLocalPlaylistMusic, notifyRestricted } = setup({
+            plugins: [normal],
+        });
+
+        const result = await repair.repairLocalPlaylist('pl');
+
+        expect(result).toMatchObject({
+            checked: 1,
+            repaired: 1,
+            failed: 0,
+            restricted: 0,
+        });
+        expect(replaceLocalPlaylistMusic).toHaveBeenCalledTimes(1);
+        expect(notifyRestricted).not.toHaveBeenCalled();
     });
 
     it('优先来源按平台别名归一匹配同平台插件', async () => {

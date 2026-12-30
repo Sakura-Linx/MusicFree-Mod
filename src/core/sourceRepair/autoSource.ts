@@ -102,16 +102,25 @@ function orderAutoSourcePlugins(
     const repairPrefs = getPreferredRepairSources(available, normalize) ?? [];
     const ordered: Plugin[] = [];
     const seen = new Set<string>();
-    for (const platform of [...sourcePrefs, ...repairPrefs, ...available]) {
-        const key = normalize(platform);
-        const plugin = candidates.find(
-            item => !seen.has(item.platform) && normalize(item.platform) === key,
-        );
+    const append = (platform: string): void => {
+        // 优先精确平台，避免同归一组的另一个插件抢占偏好槽位
+        const plugin =
+            candidates.find(
+                item => item.platform === platform && !seen.has(item.platform),
+            ) ??
+            candidates.find(
+                item =>
+                    !seen.has(item.platform) &&
+                    normalize(item.platform) === normalize(platform),
+            );
         if (!plugin) {
-            continue;
+            return;
         }
         seen.add(plugin.platform);
         ordered.push(plugin);
+    };
+    for (const platform of [...sourcePrefs, ...repairPrefs, ...available]) {
+        append(platform);
     }
     return ordered;
 }
@@ -169,11 +178,9 @@ export async function resolveAutoSource(
     if (!match) {
         const query = stripTitleBrackets(target.title);
         if (query) {
-            const targetKey = normalize(target.platform);
             const eligible = deps.plugins.filter(
                 plugin =>
                     plugin.platform !== target.platform &&
-                    normalize(plugin.platform) !== targetKey &&
                     !isLocalPlatform(plugin.platform) &&
                     deps.isEnabled(plugin.platform) &&
                     plugin.supportedMethods.has('search') &&
