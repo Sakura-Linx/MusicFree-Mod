@@ -2,6 +2,8 @@ import type { ContextMenuEntry } from '../../ui/ContextMenu';
 import { showToast } from '../../ui/Toast';
 import { showModal } from '../../ui/Modal/modalManager';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
+import { currentMusicAtom, store } from '@renderer/mainWindow/core/trackPlayer/store';
+import { isSameMedia } from '@common/mediaKey';
 import {
     RECENTLY_PLAYED_ID,
     removeFromRecentlyPlayed,
@@ -27,6 +29,7 @@ import {
     PenLine,
     Info,
     RefreshCw,
+    CircleQuestionMark,
 } from 'lucide-react';
 import { PlayNext } from '@renderer/common/icons';
 
@@ -48,6 +51,54 @@ function copyToClipboard(text: string): void {
         () => showToast(i18n.t('common.copied'), { type: 'success' }),
         () => showToast(i18n.t('media.copy_failed'), { type: 'error' }),
     );
+}
+
+/** 批量设为待匹配：跳过本地、已在播放和已是待匹配的歌曲 */
+async function setItemsPending(items: IMusic.IMusicItem[]): Promise<void> {
+    const current = store.get(currentMusicAtom);
+    const targets: IMedia.IMediaBase[] = [];
+    let skipped = 0;
+    for (const item of items) {
+        if (
+            !item.platform?.trim() ||
+            item.id == null ||
+            String(item.id).trim() === '' ||
+            item.platform === LOCAL_PLUGIN_NAME ||
+            item.pending === true ||
+            isSameMedia(item, current)
+        ) {
+            skipped++;
+            continue;
+        }
+        targets.push({ platform: item.platform, id: String(item.id) });
+    }
+    if (targets.length === 0) {
+        showToast(i18n.t('song_task.pending_all_skipped', { skipped }), { type: 'info' });
+        return;
+    }
+    try {
+        const result = await playlistManager.setMusicPending(targets);
+        skipped += result.skippedLocal + result.skippedOther;
+        if (result.converted > 0) {
+            if (skipped > 0) {
+                showToast(
+                    i18n.t('song_task.pending_partial', {
+                        converted: result.converted,
+                        skipped,
+                    }),
+                    { type: 'warn' },
+                );
+            } else {
+                showToast(i18n.t('song_task.pending_success', { count: result.converted }), {
+                    type: 'success',
+                });
+            }
+            return;
+        }
+        showToast(i18n.t('song_task.pending_all_skipped', { skipped }), { type: 'info' });
+    } catch {
+        showToast(i18n.t('song_task.pending_failed'), { type: 'error' });
+    }
 }
 
 /**
@@ -132,19 +183,27 @@ export function MusicItemMenu(ctx: MusicItemMenuContext): ContextMenuEntry[] {
     });
 
     // ── 从歌单内删除（仅在用户歌单内，排除特殊歌单） ──
-    if (
+    const isUserPlaylist =
         playlistId &&
         playlistId !== PLAY_QUEUE_PLAYLIST_ID &&
         playlistId !== RECENTLY_PLAYED_ID &&
-        playlistId !== DOWNLOADED_PLAYLIST_ID
-    ) {
+        playlistId !== DOWNLOADED_PLAYLIST_ID;
+    if (isUserPlaylist) {
+        entries.push({
+            id: 'set-pending',
+            icon: <CircleQuestionMark />,
+            label: i18n.t('media.set_pending'),
+            onClick: () => {
+                void setItemsPending(items);
+            },
+        });
         entries.push({
             id: 'remove-from-sheet',
             icon: <ListX />,
             label: i18n.t('playlist.remove_from_sheet'),
             danger: true,
             onClick: () => {
-                playlistManager.removeMusicFromPlaylist(items, playlistId);
+                void playlistManager.removeMusicFromPlaylist(items, playlistId);
             },
         });
     }

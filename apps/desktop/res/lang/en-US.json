@@ -127,12 +127,23 @@
         "source_repair_exit_message": "Repair is still running. Continue matching in the background?",
         "source_repair_stop": "Stop Matching",
         "source_repair_continue": "Continue Matching",
-        "source_repair_hide": "Hide to Background"
+        "source_repair_hide": "Hide to Background",
+        "dedupe": "Remove Duplicates",
+        "dedupe_confirm_message": "This removes duplicate songs from the playlist and keeps one song with a usable source for each duplicate group.",
+        "dedupe_none": "No duplicate songs found",
+        "dedupe_done": "Removed {{count}} duplicate songs",
+        "dedupe_failed": "Failed to remove duplicates. Try again later",
+        "pending_sort_top": "Unmatched first",
+        "pending_sort_bottom": "Unmatched last"
     },
     "song_task": {
         "conflict_title": "Task Conflict",
         "conflict_message": "{{active}} is running. Interrupt it and run {{next}}?",
-        "wait": "Wait to Run"
+        "wait": "Wait to Run",
+        "pending_success": "Set {{count}} songs as pending",
+        "pending_partial": "Set {{converted}} as pending; skipped {{skipped}}",
+        "pending_all_skipped": "Nothing to convert; skipped {{skipped}}",
+        "pending_failed": "Failed to set pending. Try again later"
     },
     "playback": {
         "queue_title": "Play Queue",
@@ -242,6 +253,7 @@
         "works_count": "{{count}} songs",
         "copy_failed": "Copy failed",
         "pending_match": "Pending match",
+        "set_pending": "Set pending",
         "change_source": "Change Source",
         "change_source_no_plugin": "No plugins support changing source",
         "change_source_no_result": "No related songs found",

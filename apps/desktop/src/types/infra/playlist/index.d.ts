@@ -142,6 +142,16 @@ export interface IReplaceMusicSourceResult {
 export type IReplaceMusicSourceBatchResultItem =
     { success: true; result: IReplaceMusicSourceResult } | { success: false; error: string };
 
+/** 批量设为待匹配结果 */
+export interface ISetMusicPendingResult {
+    /** 已写为待匹配的歌曲数 */
+    converted: number;
+    /** 跳过的本地歌曲数 */
+    skippedLocal: number;
+    /** 跳过的不存在或已是待匹配的歌曲数 */
+    skippedOther: number;
+}
+
 /** 歌曲音源写回成功后的渲染层事件 */
 export interface IMusicSourceChangedEvent {
     from: IMedia.IMediaBase;

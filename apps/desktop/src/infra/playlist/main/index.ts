@@ -34,6 +34,7 @@ import { createQueries, type IPlaylistQueries } from './queries';
 import { registerLegacyOrderFix } from './legacyOrderFix';
 import { registerPlaylistOrder } from './playlistOrder';
 import { registerReplaceMusicSource } from './replaceMusicSource';
+import { registerSetMusicPending } from './setMusicPending';
 import { musicItemArtwork, musicItemRaw, withShownArtwork } from '@common/musicItemToSlim';
 import { hasUsableMusicSource } from '@common/hasUsableMusicSource';
 import { safeStringify, safeParse } from '@common/safeSerialize';
@@ -525,6 +526,7 @@ class PlaylistManager {
         });
         registerPlaylistOrder(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
         registerReplaceMusicSource(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
+        registerSetMusicPending(this.db, this.queries, (e) => this.broadcastPlaylistEvent(e));
 
         // ─── 播放队列 ────────────────────────
 

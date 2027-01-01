@@ -127,12 +127,23 @@
         "source_repair_exit_message": "修复仍在进行中，是否继续在后台匹配？",
         "source_repair_stop": "停止匹配",
         "source_repair_continue": "继续匹配",
-        "source_repair_hide": "隐藏到后台"
+        "source_repair_hide": "隐藏到后台",
+        "dedupe": "去重",
+        "dedupe_confirm_message": "将删除歌单里的重复歌曲，每个重复组只保留一首音源可用的歌曲。",
+        "dedupe_none": "没有发现重复歌曲",
+        "dedupe_done": "已删除 {{count}} 首重复歌曲",
+        "dedupe_failed": "去重失败，请稍后再试",
+        "pending_sort_top": "未匹配排在最上方",
+        "pending_sort_bottom": "未匹配排在最下方"
     },
     "song_task": {
         "conflict_title": "任务冲突",
         "conflict_message": "{{active}}任务进行中，是否中断并执行{{next}}？",
-        "wait": "等待执行"
+        "wait": "等待执行",
+        "pending_success": "已将 {{count}} 首歌曲设为待匹配",
+        "pending_partial": "已设为待匹配 {{converted}} 首，跳过 {{skipped}} 首",
+        "pending_all_skipped": "所选歌曲无需转换，已跳过 {{skipped}} 首",
+        "pending_failed": "设为待匹配失败，请稍后再试"
     },
     "playback": {
         "queue_title": "播放队列",
@@ -242,6 +253,7 @@
         "works_count": "{{count}} 首歌曲",
         "copy_failed": "复制失败",
         "pending_match": "待匹配",
+        "set_pending": "设为待匹配",
         "change_source": "更换音源",
         "change_source_no_plugin": "没有支持换源的插件",
         "change_source_no_result": "未找到相关歌曲",

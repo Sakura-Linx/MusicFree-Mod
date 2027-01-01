@@ -492,13 +492,12 @@ export function SongTable({
     }, [hideSet, t, enableSort, showQuality]);
 
     // ── 列排序状态（切换、持久化见 useSongTableSort） ──
-    const { sortColumn, sortDirection, handleHeaderClick, indexLabel } = useSongTableSort(
-        sortStorageKey,
-        enableSort,
-        data.length,
-    );
+    const { sortColumn, sortDirection, pendingGroup, handleHeaderClick, indexLabel } =
+        useSongTableSort(sortStorageKey, enableSort, data.length);
     const sortColumnRef = useRef(sortColumn);
     sortColumnRef.current = sortColumn;
+    const pendingGroupRef = useRef(pendingGroup);
+    pendingGroupRef.current = pendingGroup;
 
     // ── 排序比较器（缓存 Intl.Collator） ──
     const collator = useMemo(
@@ -508,52 +507,61 @@ export function SongTable({
 
     // ── 排序后数据 ──
     const sortedData = useMemo(() => {
-        if (!enableSort || !sortColumn) return data;
-        // # 列：升序即歌单原有顺序，降序整体倒过来
-        if (sortColumn === 'index') {
-            return sortDirection === 'asc' ? data : [...data].reverse();
-        }
-
-        const dir = sortDirection === 'asc' ? 1 : -1;
-
-        return [...data].sort((a, b) => {
-            let result: number;
-            switch (sortColumn) {
-                case 'title':
-                    result = collator.compare(a.title ?? '', b.title ?? '');
-                    break;
-                case 'artist': {
-                    const aVal = a.artist ?? '';
-                    const bVal = b.artist ?? '';
-                    // 空值置底（不受排序方向影响）
-                    if (!aVal && bVal) return 1;
-                    if (aVal && !bVal) return -1;
-                    result = collator.compare(aVal, bVal);
-                    break;
-                }
-                case 'album': {
-                    const aVal = a.album ?? '';
-                    const bVal = b.album ?? '';
-                    if (!aVal && bVal) return 1;
-                    if (aVal && !bVal) return -1;
-                    result = collator.compare(aVal, bVal);
-                    break;
-                }
-                case 'duration': {
-                    const aDur = a.duration ?? 0;
-                    const bDur = b.duration ?? 0;
-                    // 0/null 置底
-                    if (!aDur && bDur) return 1;
-                    if (aDur && !bDur) return -1;
-                    result = aDur - bDur;
-                    break;
-                }
-                default:
-                    result = 0;
+        let result = data;
+        if (enableSort && sortColumn) {
+            // # 列：升序即歌单原有顺序，降序整体倒过来
+            if (sortColumn === 'index') {
+                result = sortDirection === 'asc' ? data : [...data].reverse();
+            } else {
+                const dir = sortDirection === 'asc' ? 1 : -1;
+                result = [...data].sort((a, b) => {
+                    let compared: number;
+                    switch (sortColumn) {
+                        case 'title':
+                            compared = collator.compare(a.title ?? '', b.title ?? '');
+                            break;
+                        case 'artist': {
+                            const aVal = a.artist ?? '';
+                            const bVal = b.artist ?? '';
+                            // 空值置底（不受排序方向影响）
+                            if (!aVal && bVal) return 1;
+                            if (aVal && !bVal) return -1;
+                            compared = collator.compare(aVal, bVal);
+                            break;
+                        }
+                        case 'album': {
+                            const aVal = a.album ?? '';
+                            const bVal = b.album ?? '';
+                            if (!aVal && bVal) return 1;
+                            if (aVal && !bVal) return -1;
+                            compared = collator.compare(aVal, bVal);
+                            break;
+                        }
+                        case 'duration': {
+                            const aDur = a.duration ?? 0;
+                            const bDur = b.duration ?? 0;
+                            // 0/null 置底
+                            if (!aDur && bDur) return 1;
+                            if (aDur && !bDur) return -1;
+                            compared = aDur - bDur;
+                            break;
+                        }
+                        default:
+                            compared = 0;
+                    }
+                    return compared * dir;
+                });
             }
-            return result * dir;
-        });
-    }, [data, enableSort, sortColumn, sortDirection, collator]);
+        }
+        if (!pendingGroup) return result;
+        const pending: IMusic.IMusicItemBase[] = [];
+        const others: IMusic.IMusicItemBase[] = [];
+        for (const item of result) {
+            if ((item as IMusic.IMusicItem).pending === true) pending.push(item);
+            else others.push(item);
+        }
+        return pendingGroup === 'top' ? [...pending, ...others] : [...others, ...pending];
+    }, [data, enableSort, sortColumn, sortDirection, pendingGroup, collator]);
 
     dataRef.current = sortedData;
     indexLabelRef.current = indexLabel;
@@ -891,7 +899,7 @@ export function SongTable({
                         id={rowKey(item)}
                         isActive={isActive}
                         isSelected={isSelected}
-                        isDragEnabled={!sortColumnRef.current}
+                        isDragEnabled={!sortColumnRef.current && !pendingGroupRef.current}
                         isDragGhost={isDragGhost}
                         rowHeight={rowHeight}
                         onClick={onClick}

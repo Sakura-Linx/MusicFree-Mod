@@ -127,12 +127,23 @@
         "source_repair_exit_message": "修復仍在進行中，是否繼續在背景比對？",
         "source_repair_stop": "停止比對",
         "source_repair_continue": "繼續比對",
-        "source_repair_hide": "隱藏至背景"
+        "source_repair_hide": "隱藏至背景",
+        "dedupe": "去重",
+        "dedupe_confirm_message": "將刪除歌單裡的重複歌曲，每個重複組只保留一首音源可用的歌曲。",
+        "dedupe_none": "沒有發現重複歌曲",
+        "dedupe_done": "已刪除 {{count}} 首重複歌曲",
+        "dedupe_failed": "去重失敗，請稍後再試",
+        "pending_sort_top": "未配對排在最上方",
+        "pending_sort_bottom": "未配對排在最下方"
     },
     "song_task": {
         "conflict_title": "任務衝突",
         "conflict_message": "{{active}}任務進行中，是否中斷並執行{{next}}？",
-        "wait": "等待執行"
+        "wait": "等待執行",
+        "pending_success": "已將 {{count}} 首歌曲設為待配對",
+        "pending_partial": "已設為待配對 {{converted}} 首，跳過 {{skipped}} 首",
+        "pending_all_skipped": "所選歌曲無需轉換，已跳過 {{skipped}} 首",
+        "pending_failed": "設為待配對失敗，請稍後再試"
     },
     "playback": {
         "queue_title": "播放佇列",
@@ -242,6 +253,7 @@
         "works_count": "{{count}} 首歌曲",
         "copy_failed": "複製失敗",
         "pending_match": "待匹配",
+        "set_pending": "設為待配對",
         "change_source": "更換音源",
         "change_source_no_plugin": "沒有支援更換音源的插件",
         "change_source_no_result": "未找到相關歌曲",

@@ -77,6 +77,11 @@ export function createQueries(db: Database.Database) {
             FROM music_items WHERE platform = ? AND id = ?
         `),
 
+        /** 只更新歌曲完整数据，展示列与歌单关系不动 */
+        updateMusicItemRaw: db.prepare(`
+            UPDATE music_items SET raw = @raw WHERE platform = @platform AND id = @id
+        `),
+
         /** 全量加载歌单内歌曲（slim 列，不含 raw；含 $slim 标记供 upsert 判断） */
         getPlaylistMusicSlim: db.prepare(`
             SELECT m.platform, CAST(m.id AS TEXT) AS id, m.title, m.artist, m.album, m.duration, m.artwork,

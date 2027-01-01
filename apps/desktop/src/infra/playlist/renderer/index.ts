@@ -24,6 +24,7 @@ import type {
     IReplaceMusicSourceParams,
     IReplaceMusicSourceResult,
     IReplaceMusicSourceBatchResultItem,
+    ISetMusicPendingResult,
     IMusicSourceChangedEvent,
 } from '@appTypes/infra/playlist';
 
@@ -61,6 +62,7 @@ interface IMod {
         params: IReplaceMusicSourceParams[],
     ): Promise<IReplaceMusicSourceBatchResultItem[]>;
     probeMusicSource(url: string): Promise<void>;
+    setMusicPending(musicBases: IMedia.IMediaBase[]): Promise<ISetMusicPendingResult>;
     getStarredPlaylists(): Promise<IStarredPlaylistItem[]>;
     starPlaylist(playlist: IMusic.IPlaylistItem): Promise<void>;
     unstarPlaylist(platform: string, id: string): Promise<void>;
@@ -455,16 +457,16 @@ class PlaylistRenderer {
     removeMusicFromPlaylist(
         musicItems: IMedia.IMediaBase | IMedia.IMediaBase[],
         playlistId: string,
-    ): void {
+    ): Promise<void> {
         const items = Array.isArray(musicItems) ? musicItems : [musicItems];
         const bases = items.map((it) => ({ platform: it.platform, id: it.id }));
-        void this.commit({ kind: 'remove', playlistId, keys: new Set(items.map(keyOf)) }, () =>
+        return this.commit({ kind: 'remove', playlistId, keys: new Set(items.map(keyOf)) }, () =>
             mod.removeMusic(playlistId, bases),
         );
     }
 
     removeMusicFromFavorite(musicItems: IMedia.IMediaBase | IMedia.IMediaBase[]): void {
-        this.removeMusicFromPlaylist(musicItems, DEFAULT_FAVORITE_PLAYLIST_ID);
+        void this.removeMusicFromPlaylist(musicItems, DEFAULT_FAVORITE_PLAYLIST_ID);
     }
 
     /**
@@ -525,6 +527,17 @@ class PlaylistRenderer {
     /** 探测音源地址是否可播放（与统一写回使用同一主进程探测） */
     async probeMusicSource(url: string): Promise<void> {
         return mod.probeMusicSource(url);
+    }
+
+    /** 批量设为待匹配：成功后刷新当前歌单与收藏缓存 */
+    async setMusicPending(musicBases: IMedia.IMediaBase[]): Promise<ISetMusicPendingResult> {
+        const result = await mod.setMusicPending(musicBases);
+        if (result.converted > 0) {
+            await this.reloadState().catch((e) => {
+                this.events.emit('error', e instanceof Error ? e : new Error(String(e)));
+            });
+        }
+        return result;
     }
 
     /** 批量写回：主进程按一批提交并只广播一次；这里成功后只刷新一次列表 */

@@ -14,6 +14,7 @@ import type {
     IReplaceMusicSourceParams,
     IReplaceMusicSourceResult,
     IReplaceMusicSourceBatchResultItem,
+    ISetMusicPendingResult,
 } from '@appTypes/infra/playlist';
 import { IPC, CONTEXT_BRIDGE_KEY, type IPlaylistEvent } from '../common/constant';
 import './legacyOrderFix';
@@ -56,6 +57,8 @@ const mod = {
         ipcRenderer.invoke(IPC.REPLACE_MUSIC_SOURCE_BATCH, params),
     probeMusicSource: (url: string): Promise<void> =>
         ipcRenderer.invoke(IPC.PROBE_MUSIC_SOURCE, url),
+    setMusicPending: (musicBases: IMedia.IMediaBase[]): Promise<ISetMusicPendingResult> =>
+        ipcRenderer.invoke(IPC.SET_MUSIC_PENDING, musicBases),
 
     // ─── 星标远程歌单 ───
     getStarredPlaylists: () => ipcRenderer.invoke(IPC.GET_STARRED_PLAYLISTS),

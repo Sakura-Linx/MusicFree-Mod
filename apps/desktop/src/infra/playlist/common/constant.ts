@@ -53,6 +53,7 @@ export const IPC = {
     REPLACE_MUSIC_SOURCE: '@infra/playlist/replace-music-source',
     REPLACE_MUSIC_SOURCE_BATCH: '@infra/playlist/replace-music-source-batch',
     PROBE_MUSIC_SOURCE: '@infra/playlist/probe-music-source',
+    SET_MUSIC_PENDING: '@infra/playlist/set-music-pending',
 
     // ─── 星标远程歌单 ───
     GET_STARRED_PLAYLISTS: '@infra/playlist/get-starred-playlists',

@@ -13,10 +13,15 @@ import type { RepeatMode } from '@common/constant';
 // Schema 定义
 // ═══════════════════════════════════════════════════════
 
+/** 未匹配歌曲的展示分区位置 */
+export type SongTablePendingGroup = 'top' | 'bottom';
+
 /** 歌曲列表排序状态（列名由 SongTable 读取时校验） */
 export interface ISongTableSort {
     column: string | null;
     direction: 'asc' | 'desc';
+    /** 仅歌单使用：未匹配歌曲排在展示列表最上方或最下方，不改写数据库顺序 */
+    pendingGroup?: SongTablePendingGroup;
 }
 
 export interface ISourceRepairPreferences {
