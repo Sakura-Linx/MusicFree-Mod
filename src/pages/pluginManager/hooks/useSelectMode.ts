@@ -29,8 +29,6 @@ export function useSelectMode(plugins: Plugin[]): {
     toggleAll: () => void;
     uninstallSelected: () => void;
     updateSelected: () => void;
-    enableSelected: () => void;
-    disableSelected: () => void;
 } {
     const [selecting, setSelecting] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -108,37 +106,6 @@ export function useSelectMode(plugins: Plugin[]): {
         exit();
     }, [visibleSelected, exit]);
 
-    const setEnabledForSelected = useCallback(
-        (enabled: boolean) => {
-            const platforms = [...visibleSelected];
-            if (platforms.length === 0) {
-                return;
-            }
-            for (const platform of platforms) {
-                pluginManager.setEnabled(platform, enabled);
-            }
-            showToast(
-                t(
-                    enabled
-                        ? 'pluginManager.selecting.enabledMany'
-                        : 'pluginManager.selecting.disabledMany',
-                    { count: platforms.length },
-                ),
-                { type: 'success' },
-            );
-            exit();
-        },
-        [visibleSelected, exit],
-    );
-    const enableSelected = useCallback(
-        () => setEnabledForSelected(true),
-        [setEnabledForSelected],
-    );
-    const disableSelected = useCallback(
-        () => setEnabledForSelected(false),
-        [setEnabledForSelected],
-    );
-
     return {
         selecting,
         selected: visibleSelected,
@@ -149,8 +116,6 @@ export function useSelectMode(plugins: Plugin[]): {
         toggleAll,
         uninstallSelected,
         updateSelected,
-        enableSelected,
-        disableSelected,
     };
 }
 

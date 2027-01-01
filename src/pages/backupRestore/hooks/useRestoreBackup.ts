@@ -51,21 +51,7 @@ export function useRestoreBackup(): (
                 classifyRestoreResult(result) === 'clean' &&
                 result.localMediaIgnored === 0
             ) {
-                const duplicates =
-                    (result.musicSheets.status === 'ok'
-                        ? result.musicSheets.counts.musicDuplicatesSkipped
-                        : 0) +
-                    (result.starredPlaylists.status === 'ok'
-                        ? result.starredPlaylists.counts.musicDuplicatesSkipped
-                        : 0);
-                showToast(
-                    duplicates > 0
-                        ? t('backupRestore.restore.doneDuplicates', {
-                              count: duplicates,
-                          })
-                        : t('backupRestore.restore.done'),
-                    { type: 'success' },
-                );
+                showToast(t('backupRestore.restore.done'), { type: 'success' });
                 return;
             }
             // 有遗漏或失败就进结果页：这些细节塞不进 toast，也不该被用户错过

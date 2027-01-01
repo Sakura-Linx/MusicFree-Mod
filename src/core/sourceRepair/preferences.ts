@@ -19,29 +19,26 @@ function preferencesStore() {
 function readPreferredPlatforms(
     key: string,
     availablePlatforms: readonly string[],
-    normalize?: (platform: string) => string,
 ): string[] | undefined {
-    const normalizeKey = normalize ?? ((platform: string) => platform);
-    const available = new Set(availablePlatforms.map(normalizeKey));
+    const available = new Set(availablePlatforms);
     try {
         const raw = getObject<unknown>(preferencesStore(), key);
-        if (!Array.isArray(raw)) {
-            // 从未保存或数据损坏都按「没有偏好」处理，避免被当成用户清空了全部来源
+        if (raw === undefined) {
             return undefined;
+        }
+        if (!Array.isArray(raw)) {
+            return [];
         }
         const selected = new Set<string>();
         for (const value of raw) {
-            if (
-                typeof value === 'string' &&
-                available.has(normalizeKey(value))
-            ) {
+            if (typeof value === 'string' && available.has(value)) {
                 selected.add(value);
             }
         }
         return [...selected];
     } catch {
-        // 偏好读失败按从未保存处理，修复仍可用默认来源
-        return undefined;
+        // 偏好读失败按没有处理，修复仍可用默认来源
+        return [];
     }
 }
 
@@ -60,12 +57,10 @@ function writePreferredPlatforms(
 
 export function getPreferredRepairSources(
     availablePlatforms: readonly string[],
-    normalize?: (platform: string) => string,
 ): string[] | undefined {
     return readPreferredPlatforms(
         PREFERRED_PLATFORMS_KEY,
         availablePlatforms,
-        normalize,
     );
 }
 
@@ -78,12 +73,10 @@ export function setPreferredRepairSources(
 /** 手动换源的来源筛选偏好（与批量修复分开保存，互不影响） */
 export function getPreferredSourceSearchPlatforms(
     availablePlatforms: readonly string[],
-    normalize?: (platform: string) => string,
 ): string[] | undefined {
     return readPreferredPlatforms(
         SOURCE_SEARCH_PLATFORMS_KEY,
         availablePlatforms,
-        normalize,
     );
 }
 

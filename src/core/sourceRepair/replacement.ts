@@ -4,7 +4,6 @@
  */
 import {
     durationDistance,
-    matchesAutoSourceTarget,
     matchesRepairTarget,
     normalizeRepairTitle,
 } from './match';
@@ -28,8 +27,6 @@ export interface NetworkMatch {
 export function findLocalMatch(
     target: MusicItem,
     index: Map<string, LocalCandidate[]>,
-    matches: (target: MusicItem, candidate: MusicItem) => boolean =
-        matchesRepairTarget,
 ): LocalCandidate | undefined {
     const list = index.get(normalizeRepairTitle(target.title));
     if (!list) {
@@ -38,25 +35,16 @@ export function findLocalMatch(
     let best: LocalCandidate | undefined;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const candidate of list) {
-        if (!matches(target, candidate.item)) {
+        if (!matchesRepairTarget(target, candidate.item)) {
             continue;
         }
         const distance = durationDistance(target, candidate.item);
-        // 缺失时长时 distance 为 Infinity，首个合法候选也要能选中
-        if (!best || distance < bestDistance) {
+        if (distance < bestDistance) {
             best = candidate;
             bestDistance = distance;
         }
     }
     return best;
-}
-
-/** 自动换源的本地匹配：沿用本地索引与时长最接近排序，仅放宽缺失时长的比较 */
-export function findLocalAutoMatch(
-    target: MusicItem,
-    index: Map<string, LocalCandidate[]>,
-): LocalCandidate | undefined {
-    return findLocalMatch(target, index, matchesAutoSourceTarget);
 }
 
 /** 命中曲字段有值就用它，空串 / 缺省回退目标曲 */
@@ -118,12 +106,6 @@ export function withNetworkSource(
         source: { [match.quality]: match.source },
         qualities: undefined,
     };
-}
-
-/** 本地文件候选直链：只认 file:// 或 content://（用于手动换源跳过插件取源） */
-export function localSourceUrl(item: MusicItem): string | null {
-    const url = typeof item.url === 'string' ? item.url.trim() : '';
-    return /^(?:file|content):\/\//i.test(url) ? url : null;
 }
 
 /** 条目自带的内嵌音源 / 静态直链（无需插件也能播） */

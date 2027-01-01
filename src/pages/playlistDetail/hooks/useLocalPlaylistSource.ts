@@ -156,59 +156,6 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                 : { kind: 'localPlaylist', playlistId: id },
         [degraded, id],
     );
-    const dedupePlaylist = () => {
-        const showDedupeError = () =>
-            showToast(t('feedback.operationFailed'), { type: 'error' });
-        playlist
-            .findLocalPlaylistDuplicates(id)
-            .then(duplicates => {
-                if (duplicates.length === 0) {
-                    showToast(t('playlistDetail.dedupe.empty'));
-                    return;
-                }
-                const preview = duplicates
-                    .slice(0, 5)
-                    .map(
-                        item =>
-                            `${item.title.trim() || t('media.unknownTitle')} - ${
-                                item.artist.trim() || t('media.unknownArtist')
-                            }`,
-                    )
-                    .join('\n');
-                const previewText =
-                    duplicates.length > 5
-                        ? `${preview}\n${t('playlistDetail.dedupe.more', {
-                              count: duplicates.length,
-                          })}`
-                        : preview;
-                return showConfirmDialog({
-                    title: t('playlistDetail.dedupe.action'),
-                    message: t('playlistDetail.dedupe.message', {
-                        count: duplicates.length,
-                        preview: previewText,
-                    }),
-                    confirmText: t('playlistDetail.dedupe.action'),
-                    danger: true,
-                }).then(ok => {
-                    if (!ok) {
-                        return;
-                    }
-                    return playlist
-                        .dedupeLocalPlaylistMusic(id)
-                        .then(removed => {
-                            if (removed > 0) {
-                                showToast(
-                                    t('playlistDetail.dedupe.done', {
-                                        count: removed,
-                                    }),
-                                );
-                            }
-                        })
-                        .catch(showDedupeError);
-                });
-            })
-            .catch(showDedupeError);
-    };
     const deletePlaylist = () => {
         const name =
             detail?.kind === 'favorite'
@@ -313,12 +260,6 @@ export function useLocalPlaylistSource(id: string): MusicCollectionSource {
                     })
                     .catch(() => {});
             },
-        });
-        overflowActions.push({
-            label: t('playlistDetail.dedupe.action'),
-            icon: 'copy',
-            disabled: degraded,
-            onPress: dedupePlaylist,
         });
         if (detail.kind !== 'favorite') {
             overflowActions.push({

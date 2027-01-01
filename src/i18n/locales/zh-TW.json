@@ -163,7 +163,6 @@
         "playback": {
             "invalidItem": "無法播放此歌曲",
             "cellularBlocked": "已關閉行動網路播放，可在設定中開啟",
-            "sourceUnavailable": "音源不可用，已停止播放",
             "localFileUnavailable": "無法播放。若找不到檔案，可在「本機音樂」重新掃描。也可能是格式不支援或檔案損毀。"
         },
         "download": {
@@ -176,8 +175,7 @@
             "success": "成功",
             "warning": "警告",
             "error": "錯誤"
-        },
-        "sourceRestrictedSkipped": "候選音源含 VIP 或僅試聽限制，已略過未替換原歌"
+        }
     },
     "musicDetail": {
         "cover": "封面",
@@ -282,8 +280,7 @@
         "a11y": {
             "input": "搜尋歌名或歌手",
             "result": "更換音源：{fields}"
-        },
-        "restricted": "這條音源受 VIP 或僅試聽限制，未替換原歌"
+        }
     },
     "editLyric": {
         "title": "編輯歌詞",
@@ -497,18 +494,6 @@
             "leaveContinue": "繼續配對",
             "stopped": {
                 "other": "已停止配對，共修復 {count} 首"
-            },
-            "partialRestricted": "已修復 {repaired} 首，{failed} 首找不到可用音源（其中 {restricted} 首僅提供 VIP/試聽）"
-        },
-        "dedupe": {
-            "action": "歌單去重",
-            "empty": "沒有重複歌曲",
-            "message": {
-                "other": "找到 {count} 首重複歌曲，確認刪除嗎？\n{preview}"
-            },
-            "more": "…等共 {count} 首",
-            "done": {
-                "other": "已刪除 {count} 首重複歌曲"
             }
         }
     },
@@ -563,8 +548,7 @@
             "preparing": "正在讀取歌單…",
             "progress": "正在修復第 {current} / {total} 首…",
             "resultTitle": "修復完成",
-            "resultStats": "已檢查 {checked} 首，修復 {repaired} 首，{failed} 首找不到可用音源",
-            "resultStatsRestricted": "已檢查 {checked} 首，修復 {repaired} 首，{failed} 首找不到可用音源（其中 {restricted} 首僅提供 VIP/試聽）"
+            "resultStats": "已檢查 {checked} 首，修復 {repaired} 首，{failed} 首找不到可用音源"
         },
         "pluginTest": {
             "preparing": "正在收集樣本…",
@@ -573,7 +557,7 @@
             "stopped": "已停止測試，共關閉 {closed} 個外掛",
             "doneToast": "測試完成：保留 {kept} 個，關閉 {closed} 個",
             "resultTitle": "外掛測試完成",
-            "resultStats": "已測試 {tested} 個外掛：保留 {kept} 個，關閉 {closed} 個（無樣本 {noSamples} 個）"
+            "resultStats": "已測試 {tested} 個外掛：保留 {kept} 個，關閉 {closed} 個（其中無樣本 {noSamples} 個）"
         },
         "pending": {
             "success": {
@@ -1061,32 +1045,6 @@
         "uninstallConfirm": {
             "title": "解除安裝插件",
             "message": "確定要解除安裝「{platform}」嗎？此操作無法復原"
-        },
-        "mainSource": {
-            "label": "平台主源",
-            "title": "平台主源 · {group}",
-            "none": "未設定",
-            "cleared": "已取消平台主源",
-            "redirected": "已將同平台別名指向「{name}」"
-        },
-        "sourceAliases": {
-            "label": "平台別名表",
-            "title": "編輯平台別名表",
-            "message": "每行格式：組名: 別名1, 別名2",
-            "hint": "別名用於歸一同平台插件，修改後立即生效",
-            "invalid": "格式有誤，請按「組名: 別名1, 別名2」填寫",
-            "saved": "別名表已儲存"
-        },
-        "sourceGroups": {
-            "label": "自動分組推薦",
-            "title": "套用平台分組推薦",
-            "message": "將按以下分組設定音源重定向：\n{groups}\n已有手動重定向不會被覆蓋。",
-            "apply": "套用",
-            "none": "沒有可推薦的分組",
-            "needsConfirm": "{platforms} 為模糊比對，需確認",
-            "applied": {
-                "other": "已設定 {count} 個音源重定向"
-            }
         }
     },
     "pluginDescriptionPanel": {
@@ -1403,15 +1361,7 @@
                 "deselectAll": "取消全選",
                 "uninstall": "解除安裝所選",
                 "update": "更新所選",
-                "entered": "已進入批量管理",
-                "enable": "批次開啟",
-                "disable": "批次關閉"
-            },
-            "enabledMany": {
-                "other": "已啟用 {count} 個外掛"
-            },
-            "disabledMany": {
-                "other": "已關閉 {count} 個外掛"
+                "entered": "已進入批量管理"
             }
         },
         "uninstalled": "已解除安裝「{platform}」",
@@ -1429,15 +1379,6 @@
         "loadFailed": "載入失敗，關閉後重新開啟可重試",
         "failureStreak": {
             "other": "此插件已連續異常 {count} 次"
-        },
-        "testStatus": {
-            "available": "搜尋、播放位址可用 · {elapsedMs} ms",
-            "noResults": "搜尋無結果，換個關鍵字重試",
-            "unavailable": "不可用",
-            "closed": "已關閉",
-            "vipTrialLimit": "含VIP/僅試聽限制",
-            "mayTrial": "部分曲目可能僅試聽",
-            "testedAt": "檢測於 {time}"
         }
     },
     "pluginSubscriptions": {
@@ -1570,10 +1511,7 @@
             "restoring": "正在還原備份",
             "done": "已還原所選內容",
             "failedTitle": "還原失敗",
-            "failedMessage": "還原過程中發生錯誤，部分內容可能已還原，請檢查已還原的內容。",
-            "doneDuplicates": {
-                "other": "已還原所選內容，略過 {count} 首重複歌曲"
-            }
+            "failedMessage": "還原過程中發生錯誤，部分內容可能已還原，請檢查已還原的內容。"
         },
         "a11y": {
             "exportHint": "選擇備份匯出到哪裡",
@@ -1619,7 +1557,7 @@
                 "other": "加入 {count} 首歌曲"
             },
             "musicDuplicates": {
-                "other": "略過 {count} 首重複歌曲"
+                "other": "{count} 首已存在"
             },
             "musicInvalid": {
                 "other": "{count} 首無效"
@@ -1894,11 +1832,7 @@
             "allowDowngrade": "允許舊版本插件覆蓋新版本插件",
             "allowDowngradeHint": "開啟時，允許較舊版本的同名插件覆蓋已安裝的較新版本插件",
             "ignoreAppVersion": "忽略插件的應用程式版本要求",
-            "ignoreAppVersionHint": "插件宣告支援的應用程式版本與目前版本不符時仍允許啟用，可能無法正常使用",
-            "autoCloseVip": "自動關閉僅需 VIP 的插件",
-            "autoCloseVipHint": "抽樣連續多首都需 VIP 時關閉不支援搜尋的插件，預設只標記",
-            "autoCloseTrial": "自動關閉僅試聽的插件",
-            "autoCloseTrialHint": "抽樣連續多首都僅能試聽時關閉不支援搜尋的插件，預設只標記"
+            "ignoreAppVersionHint": "插件宣告支援的應用程式版本與目前版本不符時仍允許啟用，可能無法正常使用"
         },
         "cache": {
             "section": "快取",

@@ -234,18 +234,6 @@ export default function PluginManagerScreen() {
                             onPress: select.toggleAll,
                         },
                         {
-                            icon: 'circle-check',
-                            label: t('pluginManager.selecting.a11y.enable'),
-                            onPress: select.enableSelected,
-                            disabled: select.selected.size === 0,
-                        },
-                        {
-                            icon: 'circle-x',
-                            label: t('pluginManager.selecting.a11y.disable'),
-                            onPress: select.disableSelected,
-                            disabled: select.selected.size === 0,
-                        },
-                        {
                             icon: 'trash-2',
                             label: t('pluginManager.selecting.a11y.uninstall'),
                             onPress: select.uninstallSelected,

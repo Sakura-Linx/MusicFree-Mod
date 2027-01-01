@@ -78,8 +78,7 @@ export interface MediaHealthDeps {
     plugins: Pick<
         IPluginManager,
         'getAll' | 'isEnabled' | 'setEnabled' | 'pickSourcePlugin'
-    > &
-        Partial<Pick<IPluginManager, 'setPluginTestResult'>>;
+    >;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded' | 'forgetDownload'>;
     history: Pick<IHistory, 'getHistory' | 'replace'>;

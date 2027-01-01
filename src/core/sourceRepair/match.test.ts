@@ -1,6 +1,5 @@
 import {
     REPAIR_DURATION_TOLERANCE_SEC,
-    matchesAutoSourceTarget,
     matchesRepairTarget,
     normalizeRepairTitle,
     stripTitleBrackets,
@@ -105,67 +104,6 @@ describe('matchesRepairTarget', () => {
         ).toBe(false);
         expect(
             matchesRepairTarget(music({ artist: '' }), music()),
-        ).toBe(false);
-    });
-});
-
-describe('matchesAutoSourceTarget', () => {
-    const target = music({ title: '夜曲 (Live版)' });
-
-    it('标题剥离括号、歌手归一后全等即匹配（不要求两边括号一致）', () => {
-        expect(
-            matchesAutoSourceTarget(
-                target,
-                music({ title: '夜曲', artist: ' 周 杰伦 ' }),
-            ),
-        ).toBe(true);
-        expect(
-            matchesAutoSourceTarget(target, music({ title: '夜曲二' })),
-        ).toBe(false);
-    });
-
-    it('双方有效时长允许 ±5 秒，超出不匹配', () => {
-        expect(
-            matchesAutoSourceTarget(
-                target,
-                music({ duration: 227 + REPAIR_DURATION_TOLERANCE_SEC }),
-            ),
-        ).toBe(true);
-        expect(
-            matchesAutoSourceTarget(
-                target,
-                music({ duration: 227 + REPAIR_DURATION_TOLERANCE_SEC + 1 }),
-            ),
-        ).toBe(false);
-    });
-
-    it('任一方时长缺失 / 异常时忽略时长比较', () => {
-        expect(
-            matchesAutoSourceTarget(
-                music({ duration: 0 }),
-                music({ duration: 300 }),
-            ),
-        ).toBe(true);
-        expect(
-            matchesAutoSourceTarget(
-                target,
-                music({ duration: Number.NaN }),
-            ),
-        ).toBe(true);
-        expect(
-            matchesAutoSourceTarget(
-                target,
-                music({ duration: -1 }),
-            ),
-        ).toBe(true);
-    });
-
-    it('目标缺歌名或歌手不匹配', () => {
-        expect(
-            matchesAutoSourceTarget(music({ title: '' }), music()),
-        ).toBe(false);
-        expect(
-            matchesAutoSourceTarget(music({ artist: '' }), music()),
         ).toBe(false);
     });
 });

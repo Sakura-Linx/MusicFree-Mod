@@ -1,38 +1,17 @@
 import { exists } from '@dr.pogodin/react-native-fs';
 
-import { probeHttpSourceMeta } from '@/infra/httpProbe';
+import { probeHttpSource } from '@/infra/httpProbe';
 import { withTimeout } from '@/infra/timer';
-import { isLocalPlatform, isSameMediaRef, QUALITY_KEYS, uriToLocalPath } from '@/utils/media';
 import {
-    detectMetadataAccess,
-    detectProbeAccess,
-    isBlockedAccess,
-    mergeAccess,
-} from '@/utils/mediaAccess';
+    isLocalPlatform,
+    isSameMediaRef,
+    QUALITY_KEYS,
+    uriToLocalPath,
+} from '@/utils/media';
 
 import type { MediaHealthDeps } from './types';
 import type { Plugin } from '@/core/plugin';
 import type { MediaRef, MusicItem, QualityKey } from '@/types';
-
-/** 单个插件样本的检测结果：可达（含受限）与可正常播放（未受限）分开 */
-export interface PluginItemCheck {
-    /** 是否有可达地址（VIP / 试听也算可达） */
-    reachable: boolean;
-    /** 是否拿到未受限的可播地址 */
-    usable: boolean;
-    /** 命中 VIP 或试听限制 */
-    restricted: boolean;
-    vip: boolean;
-    trial: boolean;
-}
-
-const FAILED_CHECK: PluginItemCheck = Object.freeze({
-    reachable: false,
-    usable: false,
-    restricted: false,
-    vip: false,
-    trial: false,
-});
 
 /** 单次插件取源超时 */
 export const GET_SOURCE_TIMEOUT_MS = 10000;
@@ -92,7 +71,7 @@ async function probeUrl(
 ): Promise<boolean> {
     const trimmed = url.trim();
     if (/^https?:\/\//i.test(trimmed)) {
-        return (await probeHttpSourceMeta(trimmed, headers, { signal })).reachable;
+        return probeHttpSource(trimmed, headers, { signal });
     }
     if (/^file:\/\//i.test(trimmed)) {
         return pathExists(uriToLocalPath(trimmed));
@@ -150,23 +129,19 @@ async function hasPlayableEmbeddedSource(
     return false;
 }
 
-/**
- * 通过指定插件取源并探测； VIP / 试听限制只作标记不视为不可达。
- * 同一插件有多个音质档时，优先返回未受限的那一档。
- */
+/** 通过指定插件取源并探测可访问性；任一音质档成功即可 */
 async function checkViaPlugin(
     plugin: Plugin,
     item: MusicItem,
     qualities: readonly QualityKey[],
     signal?: AbortSignal,
-): Promise<PluginItemCheck> {
+): Promise<boolean> {
     if (!plugin.supportedMethods.has('getMediaSource')) {
-        return FAILED_CHECK;
+        return false;
     }
-    let restricted: PluginItemCheck | null = null;
     for (const quality of qualities) {
         if (signal?.aborted) {
-            return FAILED_CHECK;
+            return false;
         }
         let source: Awaited<
             ReturnType<typeof plugin.methods.getMediaSource>
@@ -181,69 +156,17 @@ async function checkViaPlugin(
             source = null;
         }
         if (signal?.aborted) {
-            return FAILED_CHECK;
+            return false;
         }
         if (!source) {
             continue;
         }
-        const url = typeof source.url === 'string' ? source.url.trim() : '';
-        if (!url) {
-            continue;
+        const url = typeof source.url === 'string' ? source.url : '';
+        if (await probeUrl(url, headersOf(source), signal)) {
+            return true;
         }
-        if (/^file:\/\//i.test(url)) {
-            if (!(await pathExists(uriToLocalPath(url)))) {
-                continue;
-            }
-            const metadata = detectMetadataAccess(source, item);
-            if (isBlockedAccess(metadata)) {
-                restricted = {
-                    reachable: true,
-                    usable: false,
-                    restricted: true,
-                    vip: metadata.vip,
-                    trial: metadata.trial,
-                };
-                continue;
-            }
-            return {
-                reachable: true,
-                usable: true,
-                restricted: false,
-                vip: false,
-                trial: false,
-            };
-        }
-        if (!/^https?:\/\//i.test(url)) {
-            continue;
-        }
-        const meta = await probeHttpSourceMeta(url, headersOf(source), {
-            signal,
-        });
-        if (!meta.reachable) {
-            continue;
-        }
-        const access = mergeAccess(
-            detectMetadataAccess(source, item),
-            detectProbeAccess(meta, item.duration),
-        );
-        if (!isBlockedAccess(access)) {
-            return {
-                reachable: true,
-                usable: true,
-                restricted: false,
-                vip: false,
-                trial: false,
-            };
-        }
-        restricted = {
-            reachable: true,
-            usable: false,
-            restricted: true,
-            vip: (restricted?.vip ?? false) || access.vip,
-            trial: (restricted?.trial ?? false) || access.trial,
-        };
     }
-    return restricted ?? FAILED_CHECK;
+    return false;
 }
 
 /** 单曲当前是否可播放：本地文件优先，其次插件取源，最后尝试条目自带直链 */
@@ -269,37 +192,27 @@ export async function checkItemPlayable(
     }
     const plugin = deps.plugins.pickSourcePlugin(item);
     if (plugin) {
-        const checked = await checkViaPlugin(
+        const ok = await checkViaPlugin(
             plugin,
             item,
             qualityOrder(preferredQuality(deps)),
             signal,
         );
-        if (checked.reachable || signal?.aborted) {
-            return checked.reachable;
+        if (ok || signal?.aborted) {
+            return ok;
         }
     }
     return hasPlayableEmbeddedSource(item, signal);
 }
 
 /** 插件可用性测试：只通过插件自身取源并探测，不回落条目自带直链 */
-export async function checkPluginItemAccess(
-    plugin: Plugin,
-    item: MusicItem,
-    qualities: readonly QualityKey[],
-    signal?: AbortSignal,
-): Promise<PluginItemCheck> {
-    return checkViaPlugin(plugin, item, qualities, signal);
-}
-
-/** 插件可用性测试（兼容布尔调用）：任一可播 / 可达地址即 true */
 export async function checkPluginItem(
     plugin: Plugin,
     item: MusicItem,
     qualities: readonly QualityKey[],
     signal?: AbortSignal,
 ): Promise<boolean> {
-    return (await checkViaPlugin(plugin, item, qualities, signal)).reachable;
+    return checkViaPlugin(plugin, item, qualities, signal);
 }
 
 /** 按 platform 收集可抽样歌曲（最多每平台 limit 首；歌单、收藏、历史、队列、下载、本地库） */

@@ -71,7 +71,6 @@ jest.mock('@/native/audioEngine', () => ({
         onProgress: jest.fn(() => () => undefined),
         getCachedAudioPath: jest.fn(async () => null),
         removeCache: jest.fn(async () => undefined),
-        updateMeta: jest.fn(async () => undefined),
     },
     AudioErrorCode: {
         Source: 'E_SOURCE',
@@ -326,67 +325,6 @@ describe('SlotController · 连续失败的节奏', () => {
         await flush();
         expect(hooks.onPlaybackStarted).toHaveBeenCalledWith(items[5]);
         expect(engine.stop).not.toHaveBeenCalled();
-    });
-
-    it('连续失败超过上限后停止并标记已停播，不再继续尝试后续歌曲', async () => {
-        const items = [
-            A,
-            B,
-            track('c'),
-            track('d'),
-            track('e'),
-            track('f'),
-            track('g'),
-        ];
-        const { controller, hooks } = makeController(
-            RepeatMode.Queue,
-            {},
-            makeQueue(items),
-        );
-        await controller.setup();
-        await controller.play(A);
-        engine.stop.mockClear();
-
-        for (const [index, item] of items.slice(0, 6).entries()) {
-            expect(lastSetAudio().item.id).toBe(item.id);
-            capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
-            await flush();
-            if (index < 5) {
-                expect(engine.stop).not.toHaveBeenCalled();
-                await finishAutoSkip();
-            }
-        }
-
-        expect(mockDelays).toEqual([500, 1000, 2000, 4000, 4000]);
-        expect(engine.stop).toHaveBeenCalledTimes(1);
-        expect(hooks.onError).toHaveBeenLastCalledWith({
-            code: 'sourceUnavailable',
-            item: items[5],
-            stopped: true,
-        });
-        // 第 7 首没有被触发
-        expect(engine.setAudio).toHaveBeenCalledTimes(6);
-        expect(lastSetAudio().item.id).toBe('f');
-    });
-
-    it('开启出错即停时上报已停播标记', async () => {
-        const { controller, hooks } = makeController();
-        hooks.stopOnError = () => true;
-        await controller.setup();
-        await controller.play(A);
-
-        capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
-        await flush();
-        capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
-        await flush();
-
-        expect(engine.stop).toHaveBeenCalledTimes(1);
-        expect(mockDelays).toEqual([]);
-        expect(hooks.onError).toHaveBeenCalledWith({
-            code: 'sourceUnavailable',
-            item: A,
-            stopped: true,
-        });
     });
 
     it('两首歌曲都最终失败后停止，不重复尝试第一首', async () => {
@@ -2478,73 +2416,5 @@ describe('SlotController · 预取拉源失败', () => {
             code: 'sourceUnavailable',
             item: B,
         });
-    });
-});
-
-describe('SlotController · 自动换源写回队列槽', () => {
-    const replaced = {
-        ...track('c'),
-        platform: 'remote',
-        title: '替换标题',
-        album: '替换专辑',
-    } as MusicItem;
-    const autoSource = {
-        source: { url: 'https://cdn/replacement.mp3' },
-        streamType: StreamType.Progressive,
-        quality: 'standard' as const,
-        replacement: replaced,
-    };
-
-    it('解析命中替代条目：通知写回、更新槽元数据并同步原生展示信息', async () => {
-        const resolve = jest.fn(async () => ({
-            ok: true as const,
-            source: autoSource,
-        }));
-        const { controller, hooks } = makeController(
-            RepeatMode.Queue,
-            { resolve } as unknown as Partial<SourceResolver>,
-        );
-        const onAutoSourceSwitched = jest.fn(() => 'replaced' as const);
-        hooks.onAutoSourceSwitched = onAutoSourceSwitched;
-        await controller.setup();
-        await controller.play(A);
-        const current = lastSetAudio().item;
-        engine.updateMeta.mockClear();
-
-        const source = await capturedResolveSource()(current);
-
-        expect(source).toEqual({ url: 'https://cdn/replacement.mp3' });
-        expect(onAutoSourceSwitched).toHaveBeenCalledWith(A, replaced);
-        expect(engine.updateMeta).toHaveBeenCalledWith(
-            expect.objectContaining({
-                // 播放身份仍沿用当前槽下发时的身份，只更新展示字段
-                platform: 'demo',
-                id: 'a',
-                title: '替换标题',
-                album: '替换专辑',
-            }),
-        );
-    });
-
-    it('队列写回冲突时不使用替换源继续播放', async () => {
-        const resolve = jest.fn(async () => ({
-            ok: true as const,
-            source: autoSource,
-        }));
-        const { controller, hooks } = makeController(
-            RepeatMode.Queue,
-            { resolve } as unknown as Partial<SourceResolver>,
-        );
-        hooks.onAutoSourceSwitched = jest.fn(() => 'conflict' as const);
-        await controller.setup();
-        await controller.play(A);
-        engine.updateMeta.mockClear();
-
-        const source = await capturedResolveSource()(
-            lastSetAudio().item,
-        );
-
-        expect(source).toBeNull();
-        expect(engine.updateMeta).not.toHaveBeenCalled();
     });
 });

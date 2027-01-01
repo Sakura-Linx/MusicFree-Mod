@@ -214,7 +214,6 @@ describe('SongTaskEntry', () => {
                 checked: 1,
                 repaired: 0,
                 failed: 1,
-                restricted: 0,
                 aborted: false,
             },
         });

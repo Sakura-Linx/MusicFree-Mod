@@ -2,11 +2,7 @@ import type { IConfig } from '@/core/config';
 import type { IDownload } from '@/core/download';
 import type { IHistory } from '@/core/history';
 import type { ILocalMusic } from '@/core/localMusic';
-import type {
-    AutoSourceMatch,
-    IPlayer,
-    ReplaceQueueItemResult,
-} from '@/core/player';
+import type { IPlayer, ReplaceQueueItemResult } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
 import type { IPluginManager } from '@/core/plugin';
 import type { MusicItem } from '@/types';
@@ -22,8 +18,6 @@ export interface SourceRepairResult {
     readonly checked: number;
     readonly repaired: number;
     readonly failed: number;
-    /** 命中了试听 / 无 VIP 限制候选、但没有可用候选可替换的曲数 */
-    readonly restricted: number;
     /** 被用户取消提前收尾；已匹配的批次仍已写回 */
     readonly aborted: boolean;
 }
@@ -56,8 +50,6 @@ export type ManualSourceOutcome =
     | { readonly status: 'ok'; readonly result: ManualSourceResult }
     /** 候选在所有音质档都取不到可访问的 URL */
     | { readonly status: 'noSource' }
-    /** 候选可达但命中 VIP / 试听限制，未替换原歌 */
-    | { readonly status: 'restricted' }
     /** 新身份已经在播放队列里，继续换会出现两个同身份条目 */
     | { readonly status: 'conflict' }
     /** 选的就是当前音源本身 */
@@ -93,13 +85,6 @@ export interface ISourceRepair {
         target: MusicItem,
         candidate: MusicItem,
     ): Promise<ManualSourceOutcome>;
-    /**
-     * 自动换源查询：来源不可用时在本地库 / 已启用插件里找匹配的可播替代源；
-     * 匹配规则为标题剥离括号后归一 + 歌手归一全等、双方有效时长 ±5 秒（缺失 / 异常忽略）。
-     * 命中后同步把歌单与历史里的 target 换到新条目；队列写回由播放器按冲突检查处理。
-     * 队列里新身份已存在其它位置（冲突）或没找到可用源时返回 null
-     */
-    findAutoSource(target: MusicItem): Promise<AutoSourceMatch | null>;
 }
 
 /** 修复歌曲源的构造依赖：各类写回、插件搜索、本地库与下载记录、音质偏好 */
@@ -110,16 +95,10 @@ export interface SourceRepairDeps {
         | 'replaceLocalPlaylistMusic'
         | 'replaceMusicEverywhere'
     >;
-    plugins: Pick<
-        IPluginManager,
-        'getSearchablePlugins' | 'pickSourcePlugin' | 'isEnabled'
-    > &
-        Partial<Pick<IPluginManager, 'normalizePlatform'>>;
+    plugins: Pick<IPluginManager, 'getSearchablePlugins' | 'pickSourcePlugin'>;
     localMusic: Pick<ILocalMusic, 'getMusicList'>;
     downloads: Pick<IDownload, 'listDownloaded'>;
     config: Pick<IConfig, 'get'>;
     player: Pick<IPlayer, 'getQueue' | 'replaceQueueItem' | 'play'>;
     history: Pick<IHistory, 'getHistory' | 'replace'>;
-    /** 全部候选均为 VIP / 试听时的用户提示（由组合根注入） */
-    notifyRestricted?: () => void;
 }

@@ -1,6 +1,6 @@
 import { exists } from '@dr.pogodin/react-native-fs';
 
-import { probeHttpSourceMeta } from '@/infra/httpProbe';
+import { probeHttpSource } from '@/infra/httpProbe';
 import { mediaKey } from '@/utils/media';
 
 import { detectLocalPlaylist } from './detect';
@@ -14,13 +14,12 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
 }));
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
-    probeHttpSourceMeta: jest.fn(),
 }));
 jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));
 
-const mockProbe = probeHttpSourceMeta as jest.Mock;
+const mockProbe = probeHttpSource as jest.Mock;
 const mockExists = exists as jest.Mock;
 
 function music(
@@ -95,11 +94,12 @@ describe('detectLocalPlaylist', () => {
         mockExists.mockImplementation(
             async (path: string) => path === '/music/local.mp3',
         );
-        mockProbe.mockImplementation(async (url: string) => ({
-            reachable:
+        mockProbe.mockImplementation(async (url: string) => {
+            return (
                 url === 'https://plugin.example/ok.mp3' ||
-                url === 'https://embedded.example/song.mp3',
-        }));
+                url === 'https://embedded.example/song.mp3'
+            );
+        });
         const sourcePlugin = {
             platform: 'p',
             supportedMethods: new Set(['getMediaSource']),
@@ -148,7 +148,7 @@ describe('detectLocalPlaylist', () => {
             maxActive = Math.max(maxActive, active);
             await new Promise(resolve => setTimeout(resolve, 5));
             active -= 1;
-            return { reachable: true };
+            return true;
         });
         const sourcePlugin = {
             platform: 'p',
@@ -175,7 +175,7 @@ describe('detectLocalPlaylist', () => {
             music('p', 's2'),
         ];
         const controller = new AbortController();
-        mockProbe.mockImplementation(async () => ({ reachable: true }));
+        mockProbe.mockImplementation(async () => true);
         const sourcePlugin = {
             platform: 'p',
             supportedMethods: new Set(['getMediaSource']),

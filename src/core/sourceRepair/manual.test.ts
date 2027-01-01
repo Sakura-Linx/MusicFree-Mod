@@ -2,7 +2,7 @@
  * 手动换源编排单测：取源 → 探测 → 写回队列 / 歌单 / 历史
  * 播放器、歌单、历史都用最小 stub，只留 SourceRepair 自身的判定与落点选择
  */
-import { probeHttpSourceMeta } from '@/infra/httpProbe';
+import { probeHttpSource } from '@/infra/httpProbe';
 
 import { SourceRepair } from '.';
 
@@ -15,7 +15,6 @@ import type { MusicItem } from '@/types';
 
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(),
-    probeHttpSourceMeta: jest.fn(),
 }));
 // index 的 barrel 会带出 preferences → infra/storage；本文件不关心偏好读写
 jest.mock('@/infra/storage', () => ({
@@ -27,7 +26,7 @@ jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,
 }));
 
-const probe = probeHttpSourceMeta as jest.MockedFunction<typeof probeHttpSourceMeta>;
+const probe = probeHttpSource as jest.MockedFunction<typeof probeHttpSource>;
 
 function music(extra: Partial<MusicItem> = {}): MusicItem {
     return {
@@ -103,7 +102,6 @@ function setup(options: SetupOptions = {}) {
         plugins: {
             getSearchablePlugins: () => [],
             pickSourcePlugin: () => options.sourcePlugin,
-            isEnabled: () => true,
         },
         localMusic: {
             getMusicList: () => [],
@@ -137,7 +135,7 @@ function setup(options: SetupOptions = {}) {
 
 beforeEach(() => {
     probe.mockReset();
-    probe.mockResolvedValue({ reachable: true });
+    probe.mockResolvedValue(true);
 });
 
 describe('SourceRepair.replaceWithCandidate', () => {
@@ -219,7 +217,7 @@ describe('SourceRepair.replaceWithCandidate', () => {
                 history: [target],
                 sourcePlugin: sourcePlugin('https://example.com/dead.mp3'),
             });
-        probe.mockResolvedValue({ reachable: false });
+        probe.mockResolvedValue(false);
 
         const outcome = await repair.replaceWithCandidate(target, candidate);
 

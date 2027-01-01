@@ -7,12 +7,7 @@ import type {
     PlaybackState,
     Progress,
 } from '@/native/audioEngine';
-import type {
-    MediaRef,
-    MediaSource,
-    MusicItem,
-    QualityKey,
-} from '@/types';
+import type { MediaRef, MusicItem, QualityKey } from '@/types';
 
 /**
  * 循环模式
@@ -43,8 +38,6 @@ export interface PlayerError {
     code: PlayerErrorCode;
     /** 失败的曲目 */
     item: MusicItem;
-    /** 本次失败后播放已停止（不再自动切歌），供 UI 做最终提示 */
-    stopped?: boolean;
 }
 
 /** 单次播放命令选项；只影响本次 current slot，不进入 MusicItem / 队列 / 会话 */
@@ -231,18 +224,6 @@ export interface IPlayer {
     subscribeError(cb: (error: PlayerError) => void): () => void;
 }
 
-/** 自动换源查询结果：替代条目的元数据 + 已确认可播的音源 */
-export interface AutoSourceMatch {
-    /** 换源后的条目：保留原曲歌名 / 歌手，来源身份与专辑 / 封面 / 时长取命中曲 */
-    item: MusicItem;
-    /** 已确认可播的音源（本地文件或经 HTTP 探测的网络源） */
-    source: MediaSource;
-    /** 命中音源所在音质档 */
-    quality: QualityKey;
-    /** 命中源自带缓存时长（秒）；缺省按默认 TTL */
-    maxAge?: number;
-}
-
 /** 构造注入依赖（全接口，app/container 按拓扑序装配） */
 export interface PlayerDeps {
     /** 音源解析 / 相似歌搜索 / 替代源 */
@@ -250,9 +231,4 @@ export interface PlayerDeps {
     config: IConfig;
     /** 读本地 / 已下载路径（无本地文件时为空） */
     mediaMeta: IMediaMeta;
-    /**
-     * 自动换源查询回调：歌曲来源不可用（插件禁用 / 缺失 / 待匹配占位）时查询可播替代源；
-     * 歌单 / 历史的同步写回由回调实现负责，返回 null 表示找不到可用源
-     */
-    queryAutoSource?: (item: MusicItem) => Promise<AutoSourceMatch | null>;
 }

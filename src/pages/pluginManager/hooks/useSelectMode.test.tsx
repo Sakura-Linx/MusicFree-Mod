@@ -18,7 +18,6 @@ jest.mock('@/core/plugin', () => ({
     pluginManager: {
         uninstallMany: jest.fn(),
         updateMany: jest.fn(),
-        setEnabled: jest.fn(),
     },
 }));
 jest.mock('@/widgets/overlays/ConfirmDialog', () => ({
@@ -33,7 +32,6 @@ jest.mock('@/widgets/overlays/pluginOp', () => {
 });
 
 const mockUninstall = pluginManager.uninstallMany as jest.Mock;
-const mockSetEnabled = pluginManager.setEnabled as jest.Mock;
 const mockConfirm = showConfirmDialog as jest.Mock;
 const mockStartOp = startPluginOp as jest.Mock;
 
@@ -71,7 +69,6 @@ async function renderHook(plugins: Plugin[]) {
 beforeEach(() => {
     mockUninstall.mockReset();
     mockUninstall.mockResolvedValue(undefined);
-    mockSetEnabled.mockReset();
     mockConfirm.mockReset();
     mockConfirm.mockResolvedValue(true);
     mockStartOp.mockReset();
@@ -124,31 +121,6 @@ describe('useSelectMode', () => {
             expect.any(Function),
         );
         expect(hook.result.selecting).toBe(false);
-        await hook.unmount();
-    });
-
-    it('批量启停只作用于当前可见的选中项，并退出多选', async () => {
-        const all = [plugin('a'), plugin('b'), plugin('c')];
-        const hook = await renderHook(all);
-        await act(async () => hook.result.enter());
-        act(() => hook.result.toggleAll());
-        // 筛选后只剩 b / c：被筛掉的 a 不应收到启停调用
-        await hook.update([plugin('b'), plugin('c')]);
-
-        act(() => hook.result.disableSelected());
-        expect(mockSetEnabled.mock.calls).toEqual([
-            ['b', false],
-            ['c', false],
-        ]);
-        expect(hook.result.selecting).toBe(false);
-        expect([...hook.result.selected]).toEqual([]);
-
-        mockSetEnabled.mockClear();
-        await act(async () => hook.result.enter());
-        act(() => hook.result.toggle('b'));
-        act(() => hook.result.enableSelected());
-        expect(mockSetEnabled).toHaveBeenCalledWith('b', true);
-        expect(mockSetEnabled).toHaveBeenCalledTimes(1);
         await hook.unmount();
     });
 });

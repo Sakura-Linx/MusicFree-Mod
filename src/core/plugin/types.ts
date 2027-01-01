@@ -59,25 +59,6 @@ export interface PluginMetaRecord {
     userVariables?: UserVariable[];
 }
 
-/** 平台别名表：平台组名 → 同平台别名列表 */
-export type SourceAliasTable = Record<string, string[]>;
-
-/** 最近一次插件检测结果（持久化在 plugin-meta，供插件管理页展示） */
-export interface PluginTestRecord {
-    /** available=可用；unavailable=取源 / 探测失败；noResults=没有抽样结果 */
-    status: 'available' | 'unavailable' | 'noResults';
-    /** 检测耗时（毫秒） */
-    elapsedMs: number;
-    /** 检测完成时间（epoch ms） */
-    testedAt: number;
-    /** 抽样中检测到 VIP 限制 */
-    vip: boolean;
-    /** 抽样中检测到仅试听 / 明显不完整 */
-    trial: boolean;
-    /** 全部样本都带 VIP / 试听限制 */
-    allRestricted: boolean;
-}
-
 /**
  * 插件运行态
  * pending: 注册表已知、源码未加载（正常启动后的常态）
@@ -259,27 +240,6 @@ export interface IPluginManager {
     setUserVariables(platform: string, vars: Record<string, string>): void;
     getAlternative(platform: string): string | null;
     setAlternative(platform: string, altPlatform: string | null): void;
-
-    /** 最近一次检测结果（按插件持久化；未检测过返回 undefined） */
-    getPluginTestResult(platform: string): PluginTestRecord | undefined;
-    setPluginTestResult(platform: string, record: PluginTestRecord): void;
-    /** 播放中观察到「约 30 秒即结束」的试听特征 */
-    isTrialObserved(platform: string): boolean;
-    markTrialObserved(platform: string): void;
-
-    /** 平台别名表（内置 + 用户编辑） */
-    getSourceAliases(): SourceAliasTable;
-    setSourceAliases(table: SourceAliasTable): void;
-    /** 平台名归一：命中别名表返回平台组名，否则返归一后的平台名 */
-    normalizePlatform(platform: string): string;
-    /** 平台主源：设为 null 取消 */
-    getMainSource(canonical: string): string | null;
-    getMainSources(): Record<string, string>;
-    setMainSource(
-        canonical: string,
-        platform: string | null,
-        redirect?: boolean,
-    ): void;
 
     getSubscriptions(): SubscribeSource[];
     setSubscriptions(sources: SubscribeSource[]): void;

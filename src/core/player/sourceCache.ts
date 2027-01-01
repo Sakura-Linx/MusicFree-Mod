@@ -3,7 +3,7 @@ import { pickLoudness } from '@/utils/loudness';
 import { isQualityKey } from '@/utils/media';
 
 import type { AudioSource, StreamType } from '@/native/audioEngine';
-import type { MediaRef, MusicItem, QualityKey } from '@/types';
+import type { MediaRef, QualityKey } from '@/types';
 
 /**
  * 一次成功解析的结果：可播音源 + 检测出的流类型 + 实际命中的音质
@@ -27,8 +27,6 @@ export interface ResolvedSource {
     loudness?: number;
     /** 插件给的峰值（dBFS），已校验；缺省=未知 */
     peak?: number;
-    /** 自动换源命中的替代条目（含新来源身份与展示元数据）；缺省=未换源 */
-    replacement?: MusicItem;
 }
 
 /**
@@ -97,26 +95,10 @@ interface CacheEntry {
     /** 响度元数据（可选，缺省=未知）；读出时再校验一遍，落盘数据可能被篡改 */
     loudness?: number;
     peak?: number;
-    /** 自动换源命中的替代条目（可选）；读出时再校验 */
-    replacement?: MusicItem;
 }
 
 /** 合法的 streamType 字符串（防落盘数据被篡改成非法枚举）；音质校验走 utils 的 isQualityKey */
 const VALID_STREAM_TYPES = new Set<string>(['progressive', 'hls', 'dash']);
-
-/** 落盘 / 外部传入的替代条目至少要有可播身份 */
-function isReplacementItem(value: unknown): value is MusicItem {
-    if (!value || typeof value !== 'object') {
-        return false;
-    }
-    const item = value as { platform?: unknown; id?: unknown };
-    return (
-        typeof item.platform === 'string' &&
-        item.platform.length > 0 &&
-        typeof item.id === 'string' &&
-        item.id.length > 0
-    );
-}
 
 /** 源是否带鉴权类 header（Authorization / Cookie）——这类不落盘，避免凭证明文持久化 */
 function hasSensitiveHeaders(source: AudioSource): boolean {
@@ -155,8 +137,7 @@ function isValidEntry(value: unknown): value is CacheEntry {
         (e.maxAgeMs as number) > 0 &&
         typeof e.streamType === 'string' &&
         VALID_STREAM_TYPES.has(e.streamType) &&
-        isQualityKey(e.quality) &&
-        (e.replacement === undefined || isReplacementItem(e.replacement))
+        isQualityKey(e.quality)
     );
 }
 
@@ -196,9 +177,6 @@ export class SourceCache {
             quality: entry.quality,
             ...pickLoudness(entry),
             ...(entry.approximate ? { approximate: true } : {}),
-            ...(isReplacementItem(entry.replacement)
-                ? { replacement: entry.replacement }
-                : {}),
         };
     }
 
@@ -320,9 +298,6 @@ export class SourceCache {
             format: ENTRY_FORMAT,
             ...pickLoudness(resolved),
             ...(resolved.approximate ? { approximate: true } : {}),
-            ...(isReplacementItem(resolved.replacement)
-                ? { replacement: resolved.replacement }
-                : {}),
         };
         this.#entries.delete(cacheKey);
         this.#entries.set(cacheKey, entry);

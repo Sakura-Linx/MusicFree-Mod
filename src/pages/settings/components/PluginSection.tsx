@@ -20,16 +20,6 @@ export function PluginSection() {
                 label={t('settings.plugin.allowDowngrade')}
                 description={t('settings.plugin.allowDowngradeHint')}
             />
-            <SwitchRow
-                configKey="basic.autoCloseVipPlugin"
-                label={t('settings.plugin.autoCloseVip')}
-                description={t('settings.plugin.autoCloseVipHint')}
-            />
-            <SwitchRow
-                configKey="basic.autoCloseTrialPlugin"
-                label={t('settings.plugin.autoCloseTrial')}
-                description={t('settings.plugin.autoCloseTrialHint')}
-            />
         </Section>
     );
 }

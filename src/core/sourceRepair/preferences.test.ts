@@ -58,9 +58,9 @@ describe('优先来源偏好', () => {
         expect(getPreferredRepairSources(['a'])).toEqual([]);
     });
 
-    it('存储里不是数组时按从未保存处理', () => {
+    it('存储里不是数组时按没有偏好处理', () => {
         mockStorage.stored.set('preferredPlatforms', 'a');
-        expect(getPreferredRepairSources(['a'])).toBeUndefined();
+        expect(getPreferredRepairSources(['a'])).toEqual([]);
     });
 
     it('只写入字符串、去重并丢弃空串', () => {
@@ -73,7 +73,7 @@ describe('优先来源偏好', () => {
 
     it('读失败按没有偏好处理，不向上抛', () => {
         mockStorage.failRead = true;
-        expect(getPreferredRepairSources(['a'])).toBeUndefined();
+        expect(getPreferredRepairSources(['a'])).toEqual([]);
     });
 
     it('写失败不向上抛，修复主流程不受影响', () => {
@@ -110,9 +110,9 @@ describe('手动换源来源偏好', () => {
 
     it('非数组 / 读写失败都按无偏好处理，不向上抛', () => {
         mockStorage.stored.set('sourceSearchPlatforms', 'a');
-        expect(getPreferredSourceSearchPlatforms(['a'])).toBeUndefined();
+        expect(getPreferredSourceSearchPlatforms(['a'])).toEqual([]);
         mockStorage.failRead = true;
-        expect(getPreferredSourceSearchPlatforms(['a'])).toBeUndefined();
+        expect(getPreferredSourceSearchPlatforms(['a'])).toEqual([]);
         mockStorage.failRead = false;
         mockStorage.failWrite = true;
         expect(() => setPreferredSourceSearchPlatforms(['a'])).not.toThrow();

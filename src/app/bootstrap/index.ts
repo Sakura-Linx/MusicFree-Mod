@@ -47,7 +47,7 @@ import type { PlainKey } from '@/i18n';
 const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
     invalidItem: 'feedback.playback.invalidItem',
     // 流量闸 cellularBlocked 带「去设置」按钮，单独弹，见 subscribeError
-    // 拉源失败 sourceUnavailable 仅在停止播放时提示，见 subscribeError
+    // 拉源失败 sourceUnavailable：在线平台暂不提示（渠道仍上报，待合适 UI 再定）；本地平台见 subscribeError
 };
 
 /** 带「去设置」按钮的流量闸提示要多留一会儿，给用户读完再点的时间 */
@@ -82,17 +82,11 @@ export async function bootstrap(): Promise<void> {
     // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
     player.subscribeError(error => {
         // 本地曲拉不到源：文件在上次扫描后被移动 / 删除（库里还记着旧路径），或格式不支持 / 文件损坏
-        // 在线曲仅在最终停止播放（无可用源 / 连续失败达上限）时提示，避免自动跳歌过程刷屏
-        let messageKey: PlainKey | undefined;
-        if (error.code === 'sourceUnavailable') {
-            if (isLocalPlatform(error.item.platform)) {
-                messageKey = 'feedback.playback.localFileUnavailable';
-            } else if (error.stopped) {
-                messageKey = 'feedback.playback.sourceUnavailable';
-            }
-        } else {
-            messageKey = PLAYBACK_ERROR_TOAST[error.code];
-        }
+        const messageKey =
+            error.code === 'sourceUnavailable' &&
+            isLocalPlatform(error.item.platform)
+                ? 'feedback.playback.localFileUnavailable'
+                : PLAYBACK_ERROR_TOAST[error.code];
         if (error.code === 'cellularBlocked') {
             // 流量闸是用户自己能改的设置：直接给个去设置页的入口
             if (cellularToastId) {

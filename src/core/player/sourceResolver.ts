@@ -9,7 +9,6 @@ import { pickLoudness } from '@/utils/loudness';
 import {
     localAnchorToUri,
     isLocalPlatform,
-    PENDING_MEDIA_PLATFORM,
     pickSimilarMusic,
     QUALITY_KEYS,
     similarSearchTitle,
@@ -25,7 +24,6 @@ import {
     type ResolvedSource,
 } from './sourceCache';
 
-import type { AutoSourceMatch } from './types';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
@@ -144,54 +142,11 @@ async function fileExists(path: string, budgetMs: number): Promise<boolean> {
     }
 }
 
-/** 与原生 AudioEngine 的源地址白名单对齐：http(s) 走网络数据源，其余走本地 / 多播数据源 */
-const SUPPORTED_SOURCE_SCHEMES = new Set([
-    'http',
-    'https',
-    'file',
-    'content',
-    'asset',
-    'rawresource',
-    'android.resource',
-    'data',
-    'udp',
-]);
-
-type ParsedSourceUrl =
-    | { ok: true; url: string; auth?: string }
-    | { ok: false; reason: string };
-
-type BuiltAudioSource =
-    | { ok: true; source: AudioSource }
-    | { ok: false; rawUrl: string; reason: string };
-
-/** WHATWG URL 会把 http:///host 归一成有 host；按原始串核对 // 后确实带了主机名，与原生 Uri.parse 对齐 */
-function hasHttpAuthority(raw: string): boolean {
-    const authority = /^https?:\/\/([^/?#]*)/i.exec(raw)?.[1] ?? '';
-    const hostPort = authority.slice(authority.lastIndexOf('@') + 1);
-    return hostPort.length > 0 && !hostPort.startsWith(':');
-}
-
-/** 校验协议并按需从 http(s)://user:pass@host 抽出 basic auth（无凭证则原样返回） */
-function parseSourceUrl(url: string): ParsedSourceUrl {
-    let parsed: InstanceType<typeof WhatwgURL>;
+/** 从 http(s)://user:pass@host 抽出 basic auth，返回去掉凭证的 url + Authorization 值（无凭证则原样） */
+function formatAuthUrl(url: string): { url: string; auth?: string } {
     try {
-        parsed = new WhatwgURL(url);
-    } catch {
-        return { ok: false, reason: 'URL 无法解析' };
-    }
-    const scheme = parsed.protocol.replace(/:$/, '').toLowerCase();
-    if (!SUPPORTED_SOURCE_SCHEMES.has(scheme)) {
-        return { ok: false, reason: `不支持的协议 ${scheme || '(空)'}` };
-    }
-    if (
-        (scheme === 'http' || scheme === 'https') &&
-        (!parsed.hostname || !hasHttpAuthority(url))
-    ) {
-        return { ok: false, reason: '缺少 host' };
-    }
-    if (parsed.username && parsed.password) {
-        try {
+        const parsed = new WhatwgURL(url);
+        if (parsed.username && parsed.password) {
             const cred = `${decodeURIComponent(
                 parsed.username,
             )}:${decodeURIComponent(parsed.password)}`;
@@ -200,26 +155,21 @@ function parseSourceUrl(url: string): ParsedSourceUrl {
             )}`;
             parsed.username = '';
             parsed.password = '';
-            return { ok: true, url: parsed.toString(), auth };
-        } catch {
-            // 凭证解码失败：保留原 URL，不附带 Authorization
-            return { ok: true, url };
+            return { url: parsed.toString(), auth };
         }
+    } catch {
+        // 解析失败，原样返回
     }
-    return { ok: true, url };
+    return { url };
 }
 
-/** 把插件返回的 MediaSource 收成引擎要的 AudioSource；协议非法 / 无 host / 空地址一律拒收，别留给原生才失败 */
-function buildAudioSource(ms: MediaSource): BuiltAudioSource {
+/** 把插件返回的 MediaSource 收成引擎要的 AudioSource；无有效 url（含纯空白）返 null；userAgent / URL 内 basic auth 并进 headers */
+function buildAudioSource(ms: MediaSource): AudioSource | null {
     const raw = typeof ms.url === 'string' ? ms.url.trim() : '';
     if (raw.length === 0) {
-        return { ok: false, rawUrl: '', reason: '地址为空' };
+        return null;
     }
-    const parsed = parseSourceUrl(raw);
-    if (!parsed.ok) {
-        return { ok: false, rawUrl: raw, reason: parsed.reason };
-    }
-    const { url, auth } = parsed;
+    const { url, auth } = formatAuthUrl(raw);
     const headers: Record<string, string> = { ...(ms.headers ?? {}) };
     if (ms.userAgent && !hasHeaderCI(headers, 'user-agent')) {
         headers['User-Agent'] = ms.userAgent;
@@ -228,62 +178,9 @@ function buildAudioSource(ms: MediaSource): BuiltAudioSource {
         headers.Authorization = auth;
     }
     return {
-        ok: true,
-        source: {
-            url,
-            headers: Object.keys(headers).length > 0 ? headers : undefined,
-        },
+        url,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
     };
-}
-
-function formatSourceError(error: unknown): string {
-    if (error instanceof Error) {
-        return error.message ? `${error.name}: ${error.message}` : error.name;
-    }
-    return String(error);
-}
-
-/** 解析失败日志：统一带插件名、歌曲 ID、音质与原始 URL / 错误，方便定位坏插件 */
-function warnSourceFailure(
-    stage: string,
-    plugin: string,
-    item: MusicItem,
-    quality: QualityKey,
-    detail: { url?: string; reason?: string; error?: unknown },
-): void {
-    const parts = [
-        `[sourceResolver] ${stage}`,
-        `plugin=${plugin}`,
-        `item=${item.platform}:${item.id}`,
-        `quality=${quality}`,
-    ];
-    if (detail.url !== undefined) {
-        parts.push(`url=${detail.url}`);
-    }
-    if (detail.reason) {
-        parts.push(`reason=${detail.reason}`);
-    }
-    if (detail.error !== undefined) {
-        parts.push(`error=${formatSourceError(detail.error)}`);
-    }
-    console.warn(parts.join(' | '));
-}
-
-function warnInvalidSource(
-    stage: string,
-    plugin: string,
-    item: MusicItem,
-    quality: QualityKey,
-    built: Extract<BuiltAudioSource, { ok: false }>,
-): void {
-    // 空地址按「这一档没返回源」处理，不记为坏地址刷日志
-    if (!built.rawUrl) {
-        return;
-    }
-    warnSourceFailure(stage, plugin, item, quality, {
-        url: built.rawUrl,
-        reason: built.reason,
-    });
 }
 
 export interface SourceResolverDeps {
@@ -293,8 +190,6 @@ export interface SourceResolverDeps {
     cache: SourceCache;
     /** 完整音频文件缓存查询口；缺省用原生桥实现 */
     localCache?: LocalAudioFileCache;
-    /** 自动换源查询：来源不可用（插件禁用 / 缺失 / 待匹配占位）时查可播替代源 */
-    queryAutoSource?: (item: MusicItem) => Promise<AutoSourceMatch | null>;
 }
 
 export interface ResolveOptions {
@@ -335,7 +230,6 @@ export class SourceResolver {
     readonly #config: IConfig;
     readonly #cache: SourceCache;
     readonly #localCache: LocalAudioFileCache;
-    readonly #queryAutoSource: SourceResolverDeps['queryAutoSource'];
     /** 当前网络归类；订阅首报到达前是 unknown，届时按需现查一次 */
     #network: NetworkClass = 'unknown';
 
@@ -345,7 +239,6 @@ export class SourceResolver {
         this.#config = deps.config;
         this.#cache = deps.cache;
         this.#localCache = deps.localCache ?? localAudioFileCache;
-        this.#queryAutoSource = deps.queryAutoSource;
         // 单例常驻，退订函数不保留
         onNetworkClassChange(next => {
             this.#network = next;
@@ -413,10 +306,6 @@ export class SourceResolver {
         // 往下每条路都要花流量——缓存里那条 URL 也一样，放它照样是联网串流
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
-        }
-        // 来源已不可用（插件禁用 / 缺失 / 待匹配）：丢弃旧来源缓存，确保走自动换源而不是回放缓存地址
-        if (this.#queryAutoSource && this.#isSourceUnavailable(item)) {
-            this.#cache.invalidate(cacheKey);
         }
         const resolved = await this.#cache.resolveWith(cacheKey, async () => {
             const candidate = await this.#select(
@@ -497,24 +386,10 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
-        // 0. 来源不可用（禁用 / 缺失 / 待匹配占位）：无论换源开关如何都优先自动换源，
-        // 未命中时继续走内嵌直链 / 相似歌兜底，且不再调用已禁用 / 缺失的插件
-        const sourceUnavailable = this.#isSourceUnavailable(item);
-        if (
-            sourceUnavailable &&
-            this.#queryAutoSource &&
-            Date.now() < deadline
-        ) {
-            const auto = await this.#tryAutoSource(item, quality, deadline);
-            if (auto) {
-                return auto;
-            }
-        }
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
-        const parser =
-            opts.similarOnly || sourceUnavailable
-                ? null
-                : this.#plugins.pickSourcePlugin(item);
+        const parser = opts.similarOnly
+            ? null
+            : this.#plugins.pickSourcePlugin(item);
         if (parser) {
             const r = await this.#tryPluginSource(
                 parser,
@@ -545,73 +420,6 @@ export class SourceResolver {
             }
         }
         return null;
-    }
-
-    /** 歌曲来源是否不可用：待匹配占位、插件不存在或已禁用；本地平台不在此列 */
-    #isSourceUnavailable(item: MusicItem): boolean {
-        if (item.platform === PENDING_MEDIA_PLATFORM) {
-            return true;
-        }
-        if (isLocalPlatform(item.platform)) {
-            return false;
-        }
-        const plugin = this.#plugins.pickSourcePlugin(item);
-        if (!plugin) {
-            return true;
-        }
-        return !this.#plugins.isEnabled(plugin.platform);
-    }
-
-    /** 自动换源：查可播替代源并转成解析结果（替代条目随结果回传供写回） */
-    async #tryAutoSource(
-        item: MusicItem,
-        quality: QualityKey,
-        deadline: number,
-    ): Promise<Candidate | null> {
-        const query = this.#queryAutoSource;
-        if (!query) {
-            return null;
-        }
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) {
-            return null;
-        }
-        let match: AutoSourceMatch | null;
-        try {
-            match = await withTimeout(query(item), remaining);
-        } catch (error) {
-            warnSourceFailure('自动换源查询失败', item.platform, item, quality, {
-                error,
-            });
-            return null;
-        }
-        if (!match) {
-            return null;
-        }
-        const built = buildAudioSource(match.source);
-        if (!built.ok) {
-            warnInvalidSource(
-                '自动换源',
-                match.item.platform,
-                match.item,
-                match.quality,
-                built,
-            );
-            return null;
-        }
-        const { source } = built;
-        return {
-            resolved: {
-                source,
-                streamType: detectStreamType(source.url),
-                quality: match.quality,
-                ...pickLoudness(match.source),
-                replacement: match.item,
-            },
-            ...(match.maxAge !== undefined
-                ? { maxAge: match.maxAge }
-                : {}),
-        };
     }
 
     /** 在给定插件上按音质回退链调 getMediaSource */
@@ -647,9 +455,8 @@ export class SourceResolver {
                 continue; // 这一档没有 / 这一档报错：换下一档
             }
             const ms = result.source;
-            const built = buildAudioSource(ms);
-            if (built.ok) {
-                const { source } = built;
+            const source = buildAudioSource(ms);
+            if (source) {
                 return {
                     resolved: {
                         source,
@@ -664,7 +471,6 @@ export class SourceResolver {
                         ),
                 };
             }
-            warnInvalidSource('getMediaSource', plugin.platform, item, q, built);
         }
         return null;
     }
@@ -684,13 +490,6 @@ export class SourceResolver {
         for (let attempt = 0; attempt < 2; attempt++) {
             const remaining = deadline - Date.now();
             if (remaining <= 0) {
-                warnSourceFailure(
-                    'getMediaSource 超时',
-                    plugin.platform,
-                    item,
-                    quality,
-                    { reason: '解析预算耗尽' },
-                );
                 return { kind: 'timeout' };
             }
             try {
@@ -701,29 +500,13 @@ export class SourceResolver {
                 return source ? { kind: 'source', source } : { kind: 'none' };
             } catch (e) {
                 if (e instanceof TimeoutError) {
-                    warnSourceFailure(
-                        'getMediaSource 超时',
-                        plugin.platform,
-                        item,
-                        quality,
-                        { error: e },
-                    );
                     return { kind: 'timeout' };
                 }
-                const willRetry =
+                if (
                     retryOnError &&
                     attempt === 0 &&
-                    deadline - Date.now() > RETRY_DELAY_MS;
-                warnSourceFailure(
-                    willRetry
-                        ? 'getMediaSource 失败，准备重试'
-                        : 'getMediaSource 失败',
-                    plugin.platform,
-                    item,
-                    quality,
-                    { error: e },
-                );
-                if (willRetry) {
+                    deadline - Date.now() > RETRY_DELAY_MS
+                ) {
                     await delay(RETRY_DELAY_MS, { runInBackground: true });
                 } else {
                     return { kind: 'error' };
@@ -739,59 +522,47 @@ export class SourceResolver {
         for (const q of getQualityFallbackOrder(quality, direction)) {
             // 内嵌音源（source[q]，可能带 headers）优先
             const embed = item.source?.[q];
-            if (embed) {
-                const built = buildAudioSource(embed);
-                if (built.ok) {
-                    const { source } = built;
-                    return {
-                        resolved: {
-                            source,
-                            streamType: detectStreamType(source.url),
-                            quality: embed.quality ?? q,
-                            ...pickLoudness(embed),
-                        },
-                        maxAge: embed.maxAge,
-                    };
-                }
-                warnInvalidSource('内嵌音源', item.platform, item, q, built);
+            const embedSource = embed ? buildAudioSource(embed) : null;
+            if (embed && embedSource) {
+                return {
+                    resolved: {
+                        source: embedSource,
+                        streamType: detectStreamType(embedSource.url),
+                        quality: embed.quality ?? q,
+                        ...pickLoudness(embed),
+                    },
+                    maxAge: embed.maxAge,
+                };
             }
             // 静态音质表里的直链（qualities[q].url，legacy 路径）
             const qualityUrl = item.qualities?.[q]?.url;
-            if (typeof qualityUrl === 'string') {
-                const built = buildAudioSource({ url: qualityUrl });
-                if (built.ok) {
-                    const { source } = built;
-                    return {
-                        resolved: {
-                            source,
-                            streamType: detectStreamType(source.url),
-                            quality: q,
-                        },
-                    };
-                }
-                warnInvalidSource('直链音源', item.platform, item, q, built);
-            }
-        }
-        if (typeof item.url === 'string') {
-            const built = buildAudioSource({ url: item.url });
-            if (built.ok) {
-                const { source } = built;
+            const qualitySource =
+                typeof qualityUrl === 'string'
+                    ? buildAudioSource({ url: qualityUrl })
+                    : null;
+            if (qualitySource) {
                 return {
                     resolved: {
-                        source,
-                        streamType: detectStreamType(source.url),
-                        // 通用直链无音质信息，归 standard（对齐 legacy），不冒充请求音质
-                        quality: 'standard',
+                        source: qualitySource,
+                        streamType: detectStreamType(qualitySource.url),
+                        quality: q,
                     },
                 };
             }
-            warnInvalidSource(
-                '直链音源',
-                item.platform,
-                item,
-                quality,
-                built,
-            );
+        }
+        const direct =
+            typeof item.url === 'string'
+                ? buildAudioSource({ url: item.url })
+                : null;
+        if (direct) {
+            return {
+                resolved: {
+                    source: direct,
+                    streamType: detectStreamType(direct.url),
+                    // 通用直链无音质信息，归 standard（对齐 legacy），不冒充请求音质
+                    quality: 'standard',
+                },
+            };
         }
         return null;
     }
@@ -824,14 +595,7 @@ export class SourceResolver {
                 Math.min(SEARCH_TIMEOUT_MS, remaining),
             );
             candidates = (result?.data ?? []).slice(0, SIMILAR_CANDIDATES);
-        } catch (error) {
-            warnSourceFailure(
-                '搜索相似歌失败',
-                plugin.platform,
-                item,
-                quality,
-                { error },
-            );
+        } catch {
             return null;
         }
         const match = pickSimilarMusic(item, candidates);

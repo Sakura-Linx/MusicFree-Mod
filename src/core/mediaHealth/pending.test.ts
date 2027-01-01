@@ -15,7 +15,6 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({
 }));
 jest.mock('@/infra/httpProbe', () => ({
     probeHttpSource: jest.fn(async () => true),
-    probeHttpSourceMeta: jest.fn(async () => ({ reachable: true })),
 }));
 jest.mock('@/infra/timer', () => ({
     withTimeout: (promise: Promise<unknown>) => promise,

@@ -6,6 +6,7 @@
  * 避免把插件返回的死链写回歌单。替换时保留目标曲的歌名 / 歌手展示，音源身份与
  * 专辑 / 封面 / 时长等元数据改用命中的曲目。
  */
+import { probeHttpSource } from '@/infra/httpProbe';
 import { withTimeout } from '@/infra/timer';
 import {
     isLocalPlatform,
@@ -13,40 +14,25 @@ import {
     LOCAL_MEDIA_PLATFORM,
     QUALITY_KEYS,
 } from '@/utils/media';
-import { detectMetadataAccess, isBlockedAccess } from '@/utils/mediaAccess';
 
-import {
-    hasAutoSourceConflict,
-    replaceHistoryItem,
-    resolveAutoSource,
-} from './autoSource';
 import {
     collectLocalCandidates,
     indexLocalCandidates,
 } from './localCandidates';
 import {
-    matchesAutoSourceTarget,
+    durationDistance,
     matchesRepairTarget,
     stripTitleBrackets,
 } from './match';
 import {
     findLocalMatch,
     hasEmbeddedSource,
-    localSourceUrl,
+    sourceHeaders,
     withLocalSource,
     withNetworkSource,
 } from './replacement';
-import {
-    searchPlayableConcurrently,
-    searchPlayableOnPlugin,
-} from './search';
-import {
-    findPlayableSource,
-    GET_SOURCE_TIMEOUT_MS,
-} from './sourceAccess';
 
-import type { LocalCandidate } from './replacement';
-import type { SourceAttemptResult } from './sourceAccess';
+import type { LocalCandidate, NetworkMatch } from './replacement';
 import type {
     ISourceRepair,
     ManualSourceOutcome,
@@ -55,16 +41,25 @@ import type {
     SourceRepairResult,
     SourceReplacement,
 } from './types';
-import type { AutoSourceMatch } from '@/core/player';
 import type { Plugin } from '@/core/plugin';
 import type { MusicItem, QualityKey } from '@/types';
+
+/** 单次插件搜索超时（毫秒） */
+const SEARCH_TIMEOUT_MS = 8000;
+
+/** 单次 getMediaSource 超时（毫秒） */
+const GET_SOURCE_TIMEOUT_MS = 10000;
+
+/** 每个插件最多尝试的匹配候选数（严格匹配后通常只有一两条） */
+const MAX_CANDIDATES = 3;
 
 /** 每批写回的替换数：整张歌单攒着会把全部替换快照同时留在内存 */
 const REPLACE_BATCH_SIZE = 100;
 
-interface MatchResult {
-    item: MusicItem | null;
-    restricted: boolean;
+/** 本地文件候选直接落盘播放，不走插件取源与 HTTP 探测 */
+function localSourceUrl(item: MusicItem): string | null {
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    return /^(?:file|content):\/\//i.test(url) ? url : null;
 }
 
 export class SourceRepair implements ISourceRepair {
@@ -75,7 +70,6 @@ export class SourceRepair implements ISourceRepair {
     readonly #config: SourceRepairDeps['config'];
     readonly #player: SourceRepairDeps['player'];
     readonly #history: SourceRepairDeps['history'];
-    readonly #notifyRestricted?: () => void;
     /** 每个歌单在途的那一轮：重复触发复用同一 promise，避免并发写同一歌单 */
     readonly #running = new Map<
         string,
@@ -90,7 +84,6 @@ export class SourceRepair implements ISourceRepair {
         this.#config = deps.config;
         this.#player = deps.player;
         this.#history = deps.history;
-        this.#notifyRestricted = deps.notifyRestricted;
     }
 
     isRepairing(playlistId: string): boolean {
@@ -137,13 +130,16 @@ export class SourceRepair implements ISourceRepair {
             }
         }
         // 只有目标曲在队列里时才需要防重复成员：新身份已在队列其它位置就注定写不进去
-        if (
-            hasAutoSourceConflict(
-                this.#player.getQueue(),
-                target,
-                candidate,
-            )
-        ) {
+        const currentQueue = this.#player.getQueue();
+        const inQueue = currentQueue.some(item => isSameMediaRef(item, target));
+        const conflict =
+            inQueue &&
+            currentQueue.some(
+                item =>
+                    isSameMediaRef(item, candidate) &&
+                    !(sameRef && isSameMediaRef(item, target)),
+            );
+        if (conflict) {
             return { status: 'conflict' };
         }
         let item: MusicItem;
@@ -154,17 +150,11 @@ export class SourceRepair implements ISourceRepair {
             if (!plugin?.supportedMethods.has('getMediaSource')) {
                 return { status: 'noSource' };
             }
-            const attempt = await findPlayableSource(
-                plugin,
-                candidate,
-                this.#qualityOrder(),
-            );
-            if (!attempt.match) {
-                return {
-                    status: attempt.restricted ? 'restricted' : 'noSource',
-                };
+            const match = await this.#playableSource(plugin, candidate);
+            if (!match) {
+                return { status: 'noSource' };
             }
-            item = withNetworkSource(target, attempt.match);
+            item = withNetworkSource(target, match);
         }
         const queue = await this.#player.replaceQueueItem(target, item);
         // 取源期间队列可能被别的操作改动（外部点播等）：以实际写入结果为准
@@ -174,7 +164,7 @@ export class SourceRepair implements ISourceRepair {
         const playlists = await this.#playlist
             .replaceMusicEverywhere(target, item)
             .catch(() => 0);
-        const history = replaceHistoryItem(this.#history, target, item);
+        const history = this.#replaceInHistory(target, item);
         // 三个容器都没有这首歌（例如搜索结果里点开的）：直接把新音源播起来，别让点选落空
         const started = queue === 'absent' && playlists === 0 && !history;
         if (started) {
@@ -186,30 +176,6 @@ export class SourceRepair implements ISourceRepair {
         };
     }
 
-    async findAutoSource(target: MusicItem): Promise<AutoSourceMatch | null> {
-        return resolveAutoSource(target, {
-            localIndex: this.#buildLocalIndex(),
-            quality: this.#preferredQuality(),
-            plugins: this.#plugins.getSearchablePlugins('music'),
-            isEnabled: platform => this.#plugins.isEnabled(platform),
-            searchOnPlugin: (plugin, item, query) =>
-                this.#searchPlugin(
-                    plugin,
-                    item,
-                    query,
-                    matchesAutoSourceTarget,
-                    undefined,
-                ),
-            queue: this.#player.getQueue(),
-            replaceMusicEverywhere: (from, to) =>
-                this.#playlist.replaceMusicEverywhere(from, to).catch(() => 0),
-            replaceHistory: (from, to) =>
-                replaceHistoryItem(this.#history, from, to),
-            onRestricted: this.#notifyRestricted,
-            normalizePlatform: platform => this.#normalizePlatform(platform),
-        });
-    }
-
     async #repair(
         playlistId: string,
         preferredPlatforms: readonly string[] | undefined,
@@ -219,33 +185,20 @@ export class SourceRepair implements ISourceRepair {
         onProgress?.({ processed: 0, total: null });
         const detail = await this.#playlist.loadLocalPlaylist(playlistId);
         if (!detail) {
-            return {
-                checked: 0,
-                repaired: 0,
-                failed: 0,
-                restricted: 0,
-                aborted: false,
-            };
+            return { checked: 0, repaired: 0, failed: 0, aborted: false };
         }
         const online = detail.musicList.filter(
             item => !isLocalPlatform(item.platform),
         );
         onProgress?.({ processed: 0, total: online.length });
         if (signal.aborted) {
-            return {
-                checked: 0,
-                repaired: 0,
-                failed: 0,
-                restricted: 0,
-                aborted: true,
-            };
+            return { checked: 0, repaired: 0, failed: 0, aborted: true };
         }
         const localIndex = this.#buildLocalIndex();
         const preferred = new Set(preferredPlatforms ?? []);
         let batch: SourceReplacement[] = [];
         let repaired = 0;
         let failed = 0;
-        let restricted = 0;
         let processed = 0;
         let aborted = false;
 
@@ -272,7 +225,6 @@ export class SourceRepair implements ISourceRepair {
             }
             let playable = false;
             let replacement: SourceReplacement | null = null;
-            let restrictedHit = false;
             try {
                 playable = await this.#isCurrentlyPlayable(item, signal);
                 if (!playable && !signal.aborted) {
@@ -282,10 +234,9 @@ export class SourceRepair implements ISourceRepair {
                         preferred,
                         signal,
                     );
-                    replacement = matched.item
-                        ? { from: item, item: matched.item }
+                    replacement = matched
+                        ? { from: item, item: matched }
                         : null;
-                    restrictedHit = matched.item === null && matched.restricted;
                 }
             } catch {
                 // 单首匹配异常只算这一首没修成，不中断整张歌单
@@ -299,9 +250,6 @@ export class SourceRepair implements ISourceRepair {
             if (!playable) {
                 if (!replacement) {
                     failed += 1;
-                    if (restrictedHit) {
-                        restricted += 1;
-                    }
                 } else {
                     batch.push(replacement);
                     if (batch.length >= REPLACE_BATCH_SIZE) {
@@ -313,15 +261,11 @@ export class SourceRepair implements ISourceRepair {
             onProgress?.({ processed, total: online.length });
         }
         await flush();
-        if (restricted > 0) {
-            this.#notifyRestricted?.();
-        }
 
         return {
             checked: processed,
             repaired,
             failed,
-            restricted,
             aborted,
         };
     }
@@ -353,10 +297,7 @@ export class SourceRepair implements ISourceRepair {
                 { signal },
             ).catch(() => null);
             if (typeof source?.url === 'string' && source.url.trim()) {
-                const access = detectMetadataAccess(source, item);
-                if (!isBlockedAccess(access)) {
-                    return true;
-                }
+                return true;
             }
         }
         return hasEmbeddedSource(item);
@@ -365,64 +306,51 @@ export class SourceRepair implements ISourceRepair {
     /**
      * 按优先来源找音源：先在勾选的来源里找（本地优先，勾选插件并行），
      * 都不命中再走兜底（本地排最前，其余插件按现有顺序串行）
-     * 命中受限候选（VIP / 试听）时跳过继续下一个，全部受限时返回 restricted 标记
+     * preferred 里的平台 ID 已经由调用方按当前可用来源过滤过，未知值不会走到这里
      */
     async #matchSource(
         item: MusicItem,
         localIndex: Map<string, LocalCandidate[]>,
         preferred: ReadonlySet<string>,
         signal: AbortSignal,
-    ): Promise<MatchResult> {
+    ): Promise<MusicItem | null> {
         const query = stripTitleBrackets(item.title);
         const plugins = this.#searchablePluginsFor(item);
-        const preferredKeys = new Set(
-            [...preferred].map(platform => this.#normalizePlatform(platform)),
-        );
         const preferredPlugins = plugins.filter(plugin =>
-            preferredKeys.has(this.#normalizePlatform(plugin.platform)),
+            preferred.has(plugin.platform),
         );
         const fallbackPlugins = plugins.filter(
-            plugin => !preferredPlugins.includes(plugin),
+            plugin => !preferred.has(plugin.platform),
         );
         const localPreferred = preferred.has(LOCAL_MEDIA_PLATFORM);
-        const options = {
-            qualityOrder: this.#qualityOrder(),
-        };
-        let restricted = false;
 
         if (localPreferred) {
             const local = findLocalMatch(item, localIndex);
             if (local) {
-                return { item: withLocalSource(item, local), restricted: false };
+                return withLocalSource(item, local);
             }
         }
 
         if (query && preferredPlugins.length > 0) {
-            const attempt = await searchPlayableConcurrently(
-                preferredPlugins,
+            const match = await this.#searchConcurrently(
                 item,
+                preferredPlugins,
                 query,
                 signal,
-                matchesRepairTarget,
-                options,
             );
-            if (attempt.match) {
-                return {
-                    item: withNetworkSource(item, attempt.match),
-                    restricted: false,
-                };
+            if (match) {
+                return withNetworkSource(item, match);
             }
-            restricted ||= attempt.restricted;
         }
         if (signal.aborted) {
-            return { item: null, restricted };
+            return null;
         }
 
         // 兜底阶段：本地没有网络成本，排在最前
         if (!localPreferred) {
             const local = findLocalMatch(item, localIndex);
             if (local) {
-                return { item: withLocalSource(item, local), restricted: false };
+                return withLocalSource(item, local);
             }
         }
 
@@ -430,29 +358,24 @@ export class SourceRepair implements ISourceRepair {
         if (query) {
             for (const plugin of fallbackPlugins) {
                 if (signal.aborted) {
-                    return { item: null, restricted };
+                    return null;
                 }
-                const attempt = await this.#searchPlugin(
+                const match = await this.#searchOnPlugin(
                     plugin,
                     item,
                     query,
-                    matchesRepairTarget,
                     signal,
                 );
-                if (attempt.match) {
-                    return {
-                        item: withNetworkSource(item, attempt.match),
-                        restricted: false,
-                    };
+                if (match) {
+                    return withNetworkSource(item, match);
                 }
-                restricted ||= attempt.restricted;
             }
         }
 
-        return { item: null, restricted };
+        return null;
     }
 
-    /** 可参与修复搜索的其它已启用插件（仅排除歌曲自身来源） */
+    /** 可参与修复搜索的其它已启用插件（排除歌曲自身来源） */
     #searchablePluginsFor(item: MusicItem): Plugin[] {
         return this.#plugins
             .getSearchablePlugins('music')
@@ -463,30 +386,148 @@ export class SourceRepair implements ISourceRepair {
             );
     }
 
-    #searchPlugin(
+    /**
+     * 优先阶段并行搜索：谁先给出有效可播结果就用谁
+     * 不用 Promise.any——它把 null 也当成功；这里全部无果才 resolve null
+     */
+    #searchConcurrently(
+        item: MusicItem,
+        plugins: readonly Plugin[],
+        query: string,
+        signal: AbortSignal,
+    ): Promise<NetworkMatch | null> {
+        if (plugins.length === 0 || signal.aborted) {
+            return Promise.resolve(null);
+        }
+        return new Promise(resolve => {
+            let settled = false;
+            let remaining = plugins.length;
+            const settle = (match: NetworkMatch | null): void => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                signal.removeEventListener('abort', onAbort);
+                resolve(match);
+            };
+            const onAbort = (): void => settle(null);
+            signal.addEventListener('abort', onAbort, { once: true });
+            for (const plugin of plugins) {
+                const done = (match: NetworkMatch | null): void => {
+                    if (settled) {
+                        return;
+                    }
+                    if (match) {
+                        settle(match);
+                        return;
+                    }
+                    remaining -= 1;
+                    if (remaining === 0) {
+                        settle(null);
+                    }
+                };
+                // #searchOnPlugin 内部已吞掉搜索 / 取源异常；这里仍兜一层，防止 rejected promise 卡死等全部返回
+                this.#searchOnPlugin(plugin, item, query, signal).then(
+                    done,
+                    () => done(null),
+                );
+            }
+        });
+    }
+
+    async #searchOnPlugin(
         plugin: Plugin,
         target: MusicItem,
         query: string,
-        matches: (target: MusicItem, candidate: MusicItem) => boolean,
-        signal?: AbortSignal,
-    ): Promise<SourceAttemptResult> {
-        return searchPlayableOnPlugin(
-            plugin,
-            target,
-            query,
-            signal,
-            matches,
-            {
-                qualityOrder: this.#qualityOrder(),
-            },
-        );
+        signal: AbortSignal,
+    ): Promise<NetworkMatch | null> {
+        if (signal.aborted) {
+            return null;
+        }
+        const result = await withTimeout(
+            plugin.methods.search(query, 1, 'music'),
+            SEARCH_TIMEOUT_MS,
+            { signal },
+        ).catch(() => null);
+        if (signal.aborted) {
+            return null;
+        }
+        const candidates = (result?.data ?? [])
+            .filter(candidate => matchesRepairTarget(target, candidate))
+            .sort((a, b) => durationDistance(target, a) - durationDistance(target, b))
+            .slice(0, MAX_CANDIDATES);
+        for (const candidate of candidates) {
+            if (signal.aborted) {
+                return null;
+            }
+            const match = await this.#playableSource(plugin, candidate, signal);
+            if (match) {
+                return match;
+            }
+        }
+        return null;
     }
 
-    #normalizePlatform(platform: string): string {
-        return (
-            this.#plugins.normalizePlatform?.(platform) ??
-            platform.trim().toLowerCase()
-        );
+    /** 按音质顺序向插件取源，逐个探测；首个真实可访问的 URL 胜出 */
+    async #playableSource(
+        plugin: Plugin,
+        item: MusicItem,
+        signal?: AbortSignal,
+    ): Promise<NetworkMatch | null> {
+        for (const quality of this.#qualityOrder()) {
+            if (signal?.aborted) {
+                return null;
+            }
+            const source = await withTimeout(
+                plugin.methods.getMediaSource(item, quality),
+                GET_SOURCE_TIMEOUT_MS,
+                { signal },
+            ).catch(() => null);
+            if (signal?.aborted) {
+                return null;
+            }
+            if (!source) {
+                continue;
+            }
+            const url =
+                typeof source.url === 'string' ? source.url.trim() : '';
+            if (!/^https?:\/\//i.test(url)) {
+                continue;
+            }
+            const headers = sourceHeaders(source);
+            if (
+                await probeHttpSource(url, headers, {
+                    signal,
+                })
+            ) {
+                return {
+                    item,
+                    source: { ...source, url },
+                    quality: source.quality ?? quality,
+                };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 历史里若存在这条记录则原位换成新快照；历史按 platform+id 去重，最多命中一条
+     * 返回是否改过，供「三处都没命中」判断
+     */
+    #replaceInHistory(target: MusicItem, item: MusicItem): boolean {
+        const current = this.#history.getHistory();
+        let changed = false;
+        const next = current.map(entry => {
+            if (!isSameMediaRef(entry, target)) {
+                return entry;
+            }
+            changed = true;
+            return item;
+        });
+        if (changed) {
+            this.#history.replace(next);
+        }
+        return changed;
     }
 
     #preferredQuality(): QualityKey {

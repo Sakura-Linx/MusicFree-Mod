@@ -6,24 +6,17 @@ import { showToast } from '@/components/overlay';
 import { PanelRow } from '@/components/ui/PanelRow';
 import { Text } from '@/components/ui/Text';
 import {
-    normalizePlatformName,
-    parseSourceAliasTable,
     pluginManager,
     pluginQueryKey,
-    recommendSourceGroups,
-    serializeSourceAliasTable,
-    useMainSources,
     usePlugin,
     usePluginAlternative,
     usePlugins,
     usePluginUserVariables,
-    useSourceAliases,
 } from '@/core/plugin';
 import { space } from '@/design';
 import { useT } from '@/i18n';
 import { shareText } from '@/infra/share';
 import { firstNonBlank } from '@/utils/text';
-import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import {
     promptImportMedia,
@@ -32,13 +25,9 @@ import {
 import { showPluginAlternativePanel } from '@/widgets/overlays/PluginAlternativePanel';
 import { showPluginDescriptionPanel } from '@/widgets/overlays/PluginDescriptionPanel';
 import { showPluginVariablesPanel } from '@/widgets/overlays/PluginVariablesPanel';
-import { showTextPromptPanel } from '@/widgets/overlays/TextPromptPanel';
 import { pluginErrorKey } from '@/widgets/pluginErrorKey';
 
-import type {
-    InstallFailure,
-    SourceAliasTable,
-} from '@/core/plugin';
+import type { InstallFailure } from '@/core/plugin';
 import type { TranslationKey } from '@/i18n';
 
 /** 分组小标题：sm/medium/textSecondary，上方 space.xl 形成功能边界 */
@@ -97,8 +86,6 @@ export function PluginDetails({
     const currentValues = usePluginUserVariables(platform);
     const currentAlternative = usePluginAlternative(platform);
     const allPlugins = usePlugins();
-    const aliases = useSourceAliases();
-    const mainSources = useMainSources();
     const importingRef = useRef(false);
     const activeRef = useRef(active);
     activeRef.current = active;
@@ -129,18 +116,6 @@ export function PluginDetails({
                 it.supportedMethods.has('getMediaSource'),
         )
         .map(it => it.platform);
-    const canonical = normalizePlatformName(platform, aliases);
-    const storedMainSource = mainSources[canonical] ?? null;
-    const currentMainSource =
-        storedMainSource &&
-        allPlugins.some(
-            it =>
-                it.platform === storedMainSource &&
-                pluginManager.isEnabled(it.platform) &&
-                it.supportedMethods.has('getMediaSource'),
-        )
-            ? storedMainSource
-            : null;
     const hasVariables = (plugin.userVariables?.length ?? 0) > 0;
     const hasSource = Boolean(plugin.srcUrl);
     const hasDescription = firstNonBlank(plugin.description) != null;
@@ -188,162 +163,6 @@ export function PluginDetails({
                 .resetQueries({ queryKey, type: 'active' })
                 .catch(() => {});
         }
-    };
-
-    const chooseMainSource = () => {
-        const candidates = allPlugins.filter(
-            it =>
-                pluginManager.isEnabled(it.platform) &&
-                it.supportedMethods.has('getMediaSource') &&
-                normalizePlatformName(it.platform, aliases) === canonical,
-        );
-        showActionSheetPanel({
-            title: t('pluginDetailsPanel.mainSource.title', {
-                group: canonical,
-            }),
-            items: [
-                {
-                    label: t('pluginDetailsPanel.mainSource.none'),
-                    selected: currentMainSource == null,
-                    onPress: () => {
-                        pluginManager.setMainSource(canonical, null);
-                        showToast(t('pluginDetailsPanel.mainSource.cleared'), {
-                            type: 'success',
-                        });
-                    },
-                },
-                ...candidates.map(candidate => ({
-                    label: candidate.platform,
-                    selected: currentMainSource === candidate.platform,
-                    onPress: () => {
-                        pluginManager.setMainSource(
-                            canonical,
-                            candidate.platform,
-                        );
-                        showToast(
-                            t('pluginDetailsPanel.mainSource.redirected', {
-                                name: candidate.platform,
-                            }),
-                            { type: 'success' },
-                        );
-                    },
-                })),
-            ],
-        });
-    };
-
-    const editSourceAliases = async () => {
-        const saved = await showTextPromptPanel<SourceAliasTable>({
-            title: t('pluginDetailsPanel.sourceAliases.title'),
-            message: t('pluginDetailsPanel.sourceAliases.message'),
-            hints: [t('pluginDetailsPanel.sourceAliases.hint')],
-            defaultValue: serializeSourceAliasTable(
-                pluginManager.getSourceAliases(),
-            ),
-            multiline: true,
-            autoCapitalize: 'none',
-            autoCorrect: false,
-            onSubmit: async value => {
-                const parsed = parseSourceAliasTable(value);
-                if (!parsed) {
-                    showToast(
-                        t('pluginDetailsPanel.sourceAliases.invalid'),
-                        { type: 'error' },
-                    );
-                    return { ok: false };
-                }
-                pluginManager.setSourceAliases(parsed);
-                return { ok: true, result: parsed };
-            },
-        });
-        if (saved) {
-            showToast(t('pluginDetailsPanel.sourceAliases.saved'), {
-                type: 'success',
-            });
-        }
-    };
-
-    const applySourceGroups = async () => {
-        const enabledPlugins = allPlugins.filter(
-            it =>
-                pluginManager.isEnabled(it.platform) &&
-                it.supportedMethods.has('getMediaSource'),
-        );
-        const recommendations = recommendSourceGroups(
-            enabledPlugins.map(it => ({
-                platform: it.platform,
-                description: it.description,
-            })),
-            aliases,
-        ).filter(group => group.platforms.length > 1);
-        if (recommendations.length === 0) {
-            showToast(t('pluginDetailsPanel.sourceGroups.none'), {
-                type: 'info',
-            });
-            return;
-        }
-        const lines = recommendations.map(group => {
-            const base = `${group.canonical}: ${group.platforms.join(
-                ' → ',
-            )}`;
-            if (group.needsConfirm.length === 0) {
-                return base;
-            }
-            return `${base}（${t('pluginDetailsPanel.sourceGroups.needsConfirm', {
-                platforms: group.needsConfirm.join('、'),
-            })}）`;
-        });
-        const confirmed = await showConfirmDialog({
-            title: t('pluginDetailsPanel.sourceGroups.title'),
-            message: t('pluginDetailsPanel.sourceGroups.message', {
-                groups: lines.join('\n'),
-            }),
-            confirmText: t('pluginDetailsPanel.sourceGroups.apply'),
-        });
-        if (!confirmed) {
-            return;
-        }
-        let changed = 0;
-        for (const group of recommendations) {
-            const existingMain = mainSources[group.canonical] ?? null;
-            // 已删除 / 禁用的主源不在可见分组里，按未设置处理
-            const validMain =
-                existingMain && group.platforms.includes(existingMain)
-                    ? existingMain
-                    : null;
-            const target =
-                validMain ??
-                group.platforms.find(
-                    item => !group.needsConfirm.includes(item),
-                ) ??
-                group.platforms[0];
-            if (!target) {
-                continue;
-            }
-            if (!validMain) {
-                // 只补主源与空白别名；保留用户已有手动重定向
-                pluginManager.setMainSource(group.canonical, target, false);
-                changed += 1;
-            }
-            for (const member of group.platforms) {
-                if (
-                    member === target ||
-                    pluginManager.getAlternative(member) != null
-                ) {
-                    continue;
-                }
-                pluginManager.setAlternative(member, target);
-                changed += 1;
-            }
-        }
-        showToast(
-            changed > 0
-                ? t('pluginDetailsPanel.sourceGroups.applied', {
-                      count: changed,
-                  })
-                : t('pluginDetailsPanel.sourceGroups.none'),
-            { type: changed > 0 ? 'success' : 'info' },
-        );
     };
 
     const setAlternative = async () => {
@@ -491,29 +310,6 @@ export function PluginDetails({
                         t('pluginDetailsPanel.alternative.none')
                     }
                     onPress={setAlternative}
-                />
-                <PanelRow
-                    icon="route"
-                    label={t('pluginDetailsPanel.mainSource.label')}
-                    value={
-                        currentMainSource ??
-                        t('pluginDetailsPanel.mainSource.none')
-                    }
-                    onPress={chooseMainSource}
-                />
-                <PanelRow
-                    icon="variable"
-                    label={t('pluginDetailsPanel.sourceAliases.label')}
-                    onPress={() => {
-                        editSourceAliases().catch(() => {});
-                    }}
-                />
-                <PanelRow
-                    icon="list-checks"
-                    label={t('pluginDetailsPanel.sourceGroups.label')}
-                    onPress={() => {
-                        applySourceGroups().catch(() => {});
-                    }}
                 />
                 {hasVariables ? (
                     <PanelRow

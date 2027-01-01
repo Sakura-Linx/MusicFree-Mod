@@ -18,26 +18,17 @@ export interface ProbeHttpSourceOptions {
     signal?: AbortSignal;
 }
 
-/** 单次 HTTP 探测拿到的可达性与响应头元数据 */
-export interface HttpProbeMeta {
-    reachable: boolean;
-    /** 完整资源字节数；仅能从 Content-Length（非 206 片段）或 Content-Range 总长确定 */
-    contentLength?: number;
-    /** 去掉 charset 等参数后的小写 MIME 类型 */
-    contentType?: string;
-}
-
 /**
- * 探测 URL 并尽量带回文件大小 / 类型，供 VIP、试听候选判断使用
+ * URL 是否可访问；网络错误、超时、非 2xx/206/416 一律 false
  * headers 原样带上（Referer / UA 等防盗链参数来自插件，探测必须与播放时一致）
  */
-export async function probeHttpSourceMeta(
+export async function probeHttpSource(
     url: string,
     headers: Record<string, string> | undefined,
     { timeoutMs = HTTP_PROBE_TIMEOUT_MS, signal }: ProbeHttpSourceOptions = {},
-): Promise<HttpProbeMeta> {
+): Promise<boolean> {
     if (signal?.aborted) {
-        return { reachable: false };
+        return false;
     }
     const controller = new AbortController();
     const onAbort = (): void => controller.abort();
@@ -54,79 +45,17 @@ export async function probeHttpSourceMeta(
             headers: requestHeaders,
             signal: controller.signal,
         });
-        // 只要响应头；不把整段音频拉进内存（部分运行时没有 cancel 或同步抛错，不能因此判不可达）
-        try {
-            const body = response.body as
-                | { cancel?: () => unknown }
-                | null
-                | undefined;
-            if (typeof body?.cancel === 'function') {
-                Promise.resolve(body.cancel()).catch(() => undefined);
-            }
-        } catch {
-            // 取消响应体失败不影响已拿到的响应头
-        }
-        const contentType = parseContentType(
-            response.headers.get('content-type'),
-        );
-        return {
-            reachable: REACHABLE_STATUS.has(response.status),
-            contentLength: parseContentLength(
-                response.status,
-                response.headers.get('content-length'),
-                response.headers.get('content-range'),
-            ),
-            contentType,
-        };
+        // 只要响应头；不把整段音频拉进内存
+        response.body?.cancel().catch(() => undefined);
+        return REACHABLE_STATUS.has(response.status);
     } catch {
-        return { reachable: false };
+        return false;
     } finally {
         signal?.removeEventListener('abort', onAbort);
         if (timer !== undefined) {
             clearTimeout(timer);
         }
     }
-}
-
-/**
- * URL 是否可访问；网络错误、超时、非 2xx/206/416 一律 false
- * headers 原样带上（Referer / UA 等防盗链参数来自插件，探测必须与播放时一致）
- */
-export async function probeHttpSource(
-    url: string,
-    headers: Record<string, string> | undefined,
-    options: ProbeHttpSourceOptions = {},
-): Promise<boolean> {
-    const meta = await probeHttpSourceMeta(url, headers, options);
-    return meta.reachable;
-}
-
-function parseContentType(raw: string | null): string | undefined {
-    const value = raw?.split(';')[0]?.trim().toLowerCase();
-    return value ? value : undefined;
-}
-
-/** 206 的 Content-Length 只是片段长度，优先从 Content-Range 的 /total 取完整大小 */
-function parseContentLength(
-    status: number,
-    contentLength: string | null,
-    contentRange: string | null,
-): number | undefined {
-    const totalMatch = contentRange?.match(/\/(\d+)\s*$/);
-    if (totalMatch?.[1]) {
-        const total = Number(totalMatch[1]);
-        if (Number.isFinite(total) && total > 0) {
-            return total;
-        }
-    }
-    if (status === 206) {
-        return undefined;
-    }
-    if (!contentLength) {
-        return undefined;
-    }
-    const size = Number(contentLength);
-    return Number.isFinite(size) && size > 0 ? size : undefined;
 }
 
 /** 某 header 是否已存在（大小写不敏感） */

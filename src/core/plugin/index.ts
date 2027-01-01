@@ -27,10 +27,6 @@ import {
     withoutUndefined,
 } from './pluginRecord';
 import { createRuntimePool } from './runtime';
-import {
-    matchSourceAlias,
-    normalizePlatformName,
-} from './sourceAlias';
 import { sourcePluginOf } from './sourcePlugin';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
@@ -45,11 +41,9 @@ import type {
     PluginAlternativeTransfer,
     PluginManagerDeps,
     PluginMetaRecord,
-    PluginTestRecord,
     PluginInstallFailure,
     PluginsRestoreResult,
     PluginsTransfer,
-    SourceAliasTable,
     SubscribeSource,
     NetworkFailureDetail,
 } from './types';
@@ -418,7 +412,6 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         setPlugins(next);
         this.#runtime.remove(platform);
         this.#meta.removeMeta(platform);
-        this.#meta.removeTestResult(platform);
         if (record?.file) {
             await this.#deleteTombstoned([record.file]);
         }
@@ -445,7 +438,6 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             next.delete(platform);
             this.#runtime.remove(platform);
             this.#meta.removeMeta(platform);
-            this.#meta.removeTestResult(platform);
         }
         setPlugins(next);
         await this.#deleteTombstoned(files);
@@ -504,38 +496,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     }
 
     getByMediaItem(item: MediaBase): Plugin | undefined {
-        if (isLocalPlatform(item.platform)) {
-            return localPlugin;
-        }
-        const plugins = getPlugins();
-        // 平台名归一 / 别名映射：主源优先，其次条目自己的插件，最后按顺序兜底同组已启用插件
-        const canonical = this.normalizePlatform(item.platform);
-        const mainPlatform = this.getMainSource(canonical);
-        if (mainPlatform) {
-            const main = plugins.get(mainPlatform);
-            if (
-                main &&
-                this.isEnabled(main.platform) &&
-                main.supportedMethods.has('getMediaSource')
-            ) {
-                return main;
-            }
-        }
-        const direct = plugins.get(item.platform);
-        if (direct && this.isEnabled(direct.platform)) {
-            return direct;
-        }
-        for (const platform of this.getOrder()) {
-            const plugin = plugins.get(platform);
-            if (
-                plugin &&
-                this.isEnabled(plugin.platform) &&
-                this.normalizePlatform(plugin.platform) === canonical
-            ) {
-                return plugin;
-            }
-        }
-        return undefined;
+        return this.getByPlatform(item.platform);
     }
     pickSourcePlugin = (item: MediaBase) => sourcePluginOf(this, item);
 
@@ -606,104 +567,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     }
 
     setAlternative(platform: string, altPlatform: string | null): void {
-        if (altPlatform !== null && altPlatform !== '') {
-            if (altPlatform === platform) {
-                return;
-            }
-            // 防环：沿现有替代链检查，加入这条边是否会绕回自身
-            const seen = new Set<string>([platform]);
-            let current: string | null = altPlatform;
-            while (current) {
-                if (seen.has(current)) {
-                    return;
-                }
-                seen.add(current);
-                current = this.#meta.getAlternative(current);
-            }
-        }
         this.#meta.setAlternative(platform, altPlatform);
-    }
-
-    // —— 插件检测结果 / 试听观察 ——
-
-    getPluginTestResult(platform: string): PluginTestRecord | undefined {
-        return this.#meta.getTestResult(platform);
-    }
-
-    setPluginTestResult(platform: string, record: PluginTestRecord): void {
-        this.#meta.setTestResult(platform, record);
-    }
-
-    isTrialObserved(platform: string): boolean {
-        return this.#meta.getTrialObserved(platform);
-    }
-
-    markTrialObserved(platform: string): void {
-        this.#meta.markTrialObserved(platform);
-    }
-
-    // —— 平台别名 / 主源 ——
-
-    getSourceAliases(): SourceAliasTable {
-        return this.#meta.getSourceAliases();
-    }
-
-    setSourceAliases(table: SourceAliasTable): void {
-        this.#meta.setSourceAliases(table);
-    }
-
-    normalizePlatform(platform: string): string {
-        const table = this.getSourceAliases();
-        return normalizePlatformName(platform, table);
-    }
-
-    getMainSource(canonical: string): string | null {
-        const group =
-            matchSourceAlias(canonical, this.getSourceAliases())?.canonical ??
-            this.normalizePlatform(canonical);
-        return this.#meta.getMainSource(group);
-    }
-
-    getMainSources(): Record<string, string> {
-        return this.#meta.getMainSources();
-    }
-
-    setMainSource(
-        canonical: string,
-        platform: string | null,
-        redirect = true,
-    ): void {
-        if (platform !== null) {
-            const target = this.getByPlatform(platform);
-            if (
-                !target ||
-                !this.isEnabled(target.platform) ||
-                !target.supportedMethods.has('getMediaSource')
-            ) {
-                return;
-            }
-        }
-        const group =
-            matchSourceAlias(canonical, this.getSourceAliases())?.canonical ??
-            this.normalizePlatform(canonical);
-        this.#meta.setMainSource(group, platform);
-        if (!platform) {
-            return;
-        }
-        if (!redirect) {
-            return;
-        }
-        // 主源自身作为终点，不保留指向别处的替代链，避免与别名重定向形成真实循环
-        this.#meta.setAlternative(platform, null);
-        // 一键让同平台别名插件指向主源（用户显式设置主源时才覆盖，自动推荐不调此路径）
-        for (const plugin of this.getAll()) {
-            if (
-                plugin.platform !== platform &&
-                this.normalizePlatform(plugin.platform) === group
-            ) {
-                this.#meta.setAlternative(plugin.platform, platform);
-            }
-        }
     }
 
     // —— 订阅 / 更新 / 启动 ——
@@ -1502,22 +1366,10 @@ export {
     usePluginEnabled,
     usePluginUserVariables,
     usePluginAlternative,
-    usePluginTestResult,
-    usePluginTrialObserved,
-    useSourceAliases,
-    useMainSources,
     usePlugin,
 } from './hooks';
 
 export { capabilitiesOf } from './capabilities';
-export {
-    BUILTIN_SOURCE_ALIASES,
-    normalizePlatformName,
-    parseSourceAliasTable,
-    recommendSourceGroups,
-    serializeSourceAliasTable,
-} from './sourceAlias';
-export { MAX_REDIRECT_HOPS } from './sourcePlugin';
 
 export { pluginQueryKey, retryPluginQuery } from './queryKeys';
 
@@ -1526,8 +1378,6 @@ export type {
     IPluginTransfer,
     Plugin,
     PluginErrorReason,
-    PluginTestRecord,
-    SourceAliasTable,
     InstallFailure,
     InstallResult,
     InstalledPluginTransfer,

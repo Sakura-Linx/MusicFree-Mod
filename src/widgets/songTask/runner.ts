@@ -77,16 +77,10 @@ function showRepairToast(result: SourceRepairResult): void {
     }
     if (result.failed > 0) {
         showToast(
-            result.restricted > 0
-                ? t('playlistDetail.repairSource.partialRestricted', {
-                      repaired: result.repaired,
-                      failed: result.failed,
-                      restricted: result.restricted,
-                  })
-                : t('playlistDetail.repairSource.partial', {
-                      repaired: result.repaired,
-                      failed: result.failed,
-                  }),
+            t('playlistDetail.repairSource.partial', {
+                repaired: result.repaired,
+                failed: result.failed,
+            }),
             { type: 'warning' },
         );
         return;
