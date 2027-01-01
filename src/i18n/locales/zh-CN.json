@@ -573,7 +573,7 @@
             "stopped": "已停止测试，共关闭 {closed} 个插件",
             "doneToast": "测试完成：保留 {kept} 个，关闭 {closed} 个",
             "resultTitle": "插件测试完成",
-            "resultStats": "已测试 {tested} 个插件：保留 {kept} 个，关闭 {closed} 个（其中无样本 {noSamples} 个）"
+            "resultStats": "已测试 {tested} 个插件：保留 {kept} 个，关闭 {closed} 个（无样本 {noSamples} 个）"
         },
         "pending": {
             "success": {
@@ -1896,9 +1896,9 @@
             "ignoreAppVersion": "忽略插件的应用版本要求",
             "ignoreAppVersionHint": "插件声明支持的应用版本与当前应用不符时仍允许启用，可能无法正常使用",
             "autoCloseVip": "自动关闭仅需 VIP 的插件",
-            "autoCloseVipHint": "抽样连续多首均需 VIP 时才在测试后关闭插件，默认只标记",
+            "autoCloseVipHint": "抽样连续多首均需 VIP 时关闭不支持搜索的插件，默认只标记",
             "autoCloseTrial": "自动关闭仅试听的插件",
-            "autoCloseTrialHint": "抽样连续多首均仅能试听时才在测试后关闭插件，默认只标记"
+            "autoCloseTrialHint": "抽样连续多首均仅能试听时关闭不支持搜索的插件，默认只标记"
         },
         "cache": {
             "section": "缓存",

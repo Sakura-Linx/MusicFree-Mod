@@ -573,7 +573,7 @@
             "stopped": "已停止測試，共關閉 {closed} 個外掛",
             "doneToast": "測試完成：保留 {kept} 個，關閉 {closed} 個",
             "resultTitle": "外掛測試完成",
-            "resultStats": "已測試 {tested} 個外掛：保留 {kept} 個，關閉 {closed} 個（其中無樣本 {noSamples} 個）"
+            "resultStats": "已測試 {tested} 個外掛：保留 {kept} 個，關閉 {closed} 個（無樣本 {noSamples} 個）"
         },
         "pending": {
             "success": {
@@ -1896,9 +1896,9 @@
             "ignoreAppVersion": "忽略插件的應用程式版本要求",
             "ignoreAppVersionHint": "插件宣告支援的應用程式版本與目前版本不符時仍允許啟用，可能無法正常使用",
             "autoCloseVip": "自動關閉僅需 VIP 的插件",
-            "autoCloseVipHint": "抽樣連續多首都需 VIP 時才在測試後關閉插件，預設只標記",
+            "autoCloseVipHint": "抽樣連續多首都需 VIP 時關閉不支援搜尋的插件，預設只標記",
             "autoCloseTrial": "自動關閉僅試聽的插件",
-            "autoCloseTrialHint": "抽樣連續多首都僅能試聽時才在測試後關閉插件，預設只標記"
+            "autoCloseTrialHint": "抽樣連續多首都僅能試聽時關閉不支援搜尋的插件，預設只標記"
         },
         "cache": {
             "section": "快取",

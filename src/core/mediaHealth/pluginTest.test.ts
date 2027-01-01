@@ -33,10 +33,7 @@ function music(platform: string, id: string): MusicItem {
     };
 }
 
-function plugin(
-    platform: string,
-    getSource: jest.Mock,
-): Plugin {
+function plugin(platform: string, getSource: jest.Mock): Plugin {
     return {
         platform,
         supportedMethods: new Set(['getMediaSource']),
@@ -52,8 +49,7 @@ function deps(
     return {
         playlist: {
             getLocalPlaylists: () => [{ id: 'p1' }] as never,
-            loadLocalPlaylist: async () =>
-                ({ musicList }) as never,
+            loadLocalPlaylist: async () => ({ musicList } as never),
             replaceMusicEverywhere: async () => 0,
         },
         plugins: {
@@ -94,7 +90,7 @@ describe('shouldKeepPlugin', () => {
 });
 
 describe('runPluginTest', () => {
-    it('成功插件保留，低成功率与无样本插件关闭，每插件最多抽 5 首', async () => {
+    it('成功与无样本插件保留，低成功率插件关闭，每插件最多抽 5 首', async () => {
         const goodSource = jest.fn(async () => ({
             url: 'https://good.example/a.mp3',
         }));
@@ -114,14 +110,14 @@ describe('runPluginTest', () => {
 
         expect(result).toEqual({
             tested: 3,
-            kept: 1,
-            closed: 2,
+            kept: 2,
+            closed: 1,
             noSamples: 1,
             aborted: false,
         });
         expect(goodSource).toHaveBeenCalledTimes(5);
         expect(d.setEnabled).toHaveBeenCalledWith('bad', false);
-        expect(d.setEnabled).toHaveBeenCalledWith('empty', false);
+        expect(d.setEnabled).not.toHaveBeenCalledWith('empty', false);
         expect(d.setEnabled).not.toHaveBeenCalledWith('good', false);
         expect(onProgress).toHaveBeenLastCalledWith({
             processed: 3,
@@ -133,7 +129,10 @@ describe('runPluginTest', () => {
         mockWithTimeout.mockImplementation(() =>
             Promise.reject(new Error('timeout')),
         );
-        const p = plugin('slow', jest.fn(async () => null));
+        const p = plugin(
+            'slow',
+            jest.fn(async () => null),
+        );
         const d = deps([p], [music('slow', 's0')]);
 
         const result = await runPluginTest(d);
@@ -145,8 +144,14 @@ describe('runPluginTest', () => {
     });
 
     it('取消后立即停止，不再关闭后续插件', async () => {
-        const a = plugin('a', jest.fn(async () => null));
-        const b = plugin('b', jest.fn(async () => null));
+        const a = plugin(
+            'a',
+            jest.fn(async () => null),
+        );
+        const b = plugin(
+            'b',
+            jest.fn(async () => null),
+        );
         const d = deps([a, b], [music('a', '1'), music('b', '2')]);
         const controller = new AbortController();
         controller.abort();

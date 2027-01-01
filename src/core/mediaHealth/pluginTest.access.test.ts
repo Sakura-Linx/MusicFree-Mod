@@ -33,11 +33,18 @@ function music(platform: string, id: string): MusicItem {
     };
 }
 
-function plugin(platform: string, getSource: () => unknown): Plugin {
+function plugin(
+    platform: string,
+    getSource: () => unknown,
+    methods: readonly string[] = ['getMediaSource'],
+): Plugin {
     return {
         platform,
-        supportedMethods: new Set(['getMediaSource']),
-        methods: { getMediaSource: getSource },
+        supportedMethods: new Set(methods),
+        methods: {
+            getMediaSource: getSource,
+            ...(methods.includes('search') ? { search: jest.fn() } : {}),
+        },
     } as unknown as Plugin;
 }
 
@@ -59,7 +66,7 @@ function setup(
     const deps: MediaHealthDeps = {
         playlist: {
             getLocalPlaylists: () => [{ id: 'p1' }] as never,
-            loadLocalPlaylist: async () => ({ musicList }) as never,
+            loadLocalPlaylist: async () => ({ musicList } as never),
             replaceMusicEverywhere: async () => 0,
         },
         plugins: {
@@ -101,9 +108,10 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         const p = plugin('good', async () => ({
             url: 'https://cdn.example/a.mp3',
         }));
-        const { deps, setEnabled, setPluginTestResult } = setup([p], [
-            music('good', '1'),
-        ]);
+        const { deps, setEnabled, setPluginTestResult } = setup(
+            [p],
+            [music('good', '1')],
+        );
 
         const result = await runPluginTest(deps);
 
@@ -128,18 +136,75 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         expect(record.testedAt).toBeGreaterThan(0);
     });
 
-    it('无样本直接关闭并持久化无结果状态', async () => {
+    it('无样本不关闭插件并持久化无结果状态', async () => {
         const p = plugin('empty', jest.fn());
         const { deps, setEnabled, setPluginTestResult } = setup([p], []);
 
-        await runPluginTest(deps);
+        const result = await runPluginTest(deps);
 
-        expect(setEnabled).toHaveBeenCalledWith('empty', false);
+        expect(result).toEqual({
+            tested: 1,
+            kept: 1,
+            closed: 0,
+            noSamples: 1,
+            aborted: false,
+        });
+        expect(setEnabled).not.toHaveBeenCalled();
         expect(setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({
             status: 'noResults',
             vip: false,
             trial: false,
             allRestricted: false,
+        });
+    });
+
+    it('开启自动关闭 VIP/试听时支持搜索的插件仍保留，只记录限制状态', async () => {
+        const vipSource = async () => ({
+            url: 'https://cdn.example/vip.mp3',
+            vip: true,
+        });
+        const trialSource = async () => ({
+            url: 'https://cdn.example/trial.mp3',
+            trial: true,
+        });
+        const searchableVip = plugin('search-vip', vipSource, [
+            'search',
+            'getMediaSource',
+        ]);
+        const searchableTrial = plugin('search-trial', trialSource, [
+            'search',
+            'getMediaSource',
+        ]);
+        const { deps, setEnabled, setPluginTestResult } = setup(
+            [searchableVip, searchableTrial],
+            [
+                music('search-vip', '1'),
+                music('search-vip', '2'),
+                music('search-trial', '1'),
+                music('search-trial', '2'),
+            ],
+            { autoCloseVip: true, autoCloseTrial: true },
+        );
+
+        const result = await runPluginTest(deps);
+
+        expect(result).toEqual({
+            tested: 2,
+            kept: 2,
+            closed: 0,
+            noSamples: 0,
+            aborted: false,
+        });
+        expect(setEnabled).not.toHaveBeenCalled();
+        expect(setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({
+            status: 'available',
+            vip: true,
+            allRestricted: true,
+        });
+        expect(setPluginTestResult.mock.calls[1]?.[1]).toMatchObject({
+            status: 'available',
+            trial: true,
+            allRestricted: true,
         });
     });
 
@@ -201,9 +266,13 @@ describe('runPluginTest 检测持久化与受限判定', () => {
         const p = plugin('trial', async () => ({
             url: 'https://cdn.example/short.mp3',
         }));
-        const shortRun = setup([p], [music('trial', '1'), music('trial', '2')], {
-            autoCloseTrial: true,
-        });
+        const shortRun = setup(
+            [p],
+            [music('trial', '1'), music('trial', '2')],
+            {
+                autoCloseTrial: true,
+            },
+        );
         const shortResult = await runPluginTest(shortRun.deps);
         expect(shortResult.closed).toBe(1);
         expect(shortRun.setPluginTestResult.mock.calls[0]?.[1]).toMatchObject({

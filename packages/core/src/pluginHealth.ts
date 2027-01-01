@@ -32,18 +32,20 @@ export function shouldKeepPlugin(success: number, total: number): boolean {
     return total > 0 && success * 3 > total * 2;
 }
 
-/** 无样本时关闭插件并记为无结果 */
-export function shouldCloseNoSamples(sampleCount: number): boolean {
-    return sampleCount <= 0;
+/** 无样本不足以判定插件不可用，不自动关闭 */
+export function shouldCloseNoSamples(_sampleCount: number): boolean {
+    return false;
 }
 
-/** 连续多首全受限且全部为 VIP / 试听时是否允许自动关闭 */
+/** 连续多首全受限且全部为 VIP / 试听时是否允许自动关闭（支持搜索的插件始终保留） */
 export function shouldAutoClosePlugin(
     stats: PluginSampleStats,
     autoCloseVip: boolean,
     autoCloseTrial: boolean,
+    searchable = true,
 ): boolean {
     if (
+        searchable ||
         stats.total < MIN_AUTO_CLOSE_SAMPLES ||
         stats.reachable !== stats.total ||
         stats.restrictedCount !== stats.total
@@ -61,15 +63,19 @@ export function shouldAutoClosePlugin(
 
 /**
  * 汇总一次抽样结果对应的保留 / 关闭决策与检测状态
- * stats 为 null 或 total <= 0 时表示无样本，直接关闭并返回 noResults
+ * stats 为 null 或 total <= 0 时表示无样本，保留插件并返回 noResults
  */
 export function decidePluginTestOutcome(
     stats: PluginSampleStats | null,
-    options: { autoCloseVip?: boolean; autoCloseTrial?: boolean } = {},
+    options: {
+        autoCloseVip?: boolean;
+        autoCloseTrial?: boolean;
+        searchable?: boolean;
+    } = {},
 ): PluginTestDecision {
     if (!stats || stats.total <= 0) {
         return {
-            keep: false,
+            keep: true,
             status: 'noResults',
             allRestricted: false,
             vip: false,
@@ -82,7 +88,12 @@ export function decidePluginTestOutcome(
     const allRestricted = stats.restrictedCount === stats.total;
     const keep =
         reachableEnough &&
-        !shouldAutoClosePlugin(stats, autoCloseVip, autoCloseTrial);
+        !shouldAutoClosePlugin(
+            stats,
+            autoCloseVip,
+            autoCloseTrial,
+            options.searchable ?? true,
+        );
     const status: PluginTestStatus =
         stats.reachable > 0 && (keep || allRestricted)
             ? 'available'

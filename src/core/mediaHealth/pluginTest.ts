@@ -35,12 +35,15 @@ function shouldAutoClose(
     stats: PluginSampleStats,
     autoCloseVip: boolean,
     autoCloseTrial: boolean,
+    searchable: boolean,
 ): boolean {
     if (
+        searchable ||
         stats.total < MIN_AUTO_CLOSE_SAMPLES ||
         stats.reachable !== stats.total ||
         stats.restrictedCount !== stats.total
     ) {
+        // 支持搜索的插件关闭后会从搜索来源里消失，VIP/试听开关只标记、不关闭
         return false;
     }
     const allVip = autoCloseVip && stats.vipCount === stats.total;
@@ -133,8 +136,8 @@ export async function runPluginTest(
         const startedAt = Date.now();
         const items = samples.get(plugin.platform) ?? [];
         if (items.length === 0) {
-            disable(plugin.platform);
-            closed += 1;
+            // 没有样本可能只是还没播放/收藏过该插件，不能据此判断插件不可用
+            kept += 1;
             noSamples += 1;
             saveRecord(
                 plugin.platform,
@@ -203,7 +206,12 @@ export async function runPluginTest(
             const allRestricted = stats.restrictedCount === stats.total;
             const keep =
                 reachableEnough &&
-                !shouldAutoClose(stats, autoCloseVip, autoCloseTrial);
+                !shouldAutoClose(
+                    stats,
+                    autoCloseVip,
+                    autoCloseTrial,
+                    plugin.supportedMethods.has('search'),
+                );
             if (keep) {
                 kept += 1;
             } else {

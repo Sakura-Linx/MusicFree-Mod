@@ -39,6 +39,9 @@ const MAX_ERROR_SKIP_DELAY_MS = 4000;
 /** 连续失败自动跳歌上限：超过后停止，避免整个队列逐首跳过 */
 const MAX_ERROR_SKIPS = 5;
 
+/** 稳定播放阈值（秒）：跨过它才认为本曲真的能播，重置连续失败计数与重试记录 */
+const STABLE_PLAYBACK_SECONDS = 5;
+
 /**
  * 原生只读查询（getState / getPlayWhenReady）的超时：回调丢失时按查询失败处理，保持现有意图
  * 走 JS 计时器（runInBackground: false）：卡住的桥调用会占住原生模块队列
@@ -125,7 +128,12 @@ export class SlotController {
     #intent: Intent = 'stopped';
     /** 本轮最终失败的歌曲身份；成功出声或用户主动播放操作后清空 */
     readonly #failedTracks = new Set<string>();
-    /** 已按错误码重解析过一次的 cacheKey（防同一坏源反复重试）；onStarted / 用户命令清空 */
+    /**
+     * 连续最终失败次数：不随 onStarted 清零（开播即错时仍能累计限流），
+     * 仅稳定播放 / 自然播完 / 用户命令后清零
+     */
+    #consecutiveFailures = 0;
+    /** 已按错误码重解析过一次的 cacheKey（防同一坏源反复重试）；稳定播放 / 用户命令清空 */
     readonly #retried = new Set<string>();
     /** 作为次曲被流量闸拦下的 load（slotId）；见 #onCellularBlocked */
     readonly #cellularBlockedSlots = new Set<number>();
@@ -671,6 +679,11 @@ export class SlotController {
         return this.#reconcile(() => {
             if (this.#current?.slotId === slotId) {
                 this.#current.lastPosition = progress.position;
+                // 真正播够时长才算稳定：重置连续失败计数并允许之后再重试一次
+                if (progress.position >= STABLE_PLAYBACK_SECONDS) {
+                    this.#consecutiveFailures = 0;
+                    this.#retried.clear();
+                }
                 this.#hooks.onProgress(progress);
             }
             return Promise.resolve();
@@ -740,6 +753,9 @@ export class SlotController {
             return; // stale：入队后 current 已被 reset/skip 改掉
         }
         this.#hooks.onNaturalEnd?.(endedSlot.item, endedSlot.lastPosition ?? 0);
+        // 本曲自然播完说明队列在正常推进：重置连续失败计数与重试记录
+        this.#consecutiveFailures = 0;
+        this.#retried.clear();
         if (!promoted) {
             // native 未晋升：两种成因
             // ① 主动撤了 next（播完当前曲即停）→ 把逻辑 next 载为 current 但不出声，停在下一首待播
@@ -915,11 +931,9 @@ export class SlotController {
             return;
         }
         this.#failedTracks.add(mediaKey(slot.item));
+        this.#consecutiveFailures += 1;
         const target = this.#autoSkipTarget(slot.item);
-        if (
-            !target ||
-            this.#failedTracks.size > MAX_ERROR_SKIPS
-        ) {
+        if (!target || this.#consecutiveFailures > MAX_ERROR_SKIPS) {
             this.#intent = 'stopped';
             await audioEngine.stop();
             report(true);
@@ -1216,10 +1230,11 @@ export class SlotController {
         return null;
     }
 
-    /** 用户主动命令：取消待跳，清除失败歌曲和重试记录 */
+    /** 用户主动命令：取消待跳，清除失败歌曲、连续失败计数和重试记录 */
     #onUserCommand(): void {
         this.#cancelAutoSkip();
         this.#failedTracks.clear();
+        this.#consecutiveFailures = 0;
         this.#retried.clear();
     }
 
@@ -1262,11 +1277,13 @@ export class SlotController {
         return Promise.resolve();
     }
 
-    /** 一首真正开播：取消待跳、清除失败和重试记录，再上报播放历史 */
+    /**
+     * 一首真正开播：取消待跳、清除本轮失败歌曲，再上报播放历史
+     * 不清连续失败计数与重试记录：开播后立即出错（开播即错）仍需受连续失败上限和同曲重试约束
+     */
     #fireStarted(slot: Slot): void {
         this.#cancelAutoSkip();
         this.#failedTracks.clear();
-        this.#retried.clear();
         this.#hooks.onPlaybackStarted(slot.item);
     }
 

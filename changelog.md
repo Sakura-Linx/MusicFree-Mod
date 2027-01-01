@@ -55,7 +55,7 @@
 - 歌曲自带下载地址时，插件取不到地址也能下载
 - 安装插件不再检查适用的 App 版本
 - 调整了桌面小部件的播放键和进度条配色、封面布局和歌词样式（#788）
-- 设置中可选择在连续多首抽样都仅限 VIP 或试听时自动关闭插件。
+- 设置中可选择在连续多首抽样都仅限 VIP 或试听时关闭不支持搜索的插件。
 - 修复源、更换音源和自动换源会跳过 VIP/仅试听候选，全部受限时提示用户。
 
 ### 修复
@@ -144,7 +144,7 @@
 - Songs with their own download link can be downloaded even if the plugin returns none
 - Plugins can be installed regardless of the app version they declare
 - Updated play button and progress bar colors, cover layout and lyric styling in home screen widgets (#788)
-- Settings can auto-disable a plugin when sampled tracks are all VIP-only or previews.
+- Settings can auto-disable non-search plugins when sampled tracks are all VIP-only or previews.
 - Source repair, switching, and auto fallback skip VIP/preview songs and warn if all restricted.
 
 ### Fixed

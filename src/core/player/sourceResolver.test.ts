@@ -1193,3 +1193,168 @@ describe('禁用 / 待匹配来源自动换源', () => {
         expect(queryAutoSource).not.toHaveBeenCalled();
     });
 });
+
+describe('源地址校验与失败日志', () => {
+    function pluginWith(getMediaSource: jest.Mock): Plugin {
+        return {
+            platform: '蓝克音乐',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+    }
+
+    let warn: jest.SpyInstance;
+    beforeEach(() => {
+        warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => {
+        warn.mockRestore();
+    });
+
+    it('musicfree:// 等非原生协议按这一档失败处理，继续回退到可用音质', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValueOnce({ url: 'musicfree://resolve/bad' })
+            .mockResolvedValueOnce({ url: 'https://cdn/high.mp3' });
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(getMediaSource.mock.calls.map(c => c[1])).toEqual([
+            'standard',
+            'high',
+        ]);
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: {
+                source: { url: 'https://cdn/high.mp3' },
+                quality: 'high',
+                approximate: true,
+            },
+        });
+        const logged = warn.mock.calls.map(call => String(call[0])).join('\n');
+        expect(logged).toContain('plugin=蓝克音乐');
+        expect(logged).toContain('item=demo:s1');
+        expect(logged).toContain('quality=standard');
+        expect(logged).toContain('url=musicfree://resolve/bad');
+    });
+
+    it('http(s) 缺少 host 视为非法，不缓存坏地址', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValue({ url: 'http:///broken.mp3' });
+        const { resolver, resolveWith } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
+        expect(resolveWith).toHaveBeenCalledTimes(1);
+        const logged = warn.mock.calls.map(call => String(call[0])).join('\n');
+        expect(logged).toContain('url=http:///broken.mp3');
+        expect(logged).toContain('plugin=蓝克音乐');
+    });
+
+    it('插件抛错日志带插件名、歌曲 ID、音质与错误', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockRejectedValue(new Error('403 forbidden'));
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        await resolver.resolve(item, 'standard');
+
+        const logged = warn.mock.calls.map(call => String(call[0])).join('\n');
+        expect(logged).toContain('plugin=蓝克音乐');
+        expect(logged).toContain('item=demo:s1');
+        expect(logged).toContain('quality=standard');
+        expect(logged).toContain('403 forbidden');
+    });
+
+    it('内嵌非法协议跳过，继续试直链', async () => {
+        const embeddedItem = {
+            ...item,
+            source: { standard: { url: 'musicfree://resolve/embed' } },
+            url: 'https://cdn/direct.mp3',
+        } as MusicItem;
+        const { resolver } = createResolver({ similarPlugins: [] });
+
+        const outcome = await resolver.resolve(embeddedItem, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/direct.mp3' } },
+        });
+        const logged = warn.mock.calls.map(call => String(call[0])).join('\n');
+        expect(logged).toContain('url=musicfree://resolve/embed');
+    });
+
+    it('自动换源返回非法协议时拒绝该结果并继续兜底', async () => {
+        const embeddedItem = {
+            ...item,
+            platform: 'disabled',
+            url: 'https://cdn/direct.mp3',
+        } as MusicItem;
+        const replacement = { ...item, platform: '蓝克音乐', id: 'r1' } as MusicItem;
+        const queryAutoSource = jest.fn(async () => ({
+            item: replacement,
+            source: { url: 'musicfree://resolve/auto' },
+            quality: 'standard' as const,
+        }));
+        const { resolver } = createResolver({
+            queryAutoSource,
+            pluginByPlatform: () => undefined,
+            isPluginEnabled: () => false,
+        });
+        reportNetwork('nonCellular');
+
+        const outcome = await resolver.resolve(embeddedItem, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/direct.mp3' } },
+        });
+        const logged = warn.mock.calls.map(call => String(call[0])).join('\n');
+        expect(logged).toContain('url=musicfree://resolve/auto');
+        expect(logged).toContain('plugin=蓝克音乐');
+    });
+
+    it('原生白名单协议放行，http(s) 凭证提取仍生效', async () => {
+        const directItem = {
+            ...item,
+            url: 'https://user:pass@cdn/a.mp3',
+            source: {
+                standard: { url: 'data:audio/mpeg;base64,AAAA' },
+            },
+        } as MusicItem;
+        const { resolver } = createResolver({ similarPlugins: [] });
+
+        const withEmbed = await resolver.resolve(directItem, 'standard');
+        expect(withEmbed).toMatchObject({
+            ok: true,
+            source: { source: { url: 'data:audio/mpeg;base64,AAAA' } },
+        });
+
+        const { resolver: resolver2 } = createResolver({ similarPlugins: [] });
+        const directOnly = await resolver2.resolve(
+            { ...item, url: 'https://user:pass@cdn/a.mp3' } as MusicItem,
+            'standard',
+        );
+        expect(directOnly).toMatchObject({
+            ok: true,
+            source: {
+                source: {
+                    url: 'https://cdn/a.mp3',
+                    headers: {
+                        Authorization: expect.stringMatching(/^Basic /),
+                    },
+                },
+            },
+        });
+    });
+});

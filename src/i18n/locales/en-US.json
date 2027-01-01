@@ -1976,9 +1976,9 @@
             "ignoreAppVersion": "Ignore the plugin's app compatibility requirement",
             "ignoreAppVersionHint": "Enable plugins even when the app version they declare support for does not match this app; they may not work correctly",
             "autoCloseVip": "Auto-disable VIP-only plugins",
-            "autoCloseVipHint": "Disable a plugin after testing only when multiple samples all require VIP; marking only by default",
+            "autoCloseVipHint": "Disable non-search plugins after testing only when multiple samples all require VIP; marking only by default",
             "autoCloseTrial": "Auto-disable trial-only plugins",
-            "autoCloseTrialHint": "Disable a plugin after testing only when multiple samples are all previews; marking only by default"
+            "autoCloseTrialHint": "Disable non-search plugins after testing only when multiple samples are all previews; marking only by default"
         },
         "cache": {
             "section": "Cache",
