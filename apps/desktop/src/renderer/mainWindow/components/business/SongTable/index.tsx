@@ -38,7 +38,7 @@ import formatDuration from '@common/formatDuration';
 import appConfig from '@infra/appConfig/renderer';
 import trackPlayer from '../../../core/trackPlayer';
 import { useSongTableSort, type SongTableSortStorageKey } from './useSongTableSort';
-import { songRowKey as rowKey } from './rowKey';
+import { songRowKey as rowKey, toggleRowKey } from './rowKey';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -84,6 +84,8 @@ export interface SongTableProps {
     // ── 选择 ──
     /** 是否启用键盘多选 (ctrl/shift/ctrl+a) @default false */
     enableSelection?: boolean;
+    /** 是否使用行首独立复选框多选模式（点击行累加/取消、不触发双击播放） @default false */
+    checkboxSelection?: boolean;
     /** 当前选中项的行标识集合（受控；行标识是平台 + id 的 JSON，不同平台的同 id 歌曲不会混在一起） */
     selectedIds?: Set<string>;
     /** 选中项变更回调 */
@@ -171,6 +173,7 @@ interface InternalColumn {
 
 const DND_MODIFIERS = [restrictToVerticalAxis];
 const DEFAULT_ROW_HEIGHT = 48;
+const SELECTION_COLUMN_WIDTH = 44;
 /** 全局滚动容器选择器 */
 const SCROLL_CONTAINER_SELECTOR = '.l-app-shell__content';
 
@@ -313,6 +316,7 @@ export function SongTable({
     onLoadMore,
     onLoadMoreRetry,
     enableSelection = false,
+    checkboxSelection = false,
     selectedIds: externalSelectedIds,
     onSelectionChange,
     enableDragSort = false,
@@ -378,11 +382,15 @@ export function SongTable({
     const doubleClickBehaviorRef = useRef(doubleClickBehavior);
     doubleClickBehaviorRef.current = doubleClickBehavior;
     const handleRowContextMenuRef = useRef<typeof handleRowContextMenu>(null!);
+    const checkboxSelectionRef = useRef(checkboxSelection);
+    checkboxSelectionRef.current = checkboxSelection;
+    const selectionEnabled = enableSelection || checkboxSelection;
 
     // ── statusColumn ref（避免 memo/callback 依赖函数引用频繁重建） ──
     const statusColumnRef = useRef(statusColumn);
     statusColumnRef.current = statusColumn;
     const hasStatusColumn = !!statusColumn;
+    const hasSelectionColumn = checkboxSelection;
 
     // ── 多选拖拽状态 ──
     const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -570,6 +578,9 @@ export function SongTable({
     const colGroup = useMemo(
         () => (
             <colgroup>
+                {hasSelectionColumn && (
+                    <col key="__select" style={{ width: `${SELECTION_COLUMN_WIDTH}px` }} />
+                )}
                 {hasStatusColumn && (
                     <col key="__status" style={{ width: `${statusColumnWidth}px` }} />
                 )}
@@ -590,7 +601,7 @@ export function SongTable({
                 ))}
             </colgroup>
         ),
-        [columns, hasStatusColumn, statusColumnWidth],
+        [columns, hasSelectionColumn, hasStatusColumn, statusColumnWidth],
     );
 
     // ── 外部回调 ref（避免 useCallback 依赖外部函数引用） ──
@@ -614,9 +625,30 @@ export function SongTable({
     const resolveSelectedItemsRef = useRef(resolveSelectedItems);
     resolveSelectedItemsRef.current = resolveSelectedItems;
 
+    // ── 切换单行选中（复选框/多选行点击共用） ──
+    const toggleRowSelection = useCallback(
+        (item: IMusic.IMusicItemBase): Set<string> => {
+            const nextIds = toggleRowKey(selectedIdsRef.current, rowKey(item));
+            anchorRef.current = item;
+            selectedIdsRef.current = nextIds;
+            setSelectedIds(nextIds);
+            return nextIds;
+        },
+        [setSelectedIds],
+    );
+
     // ── 行点击选中逻辑 ──
     const handleRowClick = useCallback(
         (item: IMusic.IMusicItemBase, index: number, e: ReactMouseEvent) => {
+            if (checkboxSelection) {
+                const nextIds = toggleRowSelection(item);
+                externalOnRowClickRef.current?.(
+                    { item, index, selectedItems: resolveSelectedItems(nextIds) },
+                    e,
+                );
+                return;
+            }
+
             let nextIds: Set<string>;
             if (enableSelection) {
                 const id = rowKey(item);
@@ -661,7 +693,13 @@ export function SongTable({
                 e,
             );
         },
-        [enableSelection, setSelectedIds, resolveSelectedItems],
+        [
+            checkboxSelection,
+            enableSelection,
+            setSelectedIds,
+            resolveSelectedItems,
+            toggleRowSelection,
+        ],
     );
     handleRowClickRef.current = handleRowClick;
 
@@ -673,9 +711,11 @@ export function SongTable({
                 // 右键项已在选区内 → 保留多选
                 effectiveIds = selectedIdsRef.current;
             } else {
-                // 右键项不在选区内 → 替换选区为该项
+                // 右键项不在选区内 → 替换选区为该项（复选框多选模式下不打断已有勾选）
                 effectiveIds = new Set([rowKey(item)]);
-                setSelectedIds(effectiveIds);
+                if (!checkboxSelection) {
+                    setSelectedIds(effectiveIds);
+                }
                 anchorRef.current = item;
             }
             externalOnRowContextMenuRef.current?.(
@@ -683,13 +723,13 @@ export function SongTable({
                 e,
             );
         },
-        [setSelectedIds, resolveSelectedItems],
+        [checkboxSelection, setSelectedIds, resolveSelectedItems],
     );
     handleRowContextMenuRef.current = handleRowContextMenu;
 
     // ── Ctrl+A 全选（tinykeys 绑定到容器 DOM） ──
     useEffect(() => {
-        if (!containerEl || !enableSelection) return;
+        if (!containerEl || !selectionEnabled) return;
 
         return tinykeys(containerEl, {
             '$mod+a': (e) => {
@@ -697,7 +737,7 @@ export function SongTable({
                 setSelectedIds(new Set(dataRef.current.map(rowKey)));
             },
         });
-    }, [enableSelection, setSelectedIds, containerEl]);
+    }, [selectionEnabled, setSelectedIds, containerEl]);
 
     // ── DnD ──
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -709,11 +749,11 @@ export function SongTable({
             setActiveDragId(activeId);
 
             // 如果拖拽项不在选中集合中，先选中它
-            if (enableSelection && !selectedIdsRef.current.has(activeId)) {
+            if (selectionEnabled && !selectedIdsRef.current.has(activeId)) {
                 setSelectedIds(new Set([activeId]));
             }
         },
-        [enableSelection, setSelectedIds],
+        [selectionEnabled, setSelectedIds],
     );
 
     const handleDragEnd = useCallback((event: DragEndEvent) => {
@@ -764,6 +804,12 @@ export function SongTable({
     const fixedHeaderContent = useCallback(
         () => (
             <tr className="song-table__header-row">
+                {hasSelectionColumn && (
+                    <th
+                        key="__select"
+                        className="song-table__header-cell song-table__header-cell--selection"
+                    />
+                )}
                 {hasStatusColumn && (
                     <th key="__status" className="song-table__header-cell">
                         {statusColumnHeader}
@@ -804,13 +850,42 @@ export function SongTable({
                 })}
             </tr>
         ),
-        [columns, hasStatusColumn, statusColumnHeader, sortColumn, sortDirection],
+        [
+            columns,
+            hasSelectionColumn,
+            hasStatusColumn,
+            statusColumnHeader,
+            sortColumn,
+            sortDirection,
+        ],
     );
 
     // ── Virtuoso: 单元格内容 ──
     const itemContent = useCallback(
         (index: number, item: IMusic.IMusicItemBase) => (
             <>
+                {hasSelectionColumn && (
+                    <td
+                        key="__select"
+                        className="song-table__cell song-table__cell--selection"
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="song-table__cell-content">
+                            <input
+                                type="checkbox"
+                                className="song-table__checkbox"
+                                checked={selectedIds.has(rowKey(item))}
+                                aria-label={
+                                    item.title
+                                        ? `${t('common.select_hint')} ${item.title}`
+                                        : t('common.select_hint')
+                                }
+                                onChange={() => toggleRowSelection(item)}
+                            />
+                        </div>
+                    </td>
+                )}
                 {statusColumnRef.current && (
                     <td key="__status" className="song-table__cell song-table__cell--status">
                         <div className="song-table__cell-content">
@@ -832,7 +907,7 @@ export function SongTable({
                 ))}
             </>
         ),
-        [columns],
+        [columns, hasSelectionColumn, selectedIds, t, toggleRowSelection],
     );
 
     // ── Virtuoso: components（仅依赖稳定值，ref 读取最新状态） ──
@@ -865,6 +940,7 @@ export function SongTable({
 
             const onClick = (e: ReactMouseEvent) => handleRowClickRef.current(item, index, e);
             const onDblClick = (e: ReactMouseEvent) => {
+                if (checkboxSelectionRef.current) return;
                 if (externalOnRowDoubleClickRef.current) {
                     const selectedItems = resolveSelectedItemsRef.current(selectedIdsRef.current);
                     externalOnRowDoubleClickRef.current({ item, index, selectedItems }, e);
@@ -929,7 +1005,7 @@ export function SongTable({
         return { Table, TableHead, TableRow };
     }, [colGroup, enableDragSort, rowHeight, showActiveIndicator]);
 
-    const totalColumnCount = columns.length + (statusColumn ? 1 : 0);
+    const totalColumnCount = columns.length + (statusColumn ? 1 : 0) + (hasSelectionColumn ? 1 : 0);
 
     // ── 底部 Footer ──
     const FooterComponent = useMemo(() => {
@@ -976,7 +1052,7 @@ export function SongTable({
         <div
             ref={setContainerEl}
             className={cn('song-table', className)}
-            tabIndex={enableSelection ? 0 : undefined}
+            tabIndex={selectionEnabled ? 0 : undefined}
         >
             <TableVirtuoso
                 ref={virtuosoRef}

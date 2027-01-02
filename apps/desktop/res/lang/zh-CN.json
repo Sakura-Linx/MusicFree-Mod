@@ -23,6 +23,7 @@
         "copy": "复制",
         "paste": "粘贴",
         "select_all": "全选",
+        "deselect_all": "取消全选",
         "loading": "加载中",
         "create": "创建",
         "add": "添加",

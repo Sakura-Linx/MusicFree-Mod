@@ -45,7 +45,12 @@ import { Button } from '../../components/ui/Button';
 import { showModal } from '../../components/ui/Modal/modalManager';
 import { showContextMenu } from '../../components/ui/ContextMenu/contextMenuManager';
 import { showToast } from '../../components/ui/Toast';
-import { resolveSelectedSongs, splitPendingTargets } from './batchSelection';
+import {
+    isAllSelected,
+    resolveSelectedSongs,
+    splitPendingTargets,
+    toggleSelectAll,
+} from './batchSelection';
 import './index.scss';
 
 /**
@@ -142,6 +147,10 @@ export default function LocalPlaylistPage() {
         () => resolveSelectedSongs(musicList, selectedIds),
         [musicList, selectedIds],
     );
+    const allSelected = useMemo(
+        () => isAllSelected(filteredList, selectedIds),
+        [filteredList, selectedIds],
+    );
 
     // 搜索时禁用拖拽（过滤后的索引与原始数组不一致）
     const isSearching = deferredSearchValue.trim().length > 0;
@@ -236,13 +245,13 @@ export default function LocalPlaylistPage() {
 
     // ── 多选批量操作 ──
     const handleToggleSelectionMode = useCallback(() => {
-        if (selectionMode) {
-            setSelectionMode(false);
-            setSelectedIds(new Set());
-        } else {
-            setSelectionMode(true);
-        }
-    }, [selectionMode]);
+        setSelectedIds(new Set());
+        setSelectionMode((prev) => !prev);
+    }, []);
+
+    const handleToggleSelectAll = useCallback(() => {
+        setSelectedIds((prev) => toggleSelectAll(filteredList, prev));
+    }, [filteredList]);
 
     const handleBatchSetPending = useCallback(async () => {
         if (selectedItems.length === 0 || batchBusy) return;
@@ -417,7 +426,7 @@ export default function LocalPlaylistPage() {
                 </SongToolbar>
             </div>
 
-            {selectionMode && selectedItems.length > 0 && (
+            {selectionMode && (
                 <div className="p-local-sheet__selection-bar">
                     <span className="p-local-sheet__selection-count">
                         {t('playlist.selected_count', { count: selectedItems.length })}
@@ -426,8 +435,16 @@ export default function LocalPlaylistPage() {
                         <Button
                             variant="secondary"
                             size="sm"
+                            disabled={filteredList.length === 0 || batchBusy}
+                            onClick={handleToggleSelectAll}
+                        >
+                            {allSelected ? t('common.deselect_all') : t('common.select_all')}
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            size="sm"
                             icon={<CircleQuestionMark size={14} />}
-                            disabled={batchBusy}
+                            disabled={batchBusy || selectedItems.length === 0}
                             onClick={() => void handleBatchSetPending()}
                         >
                             {t('media.set_pending')}
@@ -437,7 +454,7 @@ export default function LocalPlaylistPage() {
                             size="sm"
                             danger
                             icon={<Trash2 size={14} />}
-                            disabled={batchBusy}
+                            disabled={batchBusy || selectedItems.length === 0}
                             onClick={handleBatchRemove}
                         >
                             {t('common.delete')}
@@ -467,9 +484,10 @@ export default function LocalPlaylistPage() {
                         data={filteredList}
                         requestStatus={requestStatus}
                         onRetry={handleRetry}
-                        enableSelection
-                        selectedIds={selectedIds}
-                        onSelectionChange={setSelectedIds}
+                        enableSelection={selectionMode}
+                        checkboxSelection={selectionMode}
+                        selectedIds={selectionMode ? selectedIds : undefined}
+                        onSelectionChange={selectionMode ? setSelectedIds : undefined}
                         enableDragSort={!isSearching}
                         onDragSortEnd={handleDragSortEnd}
                         enableSort

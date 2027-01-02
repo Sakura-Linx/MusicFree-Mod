@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSelectedSongs, splitPendingTargets } from './batchSelection';
+import {
+    isAllSelected,
+    resolveSelectedSongs,
+    splitPendingTargets,
+    toggleSelectAll,
+} from './batchSelection';
 import { songRowKey } from '../../components/business/SongTable/rowKey';
 
 const song = (platform: string, id: string): IMusic.IMusicItemBase => ({
@@ -54,5 +59,24 @@ describe('LocalPlaylistPage batch selection', () => {
 
         assert.equal(result.skippedCurrent, 0);
         assert.deepEqual(result.targets, [{ platform: 'p2', id: '1' }]);
+    });
+
+    it('selects all current songs when partially selected and clears when all selected', () => {
+        const list = [song('p1', '1'), song('p2', '1')];
+        const partial = new Set([songRowKey(list[0])]);
+
+        assert.equal(isAllSelected(list, partial), false);
+        const all = toggleSelectAll(list, partial);
+        assert.equal(isAllSelected(list, all), true);
+        assert.deepEqual(
+            [...all],
+            list.map((item) => songRowKey(item)),
+        );
+        assert.equal(toggleSelectAll(list, all).size, 0);
+    });
+
+    it('treats an empty list as not selectable', () => {
+        assert.equal(isAllSelected([], new Set()), false);
+        assert.equal(toggleSelectAll([], new Set()).size, 0);
     });
 });

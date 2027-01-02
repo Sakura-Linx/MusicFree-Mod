@@ -23,6 +23,7 @@
         "copy": "Copy",
         "paste": "Paste",
         "select_all": "Select All",
+        "deselect_all": "Deselect All",
         "loading": "Loading",
         "create": "Create",
         "add": "Add",

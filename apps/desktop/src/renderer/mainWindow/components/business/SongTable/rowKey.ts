@@ -2,3 +2,14 @@
 export function songRowKey(m: IMedia.IMediaBase): string {
     return JSON.stringify([m.platform, String(m.id)]);
 }
+
+/** 切换单个行标识的选中状态，返回新集合 */
+export function toggleRowKey(ids: ReadonlySet<string>, key: string): Set<string> {
+    const next = new Set(ids);
+    if (next.has(key)) {
+        next.delete(key);
+    } else {
+        next.add(key);
+    }
+    return next;
+}

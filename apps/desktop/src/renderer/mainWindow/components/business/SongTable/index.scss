@@ -61,6 +61,12 @@
         text-align: right;
     }
 
+    &--selection {
+        padding-left: var(--space-2);
+        padding-right: var(--space-2);
+        text-align: center;
+    }
+
     &.is-sortable {
         cursor: pointer;
         user-select: none;
@@ -187,6 +193,36 @@
             gap: var(--space-2); // 8px
             line-height: normal; // 状态列按 flex 居中，不需要行高撑开
         }
+    }
+
+    // ── 多选列 ──
+    &--selection {
+        padding: 0 var(--space-2);
+
+        .song-table__cell-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: visible;
+            text-overflow: unset;
+        }
+    }
+}
+
+.song-table__checkbox {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-fill-brand);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: none;
+        border-radius: var(--radius-badge);
+        box-shadow:
+            0 0 0 var(--focus-ring-offset) var(--color-bg-base),
+            var(--focus-ring);
     }
 }
 
