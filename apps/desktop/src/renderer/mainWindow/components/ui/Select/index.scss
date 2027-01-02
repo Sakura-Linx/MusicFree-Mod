@@ -2,13 +2,8 @@
 // Select — 组合组件样式
 // ============================================================================
 //
-// 设计稿还原（像素级）：
-//   触发器: h-36, min-w-190, bg white/5, border white/10, rounded-lg(8px)
-//           12px 文字, 右侧 ▼ 10px
-//   下拉面板: bg popover, border default, rounded-xl(12px)
-//             shadow-lg, p-4, max-h 260px
-//   选项: 每个 option 之间 4px gap，px-12 py-10, rounded-lg(8px)
-//         hover → bg subtle-hover; 选中 → bg brand-muted text-primary
+// 触发器使用主题表面填充与边框；下拉面板通过 portal 渲染，fixed 定位。
+// 所有颜色走语义变量，保证深色 / 浅色主题下文字和状态清晰可辨。
 //
 
 .select {
@@ -24,19 +19,34 @@
         height: var(--size-control-md);
         min-width: 220px;
         padding: 0 40px 0 12px;
-        background: var(--color-fill-subtle);
+        background: var(--color-bg-surface-raised);
         border: 1px solid var(--color-border-default);
         border-radius: var(--radius-control);
         font-size: var(--text-caption-size);
+        line-height: var(--text-caption-leading);
         color: var(--color-text-primary);
         cursor: pointer;
         transition:
             background-color var(--duration-normal) var(--ease-standard),
-            border-color var(--duration-normal) var(--ease-standard);
+            border-color var(--duration-normal) var(--ease-standard),
+            box-shadow var(--duration-normal) var(--ease-standard);
         white-space: nowrap;
 
         &:hover:not(:disabled) {
-            background: var(--color-fill-subtle-hover);
+            background: var(--color-fill-neutral);
+            border-color: var(--color-border-strong);
+        }
+
+        &:focus-visible {
+            outline: none;
+            border-color: var(--color-border-focus);
+            box-shadow:
+                0 0 0 var(--focus-ring-offset) var(--color-bg-base),
+                var(--focus-ring);
+        }
+
+        &:disabled {
+            cursor: not-allowed;
         }
     }
 
@@ -47,6 +57,7 @@
         overflow: hidden;
         text-overflow: ellipsis;
         text-align: left;
+        color: var(--color-text-primary);
 
         &--placeholder {
             color: var(--color-text-placeholder);
@@ -60,7 +71,8 @@
         top: 50%;
         transform: translateY(-50%);
         font-size: 10px;
-        color: var(--color-text-muted);
+        line-height: 1;
+        color: var(--color-text-secondary);
         transition: transform var(--duration-normal) var(--ease-standard);
         pointer-events: none;
 
@@ -69,15 +81,15 @@
         }
     }
 
-    // ── is-open 态 ──
+    // ── is-open ──
     &.is-open {
         .select__trigger {
-            background: var(--color-fill-subtle-hover);
+            background: var(--color-fill-neutral);
             border-color: var(--color-border-focus);
         }
     }
 
-    // ── disabled 态 ──
+    // ── disabled ──
     &.is-disabled {
         opacity: var(--opacity-disabled);
         cursor: not-allowed;
@@ -89,36 +101,28 @@
 
     // ── 下拉面板 ──
     &__dropdown {
-        position: absolute;
+        position: fixed;
         z-index: var(--z-popover);
-        left: 0;
-        width: 100%;
-        min-width: 100%;
-        max-width: 360px;
         background: var(--color-bg-popover);
-        border: 1px solid var(--color-border-default);
+        border: 1px solid var(--color-border-strong);
         border-radius: var(--radius-card);
         box-shadow: var(--shadow-lg);
         padding: 4px;
-        max-height: 260px;
         overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 4px;
-
-        // 入场动画
+        color: var(--color-text-primary);
         animation: select-dropdown-in var(--duration-fast) var(--ease-popup) forwards;
 
         // ── 向下弹出 ──
         &--down {
-            top: 100%;
-            margin-top: 8px;
+            transform-origin: top center;
         }
 
         // ── 向上弹出 ──
         &--up {
-            bottom: 100%;
-            margin-bottom: 8px;
+            transform-origin: bottom center;
         }
     }
 
@@ -130,11 +134,13 @@
         padding: 10px 12px;
         border-radius: var(--radius-control);
         font-size: var(--text-caption-size);
+        line-height: var(--text-caption-leading);
         color: var(--color-text-primary);
         cursor: pointer;
         transition:
             background-color var(--duration-fast) var(--ease-standard),
-            color var(--duration-fast) var(--ease-standard);
+            color var(--duration-fast) var(--ease-standard),
+            box-shadow var(--duration-fast) var(--ease-standard);
         text-align: left;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -142,14 +148,21 @@
         flex-shrink: 0;
 
         &:hover:not(.is-selected):not(.is-disabled) {
-            background: var(--color-fill-subtle-hover);
+            background: var(--color-fill-neutral);
             color: var(--color-text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: inset 0 0 0 2px var(--color-border-focus);
         }
 
         // ── 选中态 ──
         &.is-selected {
             background: var(--color-fill-brand-muted);
             color: var(--color-text-primary);
+            font-weight: var(--font-weight-medium);
+            box-shadow: inset 0 0 0 1px var(--color-border-brand);
         }
 
         // ── 禁用态 ──

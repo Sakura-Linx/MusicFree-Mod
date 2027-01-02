@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 本地歌单支持去重
 - 本地歌单支持把未匹配歌曲排在最上方或最下方
 - 本地歌单支持多选设为待匹配或删除
+- 插件管理支持多选批量开启或关闭
+- 插件管理支持按启用状态和平台组筛选插件
+- 插件管理支持编辑平台别名
+- 插件管理支持自动分组推荐音源重定向
 
 ### 变更
 
@@ -63,6 +67,10 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Deduplicate songs in local playlists
 - Show unmatched songs first or last in local playlists
 - Set selected songs as pending or remove them in local playlists
+- Enable or disable multiple plugins at once
+- Filter plugins by status and platform group
+- Edit platform aliases for grouping
+- Get automatic source redirect recommendations by plugin group
 
 ### Changed
 

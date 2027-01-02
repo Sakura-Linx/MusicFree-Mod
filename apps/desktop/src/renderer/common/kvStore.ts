@@ -8,6 +8,7 @@
  */
 
 import type { RepeatMode } from '@common/constant';
+import type { SourceAliasTable } from '@musicfree-mod/core';
 
 // ═══════════════════════════════════════════════════════
 // Schema 定义
@@ -55,6 +56,8 @@ export interface ISyncKVSchema {
     'migration.v1OrderFixed': boolean;
     /** 歌单批量修复歌曲源的优先来源选择 */
     'playlistSourceRepair.preferredSources': ISourceRepairPreferences;
+    /** 平台别名表（仅覆盖内置表的差异项，空数组表示删除内置组） */
+    'sourceAlias.table': SourceAliasTable;
 }
 
 /** 异步 KV Schema（IndexedDB） */

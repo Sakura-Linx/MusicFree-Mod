@@ -15,31 +15,40 @@ import { useTranslation } from 'react-i18next';
 /** 提取为模块常量，避免每次渲染创建新数组引用 */
 const DND_MODIFIERS = [restrictToVerticalAxis];
 import pluginManager from '@infra/pluginManager/renderer';
-import { usePlugins, usePluginMeta } from '@infra/pluginManager/renderer/hooks';
-import { sortByPluginOrder } from '@infra/pluginManager/common/sortByOrder';
+import type { IPluginMetaAll } from '@appTypes/infra/pluginManager';
 import { StatusPlaceholder } from '@renderer/mainWindow/components/ui/StatusPlaceholder';
-import { RequestStatus, LOCAL_PLUGIN_HASH } from '@common/constant';
+import { RequestStatus } from '@common/constant';
 import PluginItem from './PluginItem';
+
+export interface PluginListProps {
+    plugins: IPlugin.IPluginDelegate[];
+    meta: IPluginMetaAll;
+    hasPlugins: boolean;
+    canDrag: boolean;
+    selectionMode: boolean;
+    selectedHashes: ReadonlySet<string>;
+    onToggleSelected: (hash: string, selected: boolean) => void;
+}
 
 /**
  * PluginList — 可拖拽排序的插件列表
  *
  * 使用 @dnd-kit + SortableContext 实现拖拽排序，
- * 拖拽结束后通过 pluginManager.setPluginMeta 持久化排序。
- * 内置插件（LOCAL_PLUGIN_HASH）不显示在列表中。
+ * 拖拽结束后通过 pluginManager.batchSetPluginMeta 持久化排序。
+ * 仅在没有筛选且未进入多选模式时启用拖拽。
  */
-export default function PluginList() {
+export default function PluginList({
+    plugins,
+    meta,
+    hasPlugins,
+    canDrag,
+    selectionMode,
+    selectedHashes,
+    onToggleSelected,
+}: PluginListProps) {
     const { t } = useTranslation();
-    const plugins = usePlugins();
-    const meta = usePluginMeta();
 
-    // 过滤内置插件 + 按 meta.order 排序
-    const sortedPlugins = useMemo(() => {
-        const filtered = plugins.filter((p) => p.hash !== LOCAL_PLUGIN_HASH);
-        return sortByPluginOrder(filtered, meta);
-    }, [plugins, meta]);
-
-    const sortedIds = useMemo(() => sortedPlugins.map((p) => p.hash), [sortedPlugins]);
+    const sortedIds = useMemo(() => plugins.map((p) => p.hash), [plugins]);
 
     // ── DnD 传感器 ──
     const sensors = useSensors(useSensor(PointerSensor));
@@ -47,15 +56,16 @@ export default function PluginList() {
     // ── 拖拽结束 ──
     const handleDragEnd = useCallback(
         (event: DragEndEvent) => {
+            if (!canDrag) return;
             const { active, over } = event;
             if (!over || active.id === over.id) return;
 
-            const oldIndex = sortedPlugins.findIndex((p) => p.hash === active.id);
-            const newIndex = sortedPlugins.findIndex((p) => p.hash === over.id);
+            const oldIndex = plugins.findIndex((p) => p.hash === active.id);
+            const newIndex = plugins.findIndex((p) => p.hash === over.id);
             if (oldIndex === -1 || newIndex === -1) return;
 
             // 计算新顺序
-            const reordered = arrayMove(sortedPlugins, oldIndex, newIndex);
+            const reordered = arrayMove(plugins, oldIndex, newIndex);
 
             // 为所有插件分配确定性 order（解决首次拖拽时无 order 的插件乱序问题）
             const updates = reordered.map((p, i) => ({
@@ -66,20 +76,22 @@ export default function PluginList() {
             // 批量更新：先同步刷新 atom（UI 即时响应），再异步持久化
             pluginManager.batchSetPluginMeta(updates);
         },
-        [sortedPlugins],
+        [plugins, canDrag],
     );
 
     const handleToggleEnabled = useCallback((hash: string, enabled: boolean) => {
         pluginManager.setPluginMeta(hash, { enabled });
     }, []);
 
-    if (sortedPlugins.length === 0) {
+    if (plugins.length === 0) {
         return (
             <StatusPlaceholder
                 status={RequestStatus.Done}
                 isEmpty
                 emptyIcon={Blocks}
-                emptyTitle={t('plugin.info_hint_you_have_no_plugin')}
+                emptyTitle={
+                    hasPlugins ? t('plugin.filter_empty') : t('plugin.info_hint_you_have_no_plugin')
+                }
             />
         );
     }
@@ -93,7 +105,7 @@ export default function PluginList() {
         >
             <SortableContext items={sortedIds} strategy={verticalListSortingStrategy}>
                 <div className="p-plugin-manager__list">
-                    {sortedPlugins.map((plugin) => (
+                    {plugins.map((plugin) => (
                         <PluginItem
                             key={plugin.hash}
                             plugin={plugin}
@@ -102,6 +114,10 @@ export default function PluginList() {
                                 meta[plugin.hash]?.sourceRedirectPlatform ?? null
                             }
                             onToggleEnabled={handleToggleEnabled}
+                            selectionMode={selectionMode}
+                            selected={selectedHashes.has(plugin.hash)}
+                            onSelectToggle={onToggleSelected}
+                            dragDisabled={!canDrag}
                         />
                     ))}
                 </div>

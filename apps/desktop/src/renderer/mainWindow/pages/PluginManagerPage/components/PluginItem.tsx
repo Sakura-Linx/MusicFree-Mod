@@ -44,6 +44,10 @@ export interface PluginItemProps {
     enabled: boolean;
     sourceRedirectPlatform?: string | null;
     onToggleEnabled: (hash: string, enabled: boolean) => void;
+    selectionMode?: boolean;
+    selected?: boolean;
+    onSelectToggle?: (hash: string, selected: boolean) => void;
+    dragDisabled?: boolean;
 }
 
 /**
@@ -53,7 +57,16 @@ export interface PluginItemProps {
  * 仅处理拖拽定位逻辑；内容委托给 memo 化的子组件，
  * 从而避免拖拽期间 DndContext 频繁更新引发所有卡片的重渲染。
  */
-function PluginItem({ plugin, enabled, sourceRedirectPlatform, onToggleEnabled }: PluginItemProps) {
+function PluginItem({
+    plugin,
+    enabled,
+    sourceRedirectPlatform,
+    onToggleEnabled,
+    selectionMode = false,
+    selected = false,
+    onSelectToggle,
+    dragDisabled = false,
+}: PluginItemProps) {
     const { t } = useTranslation();
 
     const {
@@ -66,6 +79,7 @@ function PluginItem({ plugin, enabled, sourceRedirectPlatform, onToggleEnabled }
         isDragging,
     } = useSortable({
         id: plugin.hash,
+        disabled: dragDisabled,
         animateLayoutChanges: noAnimateLayoutChanges,
     });
 
@@ -88,19 +102,33 @@ function PluginItem({ plugin, enabled, sourceRedirectPlatform, onToggleEnabled }
             className={cn(
                 'p-plugin-manager__item',
                 isDragging && 'is-dragging',
+                selected && 'is-selected',
                 !enabled && 'is-disabled',
             )}
         >
-            {/* 第一行：拖拽手柄 + 基本信息 + 右侧操作 */}
+            {/* 第一行：多选勾选框 + 拖拽手柄 + 基本信息 + 右侧操作 */}
             <div className="p-plugin-manager__item-main">
+                {selectionMode && (
+                    <input
+                        type="checkbox"
+                        className="p-plugin-manager__item-checkbox"
+                        checked={selected}
+                        onChange={(e) => onSelectToggle?.(plugin.hash, e.target.checked)}
+                        aria-label={`${t('common.select_hint')} ${plugin.platform}`}
+                    />
+                )}
                 <div
                     role="button"
                     tabIndex={-1}
                     ref={setActivatorNodeRef}
-                    className="p-plugin-manager__drag-handle"
+                    className={cn(
+                        'p-plugin-manager__drag-handle',
+                        dragDisabled && 'is-drag-disabled',
+                    )}
                     aria-label={t('plugin.drag_sort')}
-                    {...attributes}
-                    {...listeners}
+                    aria-disabled={dragDisabled}
+                    {...(!dragDisabled ? attributes : {})}
+                    {...(!dragDisabled ? listeners : {})}
                 >
                     <GripVertical size={16} />
                 </div>
@@ -357,5 +385,9 @@ export default memo(
         prev.plugin === next.plugin &&
         prev.enabled === next.enabled &&
         prev.sourceRedirectPlatform === next.sourceRedirectPlatform &&
-        prev.onToggleEnabled === next.onToggleEnabled,
+        prev.onToggleEnabled === next.onToggleEnabled &&
+        prev.selectionMode === next.selectionMode &&
+        prev.selected === next.selected &&
+        prev.onSelectToggle === next.onSelectToggle &&
+        prev.dragDisabled === next.dragDisabled,
 );

@@ -15,6 +15,8 @@ import PluginUserVariableModal from './PluginModal/PluginUserVariableModal';
 import PluginDescriptionModal from './PluginModal/PluginDescriptionModal';
 import PluginSubscriptionModal from './PluginModal/PluginSubscriptionModal';
 import PluginSourceRedirectModal from './PluginModal/PluginSourceRedirectModal';
+import PluginAliasModal from './PluginModal/PluginAliasModal';
+import PluginGroupRecommendModal from './PluginModal/PluginGroupRecommendModal';
 import AddMusicToPlaylistModal from './AddMusicToPlaylistModal';
 import CreatePlaylistModal from './CreatePlaylistModal';
 import RenamePlaylistModal from './RenamePlaylistModal';
@@ -40,6 +42,8 @@ export const modalRegistry = {
     PluginDescriptionModal,
     PluginSubscriptionModal,
     PluginSourceRedirectModal,
+    PluginAliasModal,
+    PluginGroupRecommendModal,
     AddMusicToPlaylistModal: AddMusicToPlaylistModal,
     CreatePlaylistModal: CreatePlaylistModal,
     RenamePlaylistModal: RenamePlaylistModal,

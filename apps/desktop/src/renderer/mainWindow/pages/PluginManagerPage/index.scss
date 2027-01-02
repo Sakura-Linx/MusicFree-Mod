@@ -62,7 +62,53 @@
 
     &__header-actions {
         display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         gap: var(--space-3);
+    }
+
+    // ── 筛选栏 ──
+
+    &__filters {
+        flex-shrink: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+        margin-bottom: var(--space-3);
+    }
+
+    // ── 多选批量操作栏 ──
+
+    &__selection-bar {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        margin-bottom: var(--space-4);
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-bg-surface-raised);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-control);
+    }
+
+    &__selection-left {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    &__selection-count {
+        font-size: var(--text-label-size);
+        line-height: var(--text-label-leading);
+        color: var(--color-text-secondary);
+    }
+
+    &__selection-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
     }
 
     // ── 滚动内容区 ──
@@ -96,6 +142,11 @@
 
         &:hover {
             background: var(--color-bg-surface-raised);
+        }
+
+        &.is-selected {
+            background: var(--color-bg-surface-raised);
+            box-shadow: inset 0 0 0 1px var(--color-border-brand);
         }
 
         &.is-dragging {
@@ -137,6 +188,66 @@
 
         &:active {
             cursor: grabbing;
+        }
+
+        &.is-drag-disabled {
+            opacity: var(--opacity-disabled);
+            cursor: default;
+            pointer-events: none;
+        }
+    }
+
+    // ── 多选勾选框 ──
+
+    &__item-checkbox {
+        appearance: none;
+        -webkit-appearance: none;
+        position: relative;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        flex-shrink: 0;
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-badge);
+        background: var(--color-fill-subtle);
+        cursor: pointer;
+        transition:
+            background-color var(--duration-fast) var(--ease-standard),
+            border-color var(--duration-fast) var(--ease-standard),
+            box-shadow var(--duration-fast) var(--ease-standard);
+
+        &:hover {
+            border-color: var(--color-border-focus);
+            background: var(--color-fill-subtle-hover);
+        }
+
+        &:checked {
+            background: var(--color-fill-brand);
+            border-color: var(--color-fill-brand);
+        }
+
+        &:checked::after {
+            content: '';
+            position: absolute;
+            left: 4px;
+            top: 1px;
+            width: 5px;
+            height: 9px;
+            border: solid var(--color-text-on-brand);
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow:
+                0 0 0 var(--focus-ring-offset) var(--color-bg-base),
+                var(--focus-ring);
+        }
+
+        &:disabled {
+            opacity: var(--opacity-disabled);
+            cursor: not-allowed;
         }
     }
 
