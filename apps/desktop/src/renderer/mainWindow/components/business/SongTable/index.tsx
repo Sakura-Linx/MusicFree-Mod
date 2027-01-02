@@ -38,6 +38,7 @@ import formatDuration from '@common/formatDuration';
 import appConfig from '@infra/appConfig/renderer';
 import trackPlayer from '../../../core/trackPlayer';
 import { useSongTableSort, type SongTableSortStorageKey } from './useSongTableSort';
+import { songRowKey as rowKey } from './rowKey';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Types
@@ -170,7 +171,6 @@ interface InternalColumn {
 
 const DND_MODIFIERS = [restrictToVerticalAxis];
 const DEFAULT_ROW_HEIGHT = 48;
-const rowKey = (m: IMedia.IMediaBase) => JSON.stringify([m.platform, String(m.id)]);
 /** 全局滚动容器选择器 */
 const SCROLL_CONTAINER_SELECTOR = '.l-app-shell__content';
 

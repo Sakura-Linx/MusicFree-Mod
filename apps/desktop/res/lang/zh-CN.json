@@ -35,6 +35,7 @@
         "search": "搜索",
         "retry": "重试",
         "select_hint": "请选择",
+        "multi_select": "多选",
         "copied": "已复制",
         "saved": "已保存",
         "expand": "展开",
@@ -134,16 +135,25 @@
         "dedupe_done": "已删除 {{count}} 首重复歌曲",
         "dedupe_failed": "去重失败，请稍后再试",
         "pending_sort_top": "未匹配排在最上方",
-        "pending_sort_bottom": "未匹配排在最下方"
+        "pending_sort_bottom": "未匹配排在最下方",
+        "batch_remove_confirm_message": "将把所选 {{count}} 首歌曲从当前歌单移除，不会删除本地或下载的文件。",
+        "batch_remove_done": "已从歌单移除 {{count}} 首",
+        "batch_remove_failed": "移除歌曲失败，请稍后再试"
     },
     "song_task": {
         "conflict_title": "任务冲突",
         "conflict_message": "{{active}}任务进行中，是否中断并执行{{next}}？",
         "wait": "等待执行",
-        "pending_success": "已将 {{count}} 首歌曲设为待匹配",
+        "pending_success": "已设为待匹配 {{count}} 首",
         "pending_partial": "已设为待匹配 {{converted}} 首，跳过 {{skipped}} 首",
         "pending_all_skipped": "所选歌曲无需转换，已跳过 {{skipped}} 首",
-        "pending_failed": "设为待匹配失败，请稍后再试"
+        "pending_failed": "设为待匹配失败，请稍后再试",
+        "pending_partial_reasons": "已设为待匹配 {{converted}} 首，跳过 {{skipped}} 首（{{reasons}}）",
+        "pending_all_skipped_reasons": "已跳过 {{skipped}} 首（{{reasons}}）",
+        "pending_skip_local": "本地歌曲",
+        "pending_skip_current": "当前播放",
+        "pending_skip_other": "已待匹配或其他",
+        "pending_skip_separator": "、"
     },
     "playback": {
         "queue_title": "播放队列",

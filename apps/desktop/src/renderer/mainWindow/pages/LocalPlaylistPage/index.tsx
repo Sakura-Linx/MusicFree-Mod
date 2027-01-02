@@ -8,7 +8,15 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Heart, ListMusic, FolderPlus, MoreHorizontal } from 'lucide-react';
+import {
+    Heart,
+    ListMusic,
+    FolderPlus,
+    MoreHorizontal,
+    ListChecks,
+    CircleQuestionMark,
+    Trash2,
+} from 'lucide-react';
 import { RequestStatus } from '@common/constant';
 import { isSameMedia } from '@common/mediaKey';
 import appConfig from '@infra/appConfig/renderer';
@@ -21,6 +29,10 @@ import playlistManager, {
 import { DEFAULT_FAVORITE_PLAYLIST_ID } from '@infra/playlist/common/constant';
 import { localPlaylistRoute } from '../../routes';
 import trackPlayer from '@renderer/mainWindow/core/trackPlayer';
+import {
+    currentMusicAtom,
+    store as trackPlayerStore,
+} from '@renderer/mainWindow/core/trackPlayer/store';
 import { PlaylistHeader } from '../../components/ui/PlaylistHeader';
 import { SongTable, type RowInteractionDetail } from '../../components/business/SongTable';
 import { FavoriteButton } from '../../components/business/FavoriteButton';
@@ -32,6 +44,8 @@ import { StatusPlaceholder } from '../../components/ui/StatusPlaceholder';
 import { Button } from '../../components/ui/Button';
 import { showModal } from '../../components/ui/Modal/modalManager';
 import { showContextMenu } from '../../components/ui/ContextMenu/contextMenuManager';
+import { showToast } from '../../components/ui/Toast';
+import { resolveSelectedSongs, splitPendingTargets } from './batchSelection';
 import './index.scss';
 
 /**
@@ -110,12 +124,24 @@ export default function LocalPlaylistPage() {
     }, [musicList, deferredSearchValue]);
 
     // ── 多选 ──
+    const [selectionMode, setSelectionMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const [batchBusy, setBatchBusy] = useState(false);
 
     // 歌单/搜索变化时重置选中
     useEffect(() => {
         setSelectedIds(new Set());
     }, [id, deferredSearchValue]);
+
+    // 切换歌单时退出多选模式
+    useEffect(() => {
+        setSelectionMode(false);
+    }, [id]);
+
+    const selectedItems = useMemo(
+        () => resolveSelectedSongs(musicList, selectedIds),
+        [musicList, selectedIds],
+    );
 
     // 搜索时禁用拖拽（过滤后的索引与原始数组不一致）
     const isSearching = deferredSearchValue.trim().length > 0;
@@ -208,6 +234,107 @@ export default function LocalPlaylistPage() {
         [id, isSearching],
     );
 
+    // ── 多选批量操作 ──
+    const handleToggleSelectionMode = useCallback(() => {
+        if (selectionMode) {
+            setSelectionMode(false);
+            setSelectedIds(new Set());
+        } else {
+            setSelectionMode(true);
+        }
+    }, [selectionMode]);
+
+    const handleBatchSetPending = useCallback(async () => {
+        if (selectedItems.length === 0 || batchBusy) return;
+
+        const { targets, skippedCurrent } = splitPendingTargets(
+            selectedItems,
+            trackPlayerStore.get(currentMusicAtom),
+        );
+        let converted = 0;
+        let skippedLocal = 0;
+        let skippedOther = 0;
+
+        if (targets.length > 0) {
+            setBatchBusy(true);
+            try {
+                const result = await playlistManager.setMusicPending(targets);
+                converted = result.converted;
+                skippedLocal = result.skippedLocal;
+                skippedOther = result.skippedOther;
+            } catch {
+                showToast(t('song_task.pending_failed'), { type: 'error' });
+                return;
+            } finally {
+                setBatchBusy(false);
+            }
+        }
+
+        const skipped = skippedCurrent + skippedLocal + skippedOther;
+        const reasons = [
+            skippedLocal > 0 ? t('song_task.pending_skip_local') : '',
+            skippedCurrent > 0 ? t('song_task.pending_skip_current') : '',
+            skippedOther > 0 ? t('song_task.pending_skip_other') : '',
+        ]
+            .filter(Boolean)
+            .join(t('song_task.pending_skip_separator'));
+
+        if (converted > 0) {
+            if (skipped > 0) {
+                showToast(
+                    t('song_task.pending_partial_reasons', {
+                        converted,
+                        skipped,
+                        reasons,
+                    }),
+                    { type: 'warn' },
+                );
+            } else {
+                showToast(t('song_task.pending_success', { count: converted }), {
+                    type: 'success',
+                });
+            }
+            setSelectedIds(new Set());
+            return;
+        }
+
+        if (skipped > 0) {
+            showToast(
+                t('song_task.pending_all_skipped_reasons', {
+                    skipped,
+                    reasons,
+                }),
+                { type: 'info' },
+            );
+        }
+        setSelectedIds(new Set());
+    }, [batchBusy, selectedItems, t]);
+
+    const handleBatchRemove = useCallback(() => {
+        if (!id || selectedItems.length === 0 || batchBusy) return;
+        const itemsToRemove = selectedItems;
+        const count = itemsToRemove.length;
+
+        showModal('ConfirmModal', {
+            title: t('playlist.remove_from_sheet'),
+            message: t('playlist.batch_remove_confirm_message', { count }),
+            confirmText: t('common.delete'),
+            confirmDanger: true,
+            onConfirm: async () => {
+                setBatchBusy(true);
+                try {
+                    await playlistManager.removeMusicFromPlaylist(itemsToRemove, id);
+                    setSelectedIds(new Set());
+                    showToast(t('playlist.batch_remove_done', { count }), { type: 'success' });
+                } catch {
+                    showToast(t('playlist.batch_remove_failed'), { type: 'error' });
+                } finally {
+                    setBatchBusy(false);
+                }
+            },
+        });
+    }, [batchBusy, id, selectedItems, t]);
+
     // ── 构造 PlaylistHeader 所需数据 ──
     const headerPlaylist = useMemo((): IMusic.IPlaylistItem => {
         const base = {
@@ -263,6 +390,15 @@ export default function LocalPlaylistPage() {
                         {t('playlist.add_to_sheet_menu')}
                     </Button>
                     <Button
+                        variant={selectionMode ? 'primary' : 'secondary'}
+                        size="md"
+                        icon={<ListChecks size={16} />}
+                        aria-pressed={selectionMode}
+                        onClick={handleToggleSelectionMode}
+                    >
+                        {t('common.multi_select')}
+                    </Button>
+                    <Button
                         variant="secondary"
                         size="md"
                         icon={<MoreHorizontal size={16} />}
@@ -280,6 +416,35 @@ export default function LocalPlaylistPage() {
                     </Button>
                 </SongToolbar>
             </div>
+
+            {selectionMode && selectedItems.length > 0 && (
+                <div className="p-local-sheet__selection-bar">
+                    <span className="p-local-sheet__selection-count">
+                        {t('playlist.selected_count', { count: selectedItems.length })}
+                    </span>
+                    <div className="p-local-sheet__selection-actions">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={<CircleQuestionMark size={14} />}
+                            disabled={batchBusy}
+                            onClick={() => void handleBatchSetPending()}
+                        >
+                            {t('media.set_pending')}
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            danger
+                            icon={<Trash2 size={14} />}
+                            disabled={batchBusy}
+                            onClick={handleBatchRemove}
+                        >
+                            {t('common.delete')}
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             {/* ── 列表区 ── */}
             {isEmpty ? (

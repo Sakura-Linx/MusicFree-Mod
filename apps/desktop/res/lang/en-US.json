@@ -35,6 +35,7 @@
         "search": "Search",
         "retry": "Retry",
         "select_hint": "Select",
+        "multi_select": "Multi-select",
         "copied": "Copied",
         "saved": "Saved",
         "expand": "Expand",
@@ -134,7 +135,10 @@
         "dedupe_done": "Removed {{count}} duplicate songs",
         "dedupe_failed": "Failed to remove duplicates. Try again later",
         "pending_sort_top": "Unmatched first",
-        "pending_sort_bottom": "Unmatched last"
+        "pending_sort_bottom": "Unmatched last",
+        "batch_remove_confirm_message": "Remove the {{count}} selected songs from this playlist? Local and downloaded files are kept.",
+        "batch_remove_done": "Removed {{count}} songs from the playlist",
+        "batch_remove_failed": "Failed to remove songs. Try again later"
     },
     "song_task": {
         "conflict_title": "Task Conflict",
@@ -143,7 +147,13 @@
         "pending_success": "Set {{count}} songs as pending",
         "pending_partial": "Set {{converted}} as pending; skipped {{skipped}}",
         "pending_all_skipped": "Nothing to convert; skipped {{skipped}}",
-        "pending_failed": "Failed to set pending. Try again later"
+        "pending_failed": "Failed to set pending. Try again later",
+        "pending_partial_reasons": "Set {{converted}} songs as pending; skipped {{skipped}} ({{reasons}})",
+        "pending_all_skipped_reasons": "Skipped {{skipped}} ({{reasons}})",
+        "pending_skip_local": "local songs",
+        "pending_skip_current": "currently playing",
+        "pending_skip_other": "already pending or other",
+        "pending_skip_separator": ", "
     },
     "playback": {
         "queue_title": "Play Queue",

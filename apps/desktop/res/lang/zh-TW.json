@@ -35,6 +35,7 @@
         "search": "搜尋",
         "retry": "重試",
         "select_hint": "請選擇",
+        "multi_select": "多選",
         "copied": "已複製",
         "saved": "已儲存",
         "expand": "展開",
@@ -134,16 +135,25 @@
         "dedupe_done": "已刪除 {{count}} 首重複歌曲",
         "dedupe_failed": "去重失敗，請稍後再試",
         "pending_sort_top": "未配對排在最上方",
-        "pending_sort_bottom": "未配對排在最下方"
+        "pending_sort_bottom": "未配對排在最下方",
+        "batch_remove_confirm_message": "將把所選 {{count}} 首歌曲從目前歌單移除，不會刪除本機或下載的檔案。",
+        "batch_remove_done": "已從歌單移除 {{count}} 首",
+        "batch_remove_failed": "移除歌曲失敗，請稍後再試"
     },
     "song_task": {
         "conflict_title": "任務衝突",
         "conflict_message": "{{active}}任務進行中，是否中斷並執行{{next}}？",
         "wait": "等待執行",
-        "pending_success": "已將 {{count}} 首歌曲設為待配對",
+        "pending_success": "已設為待配對 {{count}} 首",
         "pending_partial": "已設為待配對 {{converted}} 首，跳過 {{skipped}} 首",
         "pending_all_skipped": "所選歌曲無需轉換，已跳過 {{skipped}} 首",
-        "pending_failed": "設為待配對失敗，請稍後再試"
+        "pending_failed": "設為待配對失敗，請稍後再試",
+        "pending_partial_reasons": "已設為待配對 {{converted}} 首，跳過 {{skipped}} 首（{{reasons}}）",
+        "pending_all_skipped_reasons": "已跳過 {{skipped}} 首（{{reasons}}）",
+        "pending_skip_local": "本機歌曲",
+        "pending_skip_current": "目前播放",
+        "pending_skip_other": "已待配對或其他",
+        "pending_skip_separator": "、"
     },
     "playback": {
         "queue_title": "播放佇列",

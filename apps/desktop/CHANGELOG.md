@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - 本地歌单支持批量修复歌曲音源
 - 本地歌单支持去重
 - 本地歌单支持把未匹配歌曲排在最上方或最下方
-- 本地歌单支持多选设为待匹配
+- 本地歌单支持多选设为待匹配或删除
 
 ### 变更
 
@@ -62,7 +62,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Batch repair unavailable song sources in local playlists
 - Deduplicate songs in local playlists
 - Show unmatched songs first or last in local playlists
-- Set selected songs as pending in local playlists
+- Set selected songs as pending or remove them in local playlists
 
 ### Changed
 
